@@ -26,6 +26,18 @@ const envSchema = z.object({
 
 	// Số kết nối tối đa trong pool (user tox_app giới hạn 40 kết nối)
 	DB_POOL_MAX: z.coerce.number().int().positive().default(10),
+
+	// Khóa bí mật của Better Auth (tối thiểu 32 ký tự), tạo bằng: openssl rand -base64 32
+	BETTER_AUTH_SECRET: z.string().min(32),
+
+	// URL gốc công khai của backend, dùng để dựng link xác minh email
+	BETTER_AUTH_URL: z.string().url(),
+
+	// Bật kiểm tra mật khẩu bị lộ qua HIBP; chỉ chuỗi "false" mới tắt
+	HIBP_ENABLED: z
+		.string()
+		.default("true")
+		.transform((v) => v !== "false"),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
