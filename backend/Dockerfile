@@ -1,35 +1,36 @@
-# Base stage with pnpm setup
-FROM node:24.11.1-slim AS base
+# syntax=docker/dockerfile:1
+# Image backend TOX. Mọi stage dùng cùng một base (alpine/musl) để dependency native
+# (@node-rs/argon2) cài ở stage deps chạy được ở stage cuối.
+
+FROM node:24.11.1-alpine AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
+# pnpm theo trường packageManager trong package.json
 RUN corepack enable
 WORKDIR /app
-
-# Production dependencies stage
-FROM base AS prod-deps
 COPY package.json pnpm-lock.yaml ./
-# Install only production dependencies
+
+# Chỉ dependency production
+FROM base AS prod-deps
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --prod --frozen-lockfile --ignore-scripts
 
-# Build stage - install all dependencies and build
+# Cài đủ dependency rồi build
 FROM base AS build
-COPY package.json pnpm-lock.yaml ./
-# Install all dependencies (including dev dependencies)
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --ignore-scripts
 COPY . .
 RUN pnpm run build
 
-# Final stage - combine production dependencies and build output
+# Image chạy: chỉ node_modules production, dist và migration
 FROM node:24.11.1-alpine AS runner
+ENV NODE_ENV=production
 WORKDIR /app
-COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/dist ./dist
-
-# Use the node user from the image
+# File thuộc root, chỉ đọc với user node
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY drizzle ./drizzle
 USER node
-
-# Expose port 8080
 EXPOSE 8080
-
-# Start the server
+HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8080/api/v1/health-check || exit 1
+# Chạy migration: node dist/db/migrate.js (đọc MIGRATION_DATABASE_URL)
 CMD ["node", "dist/index.js"]

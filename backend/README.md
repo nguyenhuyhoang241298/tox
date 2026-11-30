@@ -48,7 +48,7 @@ Cấu hình một lần trên máy local:
 
 Khi khởi động, backend chạy `SELECT 1`; không kết nối được thì in lỗi và dừng (ở chế độ watch, sửa xong lưu một file trong `src/` hoặc chạy lại `pnpm dev`).
 
-Mã nguồn: kết nối ở `src/db/index.ts` (`db`, `pool`), schema ở `src/db/schema/`, migration sinh ra ở `drizzle/` (commit vào git). Sửa schema xong thì `pnpm db:generate`, rồi `pnpm db:migrate` (cần tunnel đang mở, ví dụ chạy `pnpm dev` ở terminal khác hoặc `ssh -N tox-vps`).
+Mã nguồn: kết nối ở `src/db/index.ts` (`db`, `pool`), schema ở `src/db/schema/`, migration sinh ra ở `drizzle/` (commit vào git). Sửa schema xong thì `pnpm db:generate`, rồi `pnpm db:migrate` (cần tunnel đang mở, ví dụ chạy `pnpm dev` ở terminal khác hoặc `ssh -N tox-vps`). Khi deploy, migration chạy tự động bằng `node dist/db/migrate.js` (`src/db/migrate.ts`, dùng migrator của drizzle-orm nên image không cần drizzle-kit), xem [deploy/README.md](../deploy/README.md).
 
 ## Xác thực (Better Auth)
 

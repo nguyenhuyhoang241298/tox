@@ -79,6 +79,7 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 
 - [ ] **AUTH-50** (FE+BE) Tùy chọn: Google One Tap (plugin `one-tap`, CSP cho `accounts.google.com/gsi/`).
 - [ ] **AUTH-51** (Infra) Production: reverse proxy hoặc subdomain cùng site, HTTPS + HSTS, CSP, SPF/DKIM/DMARC cho domain gửi email.
+  - Đã có (30/11/2026, [deploy/README.md](../../deploy/README.md)): Caddy + Let's Encrypt, `tox.io.vn/api/*` → backend (cùng origin), HSTS. Còn CSP và SPF/DKIM/DMARC.
 - [ ] **AUTH-52** (BE) Rate limit chuyển sang Redis khi chạy từ 2 instance (có thể hoãn tới v2).
 - [ ] **AUTH-53** (BE) Theo dõi: số lần đăng nhập thất bại theo giờ, cảnh báo khi tăng đột biến (credential stuffing).
 - [ ] **AUTH-54** (Infra) OWASP ZAP baseline trong CI hoặc chạy tay trước khi lên production; `pnpm audit`.

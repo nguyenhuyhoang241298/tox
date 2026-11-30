@@ -1,0 +1,95 @@
+# Toàn bộ dịch vụ TOX trên VPS, đặt ở /srv/tox/compose.yaml.
+# File này do deploy/bin/deploy.sh chép từ repo sang mỗi lần deploy; sửa ở repo, đừng sửa trên VPS.
+#
+# Trên VPS (không nằm trong repo):
+#   /srv/tox/.env          BACKEND_IMAGE, WEB_IMAGE (deploy.sh tự cập nhật)
+#   /srv/tox/backend.env   secret của backend (xem deploy/backend.env.example)
+#   /srv/tox/secrets/      mật khẩu PostgreSQL
+#   /srv/tox/db/init/      script tạo user tox_owner, tox_app
+name: tox
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+services:
+  db:
+    image: postgres:18.7-trixie
+    restart: always
+    shm_size: 128mb
+    stop_grace_period: 60s
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: tox
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_superuser_password
+      TZ: Asia/Ho_Chi_Minh
+    secrets: [postgres_superuser_password, tox_owner_password, tox_app_password]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5432:5432" # chỉ trong VPS (SSH tunnel từ máy dev), không ra internet
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d tox"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging: *logging
+
+  # Chạy một lần mỗi khi deploy backend: docker compose run --rm migrate
+  migrate:
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE chưa đặt trong /srv/tox/.env}
+    profiles: [tools]
+    command: ["node", "dist/db/migrate.js"]
+    env_file: ./backend.env
+    depends_on:
+      db: { condition: service_healthy }
+    logging: *logging
+
+  backend:
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE chưa đặt trong /srv/tox/.env}
+    restart: unless-stopped
+    env_file: ./backend.env
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      HOST: 0.0.0.0
+      # Chỉ có Caddy đứng trước backend
+      TRUST_PROXY: "1"
+      CORS_ORIGIN: https://tox.io.vn
+      BETTER_AUTH_URL: https://tox.io.vn
+    depends_on:
+      db: { condition: service_healthy }
+    logging: *logging
+
+  web:
+    image: ${WEB_IMAGE:?WEB_IMAGE chưa đặt trong /srv/tox/.env}
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - caddy_data:/data # chứng chỉ Let's Encrypt, phải giữ lại
+      - caddy_config:/config
+    # Không phụ thuộc backend: backend lỗi thì /api trả 502, web vẫn chạy
+    depends_on: [web]
+    logging: *logging
+
+volumes:
+  pgdata:
+    external: true
+    name: tox_pgdata
+  caddy_data:
+  caddy_config:
+
+secrets:
+  postgres_superuser_password: { file: ./secrets/postgres_superuser_password.txt }
+  tox_owner_password: { file: ./secrets/tox_owner_password.txt }
+  tox_app_password: { file: ./secrets/tox_app_password.txt }

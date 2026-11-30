@@ -556,7 +556,7 @@ UI tuân theo [design system](../design/DESIGN.md): dùng component trong `share
 - [ ] Đồng ý Better Auth + session cookie (thay JWT trong v1 và PF-05)?
 - [~] Độ dài mật khẩu tối thiểu: 12 hay 15? **Tạm chốt 12** (AUTH-01 chưa đóng).
 - [~] Băm mật khẩu: giữ scrypt mặc định của Better Auth hay override sang Argon2id? **Tạm chốt Argon2id** (m=19456 KiB, t=2, p=1). Benchmark trên máy dev (10 lần): băm TB 9,9 ms, verify TB 9,2 ms; còn phải đo lại trên server khi deploy.
-- [ ] Production dùng reverse proxy `tox.vn/api` hay subdomain `api.tox.vn`?
+- [x] Production dùng reverse proxy `tox.vn/api` hay subdomain `api.tox.vn`? **Chốt reverse proxy cùng origin:** domain thật là `tox.io.vn`, Caddy chuyển `tox.io.vn/api/*` tới backend; `api.tox.io.vn` chỉ để gọi API trực tiếp và xem Swagger (xem [deploy/README.md](../../deploy/README.md)).
 - [ ] Cho làm bài thử trước khi xác minh email?
 - [ ] Bật Google One Tap ngay hay để sau?
 

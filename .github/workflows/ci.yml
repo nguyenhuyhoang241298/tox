@@ -1,13 +1,75 @@
-name: CI
+name: CI/CD
+
+# - Pull request: kiểm tra (lint, test, build) và build thử Docker image của phần có thay đổi.
+# - Push lên main: như trên, đẩy image lên ghcr.io rồi deploy lên VPS qua SSH.
+# - Chạy tay (workflow_dispatch): build và deploy lại toàn bộ.
+# Chỉ chạy job cho phần có thay đổi (web/, backend/, deploy/); sửa docs thì không chạy gì.
 
 on:
   push:
     branches: ["main"]
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # PR có commit mới thì hủy lần chạy cũ; main chạy lần lượt để không deploy chồng nhau
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  PUBLIC_URL: https://tox.io.vn
+  IMAGE_PREFIX: ghcr.io/${{ github.repository }}
+  PUSH_IMAGES: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
 
 jobs:
+  changes:
+    name: Phát hiện thay đổi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
+      backend: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.backend == 'true' }}
+      deploy: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.deploy == 'true' }}
+      # Danh sách image cần build, ví dụ ["web","backend"]
+      images: ${{ steps.images.outputs.list }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+        id: filter
+        with:
+          filters: |
+            shared: &shared
+              - '.tool-versions'
+              - '.github/actions/**'
+              - '.github/workflows/ci.yml'
+            web:
+              - *shared
+              - 'web/**'
+            backend:
+              - *shared
+              - 'backend/**'
+            deploy:
+              - 'deploy/**'
+      - id: images
+        env:
+          ALL: ${{ github.event_name == 'workflow_dispatch' }}
+          WEB: ${{ steps.filter.outputs.web }}
+          BACKEND: ${{ steps.filter.outputs.backend }}
+        run: |
+          list=()
+          if [ "$ALL" = "true" ] || [ "$WEB" = "true" ]; then list+=('"web"'); fi
+          if [ "$ALL" = "true" ] || [ "$BACKEND" = "true" ]; then list+=('"backend"'); fi
+          echo "list=[$(IFS=,; echo "${list[*]}")]" >> "$GITHUB_OUTPUT"
+
   web:
     name: Web (lint, arch, tokens, typecheck, test, build)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -26,6 +88,8 @@ jobs:
 
   backend:
     name: Backend (biome, test, build)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -39,9 +103,15 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-  backend-docker:
-    name: Backend Docker image
-    needs: backend
+  # Build image song song với job kiểm tra để rút ngắn thời gian; deploy chỉ chạy khi cả hai đều qua.
+  image:
+    name: Docker image (${{ matrix.app }})
+    needs: changes
+    if: needs.changes.outputs.images != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.changes.outputs.images) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -50,6 +120,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        if: env.PUSH_IMAGES == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -58,17 +129,67 @@ jobs:
         id: meta
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
-          images: ghcr.io/${{ github.repository }}-backend
+          images: ${{ env.IMAGE_PREFIX }}-${{ matrix.app }}
           tags: |
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
-            type=ref,event=pr
+            type=raw,value=latest,enable=${{ env.PUSH_IMAGES == 'true' }}
             type=sha,format=long
       - name: Build and push
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
-          context: backend
-          push: ${{ github.event_name != 'pull_request' }}
+          context: ${{ matrix.app }}
+          push: ${{ env.PUSH_IMAGES == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=backend-docker
-          cache-to: type=gha,mode=max,scope=backend-docker
+          # Chỉ web dùng; Vite nhúng vào bundle lúc build
+          build-args: |
+            VITE_API_URL=${{ env.PUBLIC_URL }}
+          cache-from: type=gha,scope=${{ matrix.app }}-docker
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}-docker
+
+  deploy:
+    name: Deploy lên VPS
+    needs: [changes, web, backend, image]
+    # Job bị bỏ qua (phần không đổi) vẫn cho deploy; job lỗi hoặc bị hủy thì không
+    if: >-
+      always()
+      && github.event_name != 'pull_request'
+      && github.ref == 'refs/heads/main'
+      && !contains(needs.*.result, 'failure')
+      && !contains(needs.*.result, 'cancelled')
+      && (needs.changes.outputs.web == 'true'
+          || needs.changes.outputs.backend == 'true'
+          || needs.changes.outputs.deploy == 'true')
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://tox.io.vn
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Chuẩn bị SSH key
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WEB: ${{ needs.changes.outputs.web }}
+          BACKEND: ${{ needs.changes.outputs.backend }}
+        run: |
+          services=()
+          if [ "$BACKEND" = "true" ]; then services+=(backend); fi
+          if [ "$WEB" = "true" ]; then services+=(web); fi
+          list=$(IFS=,; echo "${services[*]:-none}")
+          echo "Deploy $GITHUB_SHA: $list"
+          # Server chỉ cho key này chạy /srv/tox/bin/deploy.sh; token đi qua stdin để không lộ trong log/ps
+          printf '%s\n' "$GH_TOKEN" | ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" "$GITHUB_SHA $list"

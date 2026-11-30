@@ -17,4 +17,5 @@ docs/
 - [Tổng quan code hiện có](./architecture/overview.md)
 - [Thiết kế xác thực (đăng ký, đăng nhập, quên mật khẩu)](./architecture/auth.md)
 - [Task triển khai xác thực](./tasks/auth.md)
+- [Deploy lên VPS (Docker Compose, Caddy, CI/CD)](../deploy/README.md)
 - [Design system (phong cách thiết kế)](./design/README.md)

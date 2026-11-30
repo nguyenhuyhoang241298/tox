@@ -1,0 +1,38 @@
+# Caddy ở biên: nhận HTTPS cho tox.io.vn, tự lấy và gia hạn chứng chỉ Let's Encrypt.
+# Web và API cùng origin (tox.io.vn/api/* → backend) để cookie phiên không bị chặn (docs/architecture/auth.md).
+# Sau khi sửa: deploy lại, hoặc trên VPS chạy
+#   docker compose -f /srv/tox/compose.yaml exec caddy caddy reload --config /etc/caddy/Caddyfile
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	log
+}
+
+tox.io.vn {
+	import common
+
+	# Backend đã có tiền tố /api/v1, giữ nguyên đường dẫn
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		reverse_proxy web:80
+	}
+}
+
+www.tox.io.vn {
+	redir https://tox.io.vn{uri} permanent
+}
+
+# Truy cập API trực tiếp và Swagger UI (https://api.tox.io.vn/)
+api.tox.io.vn {
+	import common
+	reverse_proxy backend:8080
+}

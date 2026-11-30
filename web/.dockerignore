@@ -1,0 +1,14 @@
+# Chỉ gửi vào build context những gì cần để build (tránh lộ .env, giảm thời gian gửi context)
+node_modules
+dist
+dist-ssr
+coverage
+.env
+.env.*
+*.local
+*.log
+.vscode
+.idea
+.DS_Store
+Dockerfile
+.dockerignore

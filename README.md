@@ -8,6 +8,7 @@ Web app thi thử TOEIC Listening & Reading: làm đề giống thi thật trên
 vietlearn/      # tên repo trên GitHub (dự kiến đổi thành tox)
 ├── web/       # Frontend (giao diện người dùng)
 ├── backend/   # Backend (API, xử lý dữ liệu)
+├── deploy/    # Docker Compose, Caddy (HTTPS), script deploy lên VPS
 └── docs/      # Tài liệu: yêu cầu (spec), kiến trúc (architecture), thiết kế (design)
 ```
 
@@ -30,4 +31,4 @@ cd backend && pnpm install && cp .env.template .env && pnpm start:dev
 cd web && pnpm install && cp .env.example .env && pnpm dev
 ```
 
-CI (GitHub Actions, `.github/workflows/ci.yml`) chạy lint, test và build cho cả `web/` và `backend/` ở mỗi push lên `main` và mỗi pull request.
+CI/CD (GitHub Actions, `.github/workflows/ci.yml`) chạy lint, test, build và build Docker image cho phần có thay đổi (`web/`, `backend/`) ở mỗi pull request; push lên `main` thì deploy lên VPS tại https://tox.io.vn. Chi tiết: [deploy/README.md](deploy/README.md).
