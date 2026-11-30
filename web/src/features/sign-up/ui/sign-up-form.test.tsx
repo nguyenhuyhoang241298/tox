@@ -72,6 +72,49 @@ test('accepts a 20-char passphrase and rejects 129 chars', async () => {
   expect(await screen.findByText('Mật khẩu tối đa 128 ký tự')).toBeVisible()
 })
 
+test('accepts exactly 128 characters', async () => {
+  const user = userEvent.setup()
+  renderForm()
+  await user.click(screen.getByLabelText('Mật khẩu'))
+  await user.paste('á'.repeat(128))
+  await user.tab()
+  expect(screen.queryByText(/Mật khẩu (tối đa|cần ít nhất)/)).toBeNull()
+  expect(screen.getByLabelText('Mật khẩu')).not.toHaveAttribute(
+    'aria-invalid',
+    'true',
+  )
+})
+
+test('email with a trailing space is accepted and submitted trimmed', async () => {
+  signUp.mockResolvedValue({ data: {}, error: null } as never)
+  const user = userEvent.setup()
+  renderForm()
+  await user.type(screen.getByLabelText('Họ và tên'), 'Lan Nguyễn')
+  await user.type(screen.getByLabelText('Email'), 'lan@example.com ')
+  await user.type(screen.getByLabelText('Mật khẩu'), 'mật khẩu của tôi dài')
+  await user.click(submit())
+  await waitFor(() =>
+    expect(signUp).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'lan@example.com' }),
+    ),
+  )
+})
+
+test('success moves focus to the heading; "Đổi email khác" focuses email', async () => {
+  signUp.mockResolvedValue({ data: {}, error: null } as never)
+  const user = userEvent.setup()
+  renderForm()
+  await fill(user)
+  await user.click(submit())
+  const heading = await screen.findByRole('heading', {
+    name: 'Kiểm tra email của bạn',
+  })
+  await waitFor(() => expect(heading).toHaveFocus())
+  await user.click(screen.getByRole('button', { name: 'Đổi email khác' }))
+  await waitFor(() => expect(screen.getByLabelText('Email')).toHaveFocus())
+  expect(screen.getByLabelText('Email')).toHaveValue('lan@example.com')
+})
+
 test('valid submit calls signUp and shows the sent screen', async () => {
   signUp.mockResolvedValue({ data: {}, error: null } as never)
   const user = userEvent.setup()

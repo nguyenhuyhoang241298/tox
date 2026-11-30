@@ -14,15 +14,22 @@ const SEGMENT_COLOR = [
 
 /** 4 segments + a text label (never color alone). Advisory: does not block submit. */
 export function PasswordStrengthMeter({ password }: { password: string }) {
-  const [result, setResult] = useState<{ for: string; value: Result }>()
+  // Giữ kết quả gần nhất trong lúc tính lại (không nhấp nháy khi gõ); `null` = không tải được bộ đo
+  const [result, setResult] = useState<Result | null>()
 
   useEffect(() => {
     if (!password) return
     let stale = false
     const timer = setTimeout(() => {
-      void estimatePasswordStrength(password).then((value) => {
-        if (!stale) setResult({ for: password, value })
-      })
+      estimatePasswordStrength(password).then(
+        (value) => {
+          if (!stale) setResult(value)
+        },
+        () => {
+          // Lỗi tải chunk: bỏ qua, chỉ là gợi ý nên ẩn thanh đo
+          if (!stale) setResult(null)
+        },
+      )
     }, 200)
     return () => {
       stale = true
@@ -30,8 +37,10 @@ export function PasswordStrengthMeter({ password }: { password: string }) {
     }
   }, [password])
 
-  if (!password || result?.for !== password) return null
-  const { score, label } = result.value
+  // Xóa hết mật khẩu thì quên kết quả cũ (điều chỉnh state lúc render, không cần effect)
+  if (!password && result !== undefined) setResult(undefined)
+  if (!password || !result) return null
+  const { score, label } = result
   const filled = Math.max(score, 1)
 
   return (

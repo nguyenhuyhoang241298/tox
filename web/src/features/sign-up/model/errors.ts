@@ -4,11 +4,12 @@ export interface SignUpError {
 }
 
 export interface SignUpErrorMessage {
-  field: 'password' | 'email' | null
+  field: 'name' | 'password' | 'email' | null
   message: string
 }
 
 const BY_CODE: Partial<Record<string, SignUpErrorMessage>> = {
+  INVALID_NAME: { field: 'name', message: 'Tên không hợp lệ.' },
   PASSWORD_TOO_SHORT: {
     field: 'password',
     message: 'Mật khẩu cần ít nhất 12 ký tự.',

@@ -14,13 +14,17 @@ export function RegisterPage() {
         <Logo className="h-8" />
       </Link>
       <Card>
-        <CardHeader>
-          <h1 className="text-h1">Tạo tài khoản</h1>
-          <CardDescription>
-            Lưu lịch sử làm bài và đồng bộ giữa các thiết bị.
-          </CardDescription>
-        </CardHeader>
-        <SignUpForm />
+        {/* Header chỉ hiện ở trạng thái form: màn hình gửi thành công có h1 riêng */}
+        <SignUpForm
+          header={
+            <CardHeader>
+              <h1 className="text-h1">Tạo tài khoản</h1>
+              <CardDescription>
+                Lưu lịch sử làm bài và đồng bộ giữa các thiết bị.
+              </CardDescription>
+            </CardHeader>
+          }
+        />
       </Card>
       <p className="text-label text-muted-foreground">
         Khi tạo tài khoản, bạn đồng ý với{' '}

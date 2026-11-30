@@ -12,7 +12,8 @@ describe('PasswordInput', () => {
     await user.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }))
     expect(input).toHaveAttribute('type', 'text')
     const hide = screen.getByRole('button', { name: 'Ẩn mật khẩu' })
-    expect(hide).toHaveAttribute('aria-pressed', 'true')
+    // Nhãn đổi theo trạng thái nên không dùng aria-pressed (tránh đọc trùng nghĩa)
+    expect(hide).not.toHaveAttribute('aria-pressed')
     await user.click(hide)
     expect(input).toHaveAttribute('type', 'password')
   })
@@ -27,6 +28,12 @@ describe('PasswordInput', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }))
     expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('disables the toggle together with the input', () => {
+    render(<PasswordInput aria-label="Mật khẩu" disabled />)
+    expect(screen.getByLabelText('Mật khẩu')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Hiện mật khẩu' })).toBeDisabled()
   })
 
   it('forwards ref to the input', () => {
