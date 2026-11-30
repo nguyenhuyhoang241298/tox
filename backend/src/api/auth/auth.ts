@@ -4,6 +4,7 @@ import { CLIENT_IP_HEADER } from "@/api/auth/clientIp";
 import { buildVerifyUrl, signupAttemptMessage, verifyEmailMessage } from "@/api/auth/emails";
 import { signUpAfterHook, signUpBeforeHook, VERIFY_EMAIL_EXPIRES_IN } from "@/api/auth/hooks";
 import { hashPassword, verifyPassword } from "@/api/auth/password";
+import { verifyEmailWithPassword } from "@/api/auth/verifyEmailPlugin";
 import { sendInBackground } from "@/common/mailer";
 import { env } from "@/common/utils/envConfig";
 import { db } from "@/db";
@@ -15,7 +16,7 @@ export const auth = betterAuth({
 	secret: env.BETTER_AUTH_SECRET,
 	trustedOrigins: [env.CORS_ORIGIN],
 	database: drizzleAdapter(db, { provider: "pg", schema }),
-	// Tắt log của Better Auth khi test (nó log email ở mức info khi đăng ký trùng)
+	// Tắt log của Better Auth khi test: nó in WARN cho mật khẩu quá ngắn/quá dài, làm bẩn output test
 	logger: { disabled: env.isTest },
 	advanced: {
 		database: { generateId: "uuid" },
@@ -58,4 +59,7 @@ export const auth = betterAuth({
 		},
 	},
 	hooks: { before: signUpBeforeHook, after: signUpAfterHook },
+	// Xác minh email phải nhập lại mật khẩu (chống chiếm trước tài khoản), nên tắt GET mặc định
+	disabledPaths: ["/verify-email"],
+	plugins: [verifyEmailWithPassword()],
 });

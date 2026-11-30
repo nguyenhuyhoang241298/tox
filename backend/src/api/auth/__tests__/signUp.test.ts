@@ -1,44 +1,26 @@
-import { eq } from "drizzle-orm";
 import request from "supertest";
 import type { MockInstance } from "vitest";
+import {
+	credentialHash,
+	mailsTo as mailsToFor,
+	markVerified,
+	ORIGIN,
+	SIGN_UP,
+	signUp,
+	VERIFY_LINK,
+} from "@/api/auth/__tests__/helpers";
 import { verifyPassword } from "@/api/auth/password";
 import { type Mailer, mailer } from "@/common/mailer";
-import { account, user } from "@/db/schema";
 
 vi.mock("@/db", () => import("@/test/testDb").then((m) => m.createTestDbModule()));
 
-const ORIGIN = "http://localhost:5173";
-const SIGN_UP = "/api/v1/auth/sign-up/email";
-const VERIFY_LINK = /http:\/\/localhost:5173\/verify-email#token=[\w.-]+/;
 const WARNING_SUBJECT = "Có người vừa thử đăng ký TOX bằng email của bạn";
 
 // restoreMocks: true trong vite.config gỡ spy sau mỗi test, nên tạo lại trong beforeEach
 let send: MockInstance<Mailer["send"]>;
 
-async function signUp(ip: string, body: { name: string; email: string; password: string }) {
-	const { app } = await import("@/server");
-	return request(app).post(SIGN_UP).set("Origin", ORIGIN).set("X-Forwarded-For", ip).send(body);
-}
-
-async function credentialHash(email: string): Promise<string> {
-	const { db } = await import("@/db");
-	const rows = await db
-		.select({ password: account.password })
-		.from(account)
-		.innerJoin(user, eq(account.userId, user.id))
-		.where(eq(user.email, email.toLowerCase()));
-	const hash = rows[0]?.password;
-	if (!hash) throw new Error(`Không có hash cho ${email}`);
-	return hash;
-}
-
-async function markVerified(email: string) {
-	const { db } = await import("@/db");
-	await db.update(user).set({ emailVerified: true }).where(eq(user.email, email));
-}
-
 function mailsTo(email: string) {
-	return send.mock.calls.map(([message]) => message).filter((message) => message.to === email);
+	return mailsToFor(send, email);
 }
 
 beforeEach(() => {

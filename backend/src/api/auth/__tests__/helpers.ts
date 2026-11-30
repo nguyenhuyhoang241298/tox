@@ -1,0 +1,45 @@
+import { eq } from "drizzle-orm";
+import request from "supertest";
+import type { MockInstance } from "vitest";
+import type { Mailer } from "@/common/mailer";
+import { account, user } from "@/db/schema";
+
+// Dùng chung cho test tích hợp auth. File test phải tự `vi.mock("@/db", ...)` (vi.mock được hoist theo file).
+
+export const ORIGIN = "http://localhost:5173";
+export const SIGN_UP = "/api/v1/auth/sign-up/email";
+export const VERIFY_LINK = /http:\/\/localhost:5173\/verify-email#token=[\w.-]+/;
+
+export async function signUp(ip: string, body: { name: string; email: string; password: string }) {
+	const { app } = await import("@/server");
+	return request(app).post(SIGN_UP).set("Origin", ORIGIN).set("X-Forwarded-For", ip).send(body);
+}
+
+export async function credentialHash(email: string): Promise<string> {
+	const { db } = await import("@/db");
+	const rows = await db
+		.select({ password: account.password })
+		.from(account)
+		.innerJoin(user, eq(account.userId, user.id))
+		.where(eq(user.email, email.toLowerCase()));
+	const hash = rows[0]?.password;
+	if (!hash) throw new Error(`Không có hash cho ${email}`);
+	return hash;
+}
+
+export async function markVerified(email: string) {
+	const { db } = await import("@/db");
+	await db.update(user).set({ emailVerified: true }).where(eq(user.email, email));
+}
+
+export async function isEmailVerified(email: string): Promise<boolean> {
+	const { db } = await import("@/db");
+	const rows = await db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.email, email));
+	const row = rows[0];
+	if (!row) throw new Error(`Không có user ${email}`);
+	return row.emailVerified;
+}
+
+export function mailsTo(send: MockInstance<Mailer["send"]>, email: string) {
+	return send.mock.calls.map(([message]) => message).filter((message) => message.to === email);
+}
