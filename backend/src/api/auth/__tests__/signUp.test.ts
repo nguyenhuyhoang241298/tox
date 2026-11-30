@@ -103,6 +103,39 @@ describe("đăng ký bằng email", () => {
 		});
 	});
 
+	it("owner verifying between hooks keeps owner password and sends no link", async () => {
+		const { auth } = await import("@/api/auth/auth");
+		const { internalAdapter } = await auth.$context;
+		const ip = "203.0.113.8";
+		const p1 = "mat khau chu that dai";
+		await signUp(ip, { name: "Khoa", email: "khoa@example.com", password: p1 });
+		await vi.waitFor(() => {
+			expect(mailsTo("khoa@example.com")).toHaveLength(1);
+		});
+		send.mockClear();
+
+		// Giả lập chủ thật xác minh ngay sau khi before hook đọc user (lúc đó còn chưa xác minh)
+		const original = internalAdapter.findUserByEmail.bind(internalAdapter);
+		let raced = false;
+		vi.spyOn(internalAdapter, "findUserByEmail").mockImplementation(async (...args) => {
+			const found = await original(...args);
+			if (!raced && args[0] === "khoa@example.com") {
+				raced = true;
+				await markVerified("khoa@example.com");
+			}
+			return found;
+		});
+
+		const res = await signUp(ip, { name: "Khoa", email: "khoa@example.com", password: "mat khau ke gian dai" });
+
+		expect(res.status).toBe(200);
+		expect(raced).toBe(true);
+		const hash = await credentialHash("khoa@example.com");
+		expect(await verifyPassword({ hash, password: p1 })).toBe(true);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(mailsTo("khoa@example.com").filter((m) => VERIFY_LINK.test(m.text))).toHaveLength(0);
+	});
+
 	it("invalid body for unverified email does not replace password", async () => {
 		const { app } = await import("@/server");
 		const ip = "203.0.113.6";
