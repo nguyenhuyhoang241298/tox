@@ -11,14 +11,11 @@ const COMING_SOON: {
   path: string
   title: string
   description: string
-  demoSignIn?: boolean
 }[] = [
   {
     path: ROUTES.login,
     title: 'Đăng nhập',
-    description:
-      'Đăng nhập bằng email hoặc Google đang được xây dựng. Trong lúc chờ, bạn có thể đăng nhập thử để xem trang chủ của học viên.',
-    demoSignIn: true,
+    description: 'Đăng nhập bằng email hoặc Google đang được xây dựng.',
   },
   {
     path: ROUTES.register,

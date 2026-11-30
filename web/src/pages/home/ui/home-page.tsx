@@ -1,6 +1,6 @@
-import { ArrowRight, BookOpen, Headphones, LogOut } from 'lucide-react'
+import { ArrowRight, BookOpen, Headphones } from 'lucide-react'
 import { Link } from 'react-router'
-import { useSessionUser, useSignOut } from '@/entities/session'
+import { useSession } from '@/entities/session'
 import { ROUTES } from '@/shared/config'
 import {
   Button,
@@ -14,14 +14,13 @@ import {
 
 /** Home for logged-in learners (route "/"). Logged-out visitors see the landing page. */
 export function HomePage() {
-  const user = useSessionUser()
-  const signOut = useSignOut()
+  const { user } = useSession()
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-8 md:py-12">
       <header className="flex flex-col gap-2">
         <h1 className="text-display">TOX</h1>
         <p className="text-body-lg text-muted-foreground">
-          Xin chào, {user ?? 'bạn'}!
+          Xin chào, {user?.name ?? 'bạn'}!
         </p>
       </header>
 
@@ -60,10 +59,7 @@ export function HomePage() {
               <ArrowRight strokeWidth={1.75} aria-hidden />
             </Link>
           </Button>
-          <Button variant="secondary" onClick={signOut}>
-            <LogOut strokeWidth={1.75} aria-hidden />
-            Đăng xuất
-          </Button>
+          {/* TODO(AUTH-15): hiện lại nút đăng xuất khi có /login */}
         </CardFooter>
       </Card>
     </main>

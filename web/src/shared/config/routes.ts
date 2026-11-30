@@ -6,6 +6,7 @@ export const ROUTES = {
   home: '/',
   login: '/login',
   register: '/register',
+  verifyEmail: '/verify-email',
   tests: '/tests',
   practice: '/practice',
   miniTest: '/mini-test',
