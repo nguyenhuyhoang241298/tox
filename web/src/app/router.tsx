@@ -1,6 +1,7 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import { ComingSoonPage } from '@/pages/coming-soon'
 import { RegisterPage } from '@/pages/register'
+import { VerifyEmailPage } from '@/pages/verify-email'
 import { ROUTES } from '@/shared/config'
 import { GuestOnly } from './guest-only'
 import { RootPage } from './root-page'
@@ -76,6 +77,7 @@ const routes: RouteObject[] = [
       </GuestOnly>
     ),
   },
+  { path: ROUTES.verifyEmail, element: <VerifyEmailPage /> },
   ...COMING_SOON.map(({ path, ...props }) => ({
     path,
     element: <ComingSoonPage {...props} />,
