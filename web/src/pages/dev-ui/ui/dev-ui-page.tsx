@@ -10,8 +10,11 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  FormField,
   Input,
+  Label,
   Logo,
+  PasswordInput,
   ProgressBar,
   ReadingPassage,
   type AnswerOptionState,
@@ -141,6 +144,27 @@ export function DevUiPage() {
             aria-invalid
           />
           <Input placeholder="Disabled" aria-label="Disabled" disabled />
+        </div>
+      </Section>
+
+      <Section title="Label · FormField · PasswordInput">
+        <div className="flex max-w-sm flex-col gap-4">
+          <Label htmlFor="dev-label">Label</Label>
+          <Input id="dev-label" placeholder="Input có Label" />
+          <FormField
+            id="dev-email"
+            label="Email"
+            description="Dùng email bạn đang đọc được."
+          >
+            <Input type="email" placeholder="ban@example.com" />
+          </FormField>
+          <FormField
+            id="dev-password"
+            label="Mật khẩu"
+            error="Mật khẩu cần ít nhất 8 ký tự."
+          >
+            <PasswordInput autoComplete="new-password" />
+          </FormField>
         </div>
       </Section>
 

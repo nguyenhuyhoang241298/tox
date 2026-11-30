@@ -9,7 +9,10 @@ export {
   CardHeader,
   CardTitle,
 } from './card'
+export { FormField, type FormFieldProps } from './form-field'
 export { Input } from './input'
+export { Label } from './label'
 export { Logo, type LogoProps } from './logo'
+export { PasswordInput } from './password-input'
 export { ProgressBar } from './progress-bar'
 export { ReadingPassage } from './reading-passage'
