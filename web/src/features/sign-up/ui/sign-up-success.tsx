@@ -1,0 +1,64 @@
+import { MailCheck } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Button } from '@/shared/ui'
+
+const COOLDOWN_SECONDS = 60
+
+interface SignUpSuccessProps {
+  email: string
+  onResend: () => Promise<void>
+  onChangeEmail: () => void
+}
+
+export function SignUpSuccess({
+  email,
+  onResend,
+  onChangeEmail,
+}: SignUpSuccessProps) {
+  const [cooldown, setCooldown] = useState(0)
+  const [sent, setSent] = useState(false)
+  const [sending, setSending] = useState(false)
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [cooldown])
+
+  async function resend() {
+    setSending(true)
+    try {
+      await onResend()
+      setSent(true)
+      setCooldown(COOLDOWN_SECONDS)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4" role="status">
+      <span className="bg-success-soft text-success flex size-11 items-center justify-center rounded-md">
+        <MailCheck aria-hidden strokeWidth={1.75} className="size-6" />
+      </span>
+      <h1 className="text-h1">Kiểm tra email của bạn</h1>
+      <p className="text-body">
+        Đã gửi link kích hoạt tới <strong className="break-all">{email}</strong>
+        . Link có hiệu lực 24 giờ.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          variant="secondary"
+          onClick={resend}
+          disabled={sending || cooldown > 0}
+        >
+          Gửi lại email{cooldown > 0 ? ` (${cooldown}s)` : ''}
+        </Button>
+        <Button variant="ghost" onClick={onChangeEmail}>
+          Đổi email khác
+        </Button>
+      </div>
+      {sent && <p className="text-label text-muted-foreground">Đã gửi lại.</p>}
+    </div>
+  )
+}

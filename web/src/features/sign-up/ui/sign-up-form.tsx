@@ -1,0 +1,107 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { CircleAlert } from 'lucide-react'
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { Link } from 'react-router'
+import { authClient } from '@/shared/api'
+import { ROUTES } from '@/shared/config'
+import { Button, FormField, Input, PasswordInput } from '@/shared/ui'
+import { toSignUpErrorMessage } from '../model/errors'
+import { signUpSchema, type SignUpValues } from '../model/schema'
+import { useSignUp } from '../model/use-sign-up'
+import { PasswordStrengthMeter } from './password-strength-meter'
+import { SignUpSuccess } from './sign-up-success'
+
+export function SignUpForm() {
+  const {
+    register,
+    handleSubmit,
+    setError,
+    watch,
+    formState: { errors },
+  } = useForm<SignUpValues>({
+    resolver: zodResolver(signUpSchema),
+    mode: 'onTouched',
+    shouldFocusError: true,
+    defaultValues: { name: '', email: '', password: '' },
+  })
+  const signUp = useSignUp()
+  const [formError, setFormError] = useState<string | null>(null)
+  const [sentTo, setSentTo] = useState<string | null>(null)
+  const password = watch('password')
+
+  const onSubmit = handleSubmit(async (values) => {
+    setFormError(null)
+    try {
+      await signUp.mutateAsync(values)
+      setSentTo(values.email)
+    } catch (err) {
+      const { field, message } = toSignUpErrorMessage(err)
+      if (field)
+        setError(field, { type: 'server', message }, { shouldFocus: true })
+      else setFormError(message)
+    }
+  })
+
+  if (sentTo) {
+    return (
+      <SignUpSuccess
+        email={sentTo}
+        onResend={async () => {
+          await authClient.sendVerificationEmail({
+            email: sentTo,
+            callbackURL: '/',
+          })
+        }}
+        onChangeEmail={() => setSentTo(null)}
+      />
+    )
+  }
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+      {formError && (
+        <p
+          role="alert"
+          className="bg-danger-soft text-danger text-label flex items-start gap-2 rounded-md p-3"
+        >
+          <CircleAlert
+            aria-hidden
+            strokeWidth={1.75}
+            className="mt-px size-4 shrink-0"
+          />
+          <span>{formError}</span>
+        </p>
+      )}
+      <FormField id="name" label="Họ và tên" error={errors.name?.message}>
+        <Input autoComplete="name" {...register('name')} />
+      </FormField>
+      <FormField id="email" label="Email" error={errors.email?.message}>
+        <Input type="email" autoComplete="email" {...register('email')} />
+      </FormField>
+      <div className="flex flex-col gap-2">
+        <FormField
+          id="password"
+          label="Mật khẩu"
+          description="Ít nhất 12 ký tự. Nên dùng cụm từ dễ nhớ."
+          error={errors.password?.message}
+        >
+          <PasswordInput
+            autoComplete="new-password"
+            {...register('password')}
+          />
+        </FormField>
+        <PasswordStrengthMeter password={password} />
+      </div>
+      <Button type="submit" disabled={signUp.isPending}>
+        {signUp.isPending ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}
+      </Button>
+      <p className="text-body text-muted-foreground">
+        Đã có tài khoản?{' '}
+        <Button asChild variant="link" className="h-auto p-0">
+          <Link to={ROUTES.login}>Đăng nhập</Link>
+        </Button>
+      </p>
+    </form>
+  )
+}

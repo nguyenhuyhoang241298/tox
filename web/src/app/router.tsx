@@ -1,6 +1,8 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import { ComingSoonPage } from '@/pages/coming-soon'
+import { RegisterPage } from '@/pages/register'
 import { ROUTES } from '@/shared/config'
+import { GuestOnly } from './guest-only'
 import { RootPage } from './root-page'
 
 /**
@@ -16,12 +18,6 @@ const COMING_SOON: {
     path: ROUTES.login,
     title: 'Đăng nhập',
     description: 'Đăng nhập bằng email hoặc Google đang được xây dựng.',
-  },
-  {
-    path: ROUTES.register,
-    title: 'Đăng ký tài khoản',
-    description:
-      'Bạn sẽ sớm tạo được tài khoản miễn phí để lưu lịch sử làm bài và đồng bộ giữa các thiết bị.',
   },
   {
     path: ROUTES.tests,
@@ -72,6 +68,14 @@ const COMING_SOON: {
 
 const routes: RouteObject[] = [
   { path: ROUTES.home, element: <RootPage /> },
+  {
+    path: ROUTES.register,
+    element: (
+      <GuestOnly>
+        <RegisterPage />
+      </GuestOnly>
+    ),
+  },
   ...COMING_SOON.map(({ path, ...props }) => ({
     path,
     element: <ComingSoonPage {...props} />,

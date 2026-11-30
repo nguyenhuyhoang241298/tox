@@ -1,0 +1,154 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { authClient } from '@/shared/api'
+import { SignUpForm } from './sign-up-form'
+
+vi.mock('@/shared/api', () => ({
+  authClient: {
+    signUp: { email: vi.fn() },
+    sendVerificationEmail: vi.fn(),
+  },
+}))
+vi.mock('../lib/password-strength', () => ({
+  estimatePasswordStrength: vi.fn(async () => ({
+    score: 3,
+    label: 'Khá mạnh',
+  })),
+}))
+
+const signUp = vi.mocked(authClient.signUp.email)
+
+function renderForm() {
+  const client = new QueryClient({
+    defaultOptions: { mutations: { retry: false } },
+  })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <SignUpForm />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+async function fill(
+  user: ReturnType<typeof userEvent.setup>,
+  password = 'mật khẩu của tôi dài',
+) {
+  await user.type(screen.getByLabelText('Họ và tên'), 'Lan Nguyễn')
+  await user.type(screen.getByLabelText('Email'), 'lan@example.com')
+  await user.type(screen.getByLabelText('Mật khẩu'), password)
+}
+
+const submit = () => screen.getByRole('button', { name: 'Tạo tài khoản' })
+
+beforeEach(() => {
+  signUp.mockReset()
+})
+
+test('empty submit shows three errors and focuses the name field', async () => {
+  const user = userEvent.setup()
+  renderForm()
+  await user.click(submit())
+  expect(await screen.findByText('Vui lòng nhập họ và tên')).toBeVisible()
+  expect(screen.getByText('Email không hợp lệ')).toBeVisible()
+  expect(screen.getByText('Mật khẩu cần ít nhất 12 ký tự')).toBeVisible()
+  expect(screen.getByLabelText('Họ và tên')).toHaveFocus()
+  expect(signUp).not.toHaveBeenCalled()
+})
+
+test('accepts a 20-char passphrase and rejects 129 chars', async () => {
+  const user = userEvent.setup()
+  renderForm()
+  await fill(user)
+  await user.tab()
+  expect(screen.queryByText(/Mật khẩu cần ít nhất/)).toBeNull()
+  await user.clear(screen.getByLabelText('Mật khẩu'))
+  await user.click(screen.getByLabelText('Mật khẩu'))
+  await user.paste('á'.repeat(129))
+  await user.tab()
+  expect(await screen.findByText('Mật khẩu tối đa 128 ký tự')).toBeVisible()
+})
+
+test('valid submit calls signUp and shows the sent screen', async () => {
+  signUp.mockResolvedValue({ data: {}, error: null } as never)
+  const user = userEvent.setup()
+  renderForm()
+  await fill(user)
+  await user.click(submit())
+  await waitFor(() =>
+    expect(signUp).toHaveBeenCalledWith({
+      name: 'Lan Nguyễn',
+      email: 'lan@example.com',
+      password: 'mật khẩu của tôi dài',
+      callbackURL: '/',
+    }),
+  )
+  expect(await screen.findByText(/Đã gửi link kích hoạt tới/)).toBeVisible()
+  expect(screen.getByText('lan@example.com')).toBeVisible()
+})
+
+test('password policy error from server appears under the password field', async () => {
+  signUp.mockResolvedValue({
+    data: null,
+    error: { code: 'PASSWORD_TOO_COMMON', status: 400 },
+  } as never)
+  const user = userEvent.setup()
+  renderForm()
+  await fill(user)
+  await user.click(submit())
+  expect(
+    await screen.findByText(
+      'Mật khẩu này quá phổ biến. Hãy thử một cụm từ chỉ bạn biết.',
+    ),
+  ).toBeVisible()
+  expect(screen.getByLabelText('Mật khẩu')).toHaveValue('mật khẩu của tôi dài')
+})
+
+test('network failure shows a form-level alert and keeps values', async () => {
+  signUp.mockRejectedValue(new TypeError('Failed to fetch'))
+  const user = userEvent.setup()
+  renderForm()
+  await fill(user)
+  await user.click(submit())
+  expect(
+    await screen.findByText('Không tạo được tài khoản. Vui lòng thử lại.'),
+  ).toBeVisible()
+  expect(screen.getByLabelText('Họ và tên')).toHaveValue('Lan Nguyễn')
+  expect(screen.getByLabelText('Email')).toHaveValue('lan@example.com')
+  expect(submit()).toBeEnabled()
+})
+
+test('rate limit shows the throttle message', async () => {
+  signUp.mockResolvedValue({ data: null, error: { status: 429 } } as never)
+  const user = userEvent.setup()
+  renderForm()
+  await fill(user)
+  await user.click(submit())
+  expect(
+    await screen.findByText('Bạn thử quá nhiều lần, vui lòng đợi rồi thử lại.'),
+  ).toBeVisible()
+})
+
+test('resend disables the button and "Đổi email khác" returns to the form', async () => {
+  signUp.mockResolvedValue({ data: {}, error: null } as never)
+  vi.mocked(authClient.sendVerificationEmail).mockResolvedValue({
+    data: {},
+    error: null,
+  } as never)
+  const user = userEvent.setup()
+  renderForm()
+  await fill(user)
+  await user.click(submit())
+  await user.click(await screen.findByRole('button', { name: 'Gửi lại email' }))
+  expect(authClient.sendVerificationEmail).toHaveBeenCalledWith({
+    email: 'lan@example.com',
+    callbackURL: '/',
+  })
+  expect(await screen.findByText('Đã gửi lại.')).toBeVisible()
+  expect(screen.getByRole('button', { name: /Gửi lại email/ })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Đổi email khác' }))
+  expect(screen.getByLabelText('Họ và tên')).toBeVisible()
+})
