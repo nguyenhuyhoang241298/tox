@@ -24,7 +24,7 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
   - Xong khi: thiết kế chuyển trạng thái `Đã chốt`.
 - [ ] **AUTH-02** (Infra) Docker Compose cho local: PostgreSQL + Mailpit.
   - Xong khi: `docker compose up` chạy được DB và xem được email ở Mailpit.
-- [ ] **AUTH-03** (BE) Thêm Drizzle (`db/`, migration, script `db:migrate`), kết nối qua `DATABASE_URL`.
+- [x] **AUTH-03** (BE) Thêm Drizzle (`db/`, migration, script `db:migrate`), kết nối qua `DATABASE_URL`.
 - [ ] **AUTH-04** (BE) Cài `better-auth` (≥ 1.6.11, pin phiên bản), tạo `api/auth/auth.ts`, `basePath: "/api/v1/auth"`. Sinh schema Better Auth + bảng `auth_event`, chạy migration.
 - [ ] **AUTH-05** (BE) Sửa `server.ts`: mount `toNodeHandler(auth)` ở `/api/v1/auth/*splat` **trước** `express.json()`. Thêm biến môi trường mới vào `envConfig` và `.env.template` ([mục 2.4](../architecture/auth.md#24-biến-môi-trường-mới)).
   - Xong khi: `GET /api/v1/auth/ok` trả 200; test hiện có vẫn pass.

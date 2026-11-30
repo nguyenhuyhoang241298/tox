@@ -10,16 +10,45 @@ Cần Node 24 LTS và pnpm (phiên bản ghi trong `.tool-versions` ở gốc re
 
 ```bash
 pnpm install
-cp .env.template .env
-pnpm start:dev
+cp .env.template .env   # điền mật khẩu DB, xem mục "Database" bên dưới
+pnpm dev                # tự mở SSH tunnel tới DB rồi chạy backend
 ```
+
+`pnpm dev` mở SSH tunnel (nếu `DB_SSH_HOST` có giá trị), chờ cổng DB sẵn sàng rồi chạy backend ở chế độ watch; `Ctrl+C` tắt cả hai. `pnpm start:dev` chỉ chạy backend, không mở tunnel.
 
 Mặc định backend chạy ở `http://localhost:8080` và cho phép CORS từ web ở `http://localhost:5173`.
 
 - API: `http://localhost:8080/api/v1/...` (ví dụ `GET /api/v1/health-check`, `GET /api/v1/users`)
 - Swagger UI: `http://localhost:8080/`, OpenAPI JSON: `http://localhost:8080/swagger.json`
 
-Scripts: `start:dev`, `build`, `start:prod`, `check` (Biome, tự sửa), `test`, `test:cov`.
+Scripts: `dev`, `start:dev`, `build`, `start:prod`, `check` (Biome, tự sửa), `test`, `test:cov`, `db:generate`, `db:migrate`, `db:studio`.
+
+## Database
+
+PostgreSQL + Drizzle ORM. DB chạy trên VPS, chỉ nghe ở `127.0.0.1:5432` của VPS; máy local đi qua SSH tunnel `127.0.0.1:5433 → VPS 127.0.0.1:5432`. Cách cài DB trên VPS xem doc "Cài PostgreSQL trên VPS cho TOX".
+
+Cấu hình một lần trên máy local:
+
+1. Thêm host vào `~/.ssh/config` (Windows: `C:\Users\<tên>\.ssh\config`):
+
+   ```
+   Host tox-vps
+     HostName <IP_VPS>
+     User <user>
+     LocalForward 5433 127.0.0.1:5432
+     ServerAliveInterval 30
+     ServerAliveCountMax 3
+     ExitOnForwardFailure yes
+   ```
+
+2. Trong `backend/.env` (không commit), điền mật khẩu lấy trên VPS:
+   - `DATABASE_URL`: user `tox_app`, mật khẩu ở `/srv/tox/secrets/tox_app_password.txt`. Backend dùng user này.
+   - `MIGRATION_DATABASE_URL`: user `tox_owner`, mật khẩu ở `/srv/tox/secrets/tox_owner_password.txt`. Chỉ `db:migrate` dùng.
+   - `DB_SSH_HOST="tox-vps"`. Để trống nếu dùng Postgres chạy ngay trên máy.
+
+Khi khởi động, backend chạy `SELECT 1`; không kết nối được thì in lỗi và dừng (ở chế độ watch, sửa xong lưu một file trong `src/` hoặc chạy lại `pnpm dev`).
+
+Mã nguồn: kết nối ở `src/db/index.ts` (`db`, `pool`), schema ở `src/db/schema/`, migration sinh ra ở `drizzle/` (commit vào git). Sửa schema xong thì `pnpm db:generate`, rồi `pnpm db:migrate` (cần tunnel đang mở, ví dụ chạy `pnpm dev` ở terminal khác hoặc `ssh -N tox-vps`).
 
 ## Cấu trúc
 

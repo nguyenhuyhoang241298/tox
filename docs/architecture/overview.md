@@ -61,6 +61,7 @@ backend/src/
 │       ├── userRepository.ts  # Truy cập dữ liệu (hiện là dữ liệu mẫu trong bộ nhớ)
 │       └── userModel.ts       # Schema Zod và kiểu dữ liệu
 ├── api-docs/       # Sinh tài liệu OpenAPI, phục vụ Swagger UI
+├── db/             # Drizzle: kết nối PostgreSQL (index.ts) và schema (schema/)
 └── common/
     ├── middleware/ # errorHandler, rateLimiter, requestLogger
     ├── models/     # ServiceResponse: định dạng response thống nhất
@@ -71,4 +72,4 @@ Thứ tự middleware trong `server.ts`: JSON/urlencoded parser → CORS → Hel
 
 Rate limit tính theo IP: mặc định 300 request mỗi 60 giây (`COMMON_RATE_LIMIT_MAX_REQUESTS`, `COMMON_RATE_LIMIT_WINDOW_MS`). `TRUST_PROXY` là số reverse proxy đứng trước backend (0 khi chạy local), để IP lấy từ `X-Forwarded-For` không bị giả.
 
-Hiện backend chưa có database, `userRepository` dùng dữ liệu mẫu trong bộ nhớ.
+Backend kết nối PostgreSQL qua Drizzle ORM (`pg` pool, biến `DATABASE_URL`), kiểm tra kết nối khi khởi động và đóng pool khi tắt. Migration do `drizzle-kit` sinh vào `backend/drizzle/`, chạy bằng user `tox_owner` (`MIGRATION_DATABASE_URL`); backend chạy bằng `tox_app` chỉ có quyền đọc/ghi. Ở local, `pnpm dev` tự mở SSH tunnel tới DB trên VPS (xem `backend/README.md`). Chưa có bảng nào, `userRepository` vẫn dùng dữ liệu mẫu trong bộ nhớ.
