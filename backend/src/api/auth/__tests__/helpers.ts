@@ -10,7 +10,7 @@ export const ORIGIN = "http://localhost:5173";
 export const SIGN_UP = "/api/v1/auth/sign-up/email";
 export const VERIFY_LINK = /http:\/\/localhost:5173\/verify-email#token=[\w.-]+/;
 
-export async function signUp(ip: string, body: { name: string; email: string; password: string }) {
+export async function signUp(ip: string, body: { name: string; email: string; password: string; image?: string }) {
 	const { app } = await import("@/server");
 	return request(app).post(SIGN_UP).set("Origin", ORIGIN).set("X-Forwarded-For", ip).send(body);
 }
@@ -42,4 +42,15 @@ export async function isEmailVerified(email: string): Promise<boolean> {
 
 export function mailsTo(send: MockInstance<Mailer["send"]>, email: string) {
 	return send.mock.calls.map(([message]) => message).filter((message) => message.to === email);
+}
+
+export async function userRow(email: string) {
+	const { db } = await import("@/db");
+	const rows = await db
+		.select({ name: user.name, image: user.image, emailVerified: user.emailVerified })
+		.from(user)
+		.where(eq(user.email, email.toLowerCase()));
+	const row = rows[0];
+	if (!row) throw new Error(`Không có user ${email}`);
+	return row;
 }

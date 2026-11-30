@@ -3,42 +3,59 @@ import { z } from "zod";
 
 dotenv.config();
 
-const envSchema = z.object({
-	NODE_ENV: z.enum(["development", "production", "test"]).default("production"),
+export const envSchema = z
+	.object({
+		NODE_ENV: z.enum(["development", "production", "test"]).default("production"),
 
-	HOST: z.string().min(1).default("localhost"),
+		HOST: z.string().min(1).default("localhost"),
 
-	PORT: z.coerce.number().int().positive().default(8080),
+		PORT: z.coerce.number().int().positive().default(8080),
 
-	CORS_ORIGIN: z.string().url().default("http://localhost:5173"),
+		// Địa chỉ web (dùng cho CORS và link trong email). Bắt buộc khi NODE_ENV=production;
+		// bỏ dấu / ở cuối để link không thành `//verify-email`.
+		CORS_ORIGIN: z
+			.string()
+			.url()
+			.optional()
+			.transform((v) => v?.replace(/\/+$/, "")),
 
-	TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+		TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 
-	COMMON_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(300),
+		COMMON_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(300),
 
-	COMMON_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60000),
+		COMMON_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60000),
 
-	// Chuỗi kết nối PostgreSQL của backend (user tox_app), ví dụ postgresql://tox_app:<mk>@127.0.0.1:5433/tox
-	DATABASE_URL: z
-		.string()
-		.url()
-		.refine((url) => /^postgres(ql)?:\/\//.test(url), "DATABASE_URL phải bắt đầu bằng postgresql://"),
+		// Chuỗi kết nối PostgreSQL của backend (user tox_app), ví dụ postgresql://tox_app:<mk>@127.0.0.1:5433/tox
+		DATABASE_URL: z
+			.string()
+			.url()
+			.refine((url) => /^postgres(ql)?:\/\//.test(url), "DATABASE_URL phải bắt đầu bằng postgresql://"),
 
-	// Số kết nối tối đa trong pool (user tox_app giới hạn 40 kết nối)
-	DB_POOL_MAX: z.coerce.number().int().positive().default(10),
+		// Số kết nối tối đa trong pool (user tox_app giới hạn 40 kết nối)
+		DB_POOL_MAX: z.coerce.number().int().positive().default(10),
 
-	// Khóa bí mật của Better Auth (tối thiểu 32 ký tự), tạo bằng: openssl rand -base64 32
-	BETTER_AUTH_SECRET: z.string().min(32),
+		// Khóa bí mật của Better Auth (tối thiểu 32 ký tự), tạo bằng: openssl rand -base64 32
+		BETTER_AUTH_SECRET: z.string().min(32),
 
-	// URL gốc công khai của backend, dùng để dựng link xác minh email
-	BETTER_AUTH_URL: z.string().url(),
+		// URL gốc công khai của backend, dùng để dựng link xác minh email
+		BETTER_AUTH_URL: z.string().url(),
 
-	// Bật kiểm tra mật khẩu bị lộ qua HIBP; chỉ chuỗi "false" mới tắt
-	HIBP_ENABLED: z
-		.string()
-		.default("true")
-		.transform((v) => v !== "false"),
-});
+		// Bật kiểm tra mật khẩu bị lộ qua HIBP; chỉ chuỗi "false" mới tắt
+		HIBP_ENABLED: z
+			.string()
+			.default("true")
+			.transform((v) => v !== "false"),
+	})
+	.superRefine((e, ctx) => {
+		if (e.NODE_ENV === "production" && !e.CORS_ORIGIN) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["CORS_ORIGIN"],
+				message: "CORS_ORIGIN bắt buộc khi NODE_ENV=production",
+			});
+		}
+	})
+	.transform((e) => ({ ...e, CORS_ORIGIN: e.CORS_ORIGIN ?? "http://localhost:5173" }));
 
 const parsedEnv = envSchema.safeParse(process.env);
 

@@ -205,7 +205,7 @@ describe("xác minh email kèm mật khẩu", () => {
 		const originalVerify = context.password.verify;
 		vi.spyOn(context.password, "verify").mockImplementation(async (input) => {
 			const ok = await originalVerify(input);
-			await replacePasswordIfUnverified(userId, await hashPassword("mat khau thu hai dai"));
+			await replacePasswordIfUnverified(userId, await hashPassword("mat khau thu hai dai"), "Giang");
 			return ok;
 		});
 

@@ -26,6 +26,7 @@ app.use(helmet());
 app.use(clientIp);
 
 // Better Auth tự đọc body, nên phải mount trước express.json()
+// Route auth vì vậy chạy trước requestLogger và express-rate-limit: Better Auth có rate limiter riêng (auth.ts)
 app.all("/api/v1/auth/*splat", toNodeHandler(auth));
 
 app.use(express.json());

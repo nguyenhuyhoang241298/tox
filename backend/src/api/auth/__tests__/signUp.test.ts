@@ -7,6 +7,7 @@ import {
 	ORIGIN,
 	SIGN_UP,
 	signUp,
+	userRow,
 	VERIFY_LINK,
 } from "@/api/auth/__tests__/helpers";
 import { verifyPassword } from "@/api/auth/password";
@@ -83,6 +84,54 @@ describe("đăng ký bằng email", () => {
 			const links = mailsTo("x@example.com").filter((m) => VERIFY_LINK.test(m.text));
 			expect(links).toHaveLength(2);
 		});
+	});
+
+	it("re-sign-up unverified email replaces name, clears image and greets new name", async () => {
+		const ip = "203.0.113.11";
+		await signUp(ip, {
+			name: "Kẻ xấu",
+			email: "chiem@example.com",
+			password: "mat khau ke gian dai",
+			image: "https://evil.example/a.png",
+		});
+		await vi.waitFor(() => {
+			expect(mailsTo("chiem@example.com")).toHaveLength(1);
+		});
+		send.mockClear();
+
+		const res = await signUp(ip, { name: "Chủ thật", email: "chiem@example.com", password: "mat khau chu that dai" });
+
+		expect(res.status).toBe(200);
+		const row = await userRow("chiem@example.com");
+		expect(row.name).toBe("Chủ thật");
+		expect(row.image).toBeNull();
+		await vi.waitFor(() => {
+			expect(mailsTo("chiem@example.com").filter((m) => VERIFY_LINK.test(m.text))).toHaveLength(1);
+		});
+		const [mail] = mailsTo("chiem@example.com");
+		expect(mail?.text).toContain("Chào Chủ thật,");
+		expect(mail?.text).not.toContain("Kẻ xấu");
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(mailsTo("chiem@example.com").some((m) => m.subject === WARNING_SUBJECT)).toBe(false);
+	});
+
+	it("invalid name is rejected with INVALID_NAME for new and existing emails", async () => {
+		const ip = "203.0.113.12";
+		await signUp(ip, { name: "Lan", email: "lan@example.com", password: "mot cum tu rat dai" });
+		const password = "mot cum tu rat dai";
+
+		for (const name of ["", "   ", "a".repeat(101), "a\nb", "a\u0007b"]) {
+			const fresh = await signUp(ip, { name, email: "lanmoi@example.com", password });
+			const existing = await signUp(ip, { name, email: "lan@example.com", password });
+			expect(fresh.status).toBe(400);
+			expect(fresh.body.code).toBe("INVALID_NAME");
+			expect(existing.body).toEqual(fresh.body);
+			expect(existing.status).toBe(400);
+		}
+		expect((await userRow("lan@example.com")).name).toBe("Lan");
+
+		const max = await signUp(ip, { name: "a".repeat(100), email: "lan100@example.com", password });
+		expect(max.status).toBe(200);
 	});
 
 	it("owner verifying between hooks keeps owner password and sends no link", async () => {

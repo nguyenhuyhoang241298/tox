@@ -10,14 +10,25 @@ import { account, user } from "@/db/schema";
 const SIGN_UP_PATH = "/sign-up/email";
 const MIN_PASSWORD_LENGTH = 12;
 const MAX_PASSWORD_LENGTH = 128;
+const MAX_NAME_LENGTH = 100;
+// Ký tự điều khiển (gồm xuống dòng, tab): không cho vào tên vì tên được chèn vào email
+const CONTROL_CHAR = /\p{Cc}/u;
 // Link xác minh hết hạn sau 24 giờ
 export const VERIFY_EMAIL_EXPIRES_IN = 86400;
 
 interface PendingPasswordReplace {
 	userId: string;
 	email: string;
+	// Tên trong request hiện tại (người đăng ký lại), không phải tên đang lưu
 	name: string;
 	hash: string;
+}
+
+/** Tên hợp lệ: chuỗi, sau khi trim không rỗng, tối đa 100 ký tự, không có ký tự điều khiển. */
+export function isValidName(name: unknown): name is string {
+	return (
+		typeof name === "string" && name.trim().length > 0 && name.length <= MAX_NAME_LENGTH && !CONTROL_CHAR.test(name)
+	);
 }
 
 /**
@@ -31,6 +42,7 @@ const pendingReplaces = new WeakMap<object, PendingPasswordReplace>();
 
 /**
  * Chạy trước `/sign-up/email`:
+ * - Kiểm tra tên trước mọi truy vấn DB, nên lỗi INVALID_NAME giống hệt nhau cho email mới và đã có.
  * - Kiểm tra chính sách mật khẩu (+ HIBP) giống hệt nhau cho email mới và email đã có.
  * - Luôn băm mật khẩu đúng một lần ở mọi nhánh để thời gian phản hồi không lộ email đã tồn tại.
  * - KHÔNG ghi gì vào DB: lúc này body chưa được Better Auth kiểm tra (schema, origin/CSRF chạy
@@ -39,7 +51,10 @@ const pendingReplaces = new WeakMap<object, PendingPasswordReplace>();
 export const signUpBeforeHook = createAuthMiddleware(async (ctx) => {
 	if (ctx.path !== SIGN_UP_PATH) return;
 
-	const { email, password } = (ctx.body ?? {}) as { email?: unknown; password?: unknown };
+	const { name, email, password } = (ctx.body ?? {}) as { name?: unknown; email?: unknown; password?: unknown };
+	if (!isValidName(name)) {
+		throw new APIError("BAD_REQUEST", { code: "INVALID_NAME", message: "Tên không hợp lệ" });
+	}
 	// Dữ liệu sai kiểu hoặc độ dài ngoài 12–128: để Better Auth tự trả lỗi chuẩn (PASSWORD_TOO_SHORT/LONG...)
 	if (typeof email !== "string" || typeof password !== "string") return;
 	if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) return;
@@ -62,15 +77,16 @@ export const signUpBeforeHook = createAuthMiddleware(async (ctx) => {
 		pendingReplaces.set(ctx.context, {
 			userId: existing.user.id,
 			email: existing.user.email,
-			name: existing.user.name,
+			name,
 			hash,
 		});
 	}
 });
 
 /**
- * Chống chiếm trước tài khoản: đăng ký lại email đã có nhưng chưa xác minh thì thay mật khẩu
- * và gửi link xác minh mới cho chủ hộp thư.
+ * Chống chiếm trước tài khoản: đăng ký lại email đã có nhưng chưa xác minh thì thay mật khẩu,
+ * thay tên bằng tên mới, xóa ảnh (có thể do kẻ chiếm trước đặt) và gửi link xác minh mới
+ * (chào bằng tên mới) cho chủ hộp thư.
  * Ghi ở after hook vì after hook chỉ chạy sau khi endpoint đã kiểm tra body và origin; endpoint lỗi
  * thì `ctx.context.returned` là APIError và ta bỏ qua, nên request không hợp lệ không đổi được mật khẩu.
  * Link mới chỉ gửi sau khi đã cập nhật mật khẩu xong, và chỉ khi lúc ghi tài khoản vẫn chưa xác minh.
@@ -85,7 +101,7 @@ export const signUpAfterHook = createAuthMiddleware(async (ctx) => {
 	if (!returned || isAPIError(returned) || returned instanceof Response) return;
 
 	// Chủ thật có thể vừa xác minh giữa before hook và lúc này: khi đó không ghi, không gửi link
-	if (!(await replacePasswordIfUnverified(pending.userId, pending.hash))) return;
+	if (!(await replacePasswordIfUnverified(pending.userId, pending.hash, pending.name))) return;
 	// Token gắn userId giống Better Auth để bước xác minh đối chiếu đúng user
 	const token = await createEmailVerificationToken(
 		env.BETTER_AUTH_SECRET,
@@ -98,12 +114,12 @@ export const signUpAfterHook = createAuthMiddleware(async (ctx) => {
 });
 
 /**
- * Thay mật khẩu credential của user chỉ khi user vẫn chưa xác minh tại thời điểm ghi.
+ * Thay mật khẩu credential, tên và xóa ảnh của user chỉ khi user vẫn chưa xác minh tại thời điểm ghi.
  * Khóa dòng user (FOR UPDATE) trong cùng transaction để không lọt giữa lúc kiểm tra và lúc ghi;
  * bước xác minh (verifyEmailPlugin) cũng khóa dòng này trước khi đặt emailVerified, nên hai việc
  * chạy tuần tự. Trả về `true` nếu đã ghi.
  */
-export async function replacePasswordIfUnverified(userId: string, hash: string): Promise<boolean> {
+export async function replacePasswordIfUnverified(userId: string, hash: string, name: string): Promise<boolean> {
 	return db.transaction(async (tx) => {
 		const [row] = await tx
 			.select({ emailVerified: user.emailVerified })
@@ -111,12 +127,17 @@ export async function replacePasswordIfUnverified(userId: string, hash: string):
 			.where(eq(user.id, userId))
 			.for("update");
 		if (!row || row.emailVerified) return false;
+		// Ghi thẳng bằng drizzle, KHÔNG qua internalAdapter.updateUser/updatePassword của Better Auth:
+		// databaseHooks (user.update, account.update) và các callback của Better Auth sẽ KHÔNG chạy.
+		// Nếu sau này cấu hình databaseHooks cho user/account thì phải gọi tương ứng ở đây.
 		// Cùng điều kiện với internalAdapter.updatePassword của Better Auth
 		const updated = await tx
 			.update(account)
 			.set({ password: hash })
 			.where(and(eq(account.userId, userId), eq(account.providerId, "credential"), eq(account.accountId, userId)))
 			.returning({ id: account.id });
-		return updated.length > 0;
+		if (updated.length === 0) return false;
+		await tx.update(user).set({ name, image: null, updatedAt: new Date() }).where(eq(user.id, userId));
+		return true;
 	});
 }

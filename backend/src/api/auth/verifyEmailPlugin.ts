@@ -51,6 +51,9 @@ async function markVerifiedIfPasswordUnchanged(
 			.from(account)
 			.where(and(eq(account.userId, userId), eq(account.providerId, "credential")));
 		if (credential?.password !== checkedHash) return "changed";
+		// Ghi thẳng bằng drizzle, KHÔNG qua internalAdapter.updateUser của Better Auth: databaseHooks
+		// (user.update) và emailVerification.afterEmailVerification sẽ KHÔNG chạy. Nếu sau này cấu hình
+		// các hook đó thì phải gọi tương ứng ở đây.
 		await tx.update(user).set({ emailVerified: true }).where(eq(user.id, userId));
 		return "verified";
 	});
