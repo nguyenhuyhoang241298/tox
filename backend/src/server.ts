@@ -1,7 +1,10 @@
+import { toNodeHandler } from "better-auth/node";
 import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
 import { pino } from "pino";
+import { auth } from "@/api/auth/auth";
+import { clientIp } from "@/api/auth/clientIp";
 import { healthCheckRouter } from "@/api/healthCheck/healthCheckRouter";
 import { userRouter } from "@/api/users/userRouter";
 import { openAPIRouter } from "@/api-docs/openAPIRouter";
@@ -18,10 +21,15 @@ const app: Express = express();
 app.set("trust proxy", env.TRUST_PROXY);
 
 // Middlewares
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
 app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
 app.use(helmet());
+app.use(clientIp);
+
+// Better Auth tự đọc body, nên phải mount trước express.json()
+app.all("/api/v1/auth/*splat", toNodeHandler(auth));
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 app.use(rateLimiter);
 
 // Request logging
