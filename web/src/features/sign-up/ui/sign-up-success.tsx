@@ -1,6 +1,7 @@
 import { MailCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/shared/ui'
+import { toResendErrorMessage } from '../model/errors'
 
 const COOLDOWN_SECONDS = 60
 
@@ -18,6 +19,7 @@ export function SignUpSuccess({
   const [cooldown, setCooldown] = useState(0)
   const [sent, setSent] = useState(false)
   const [sending, setSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (cooldown <= 0) return
@@ -27,22 +29,26 @@ export function SignUpSuccess({
 
   async function resend() {
     setSending(true)
+    setError(null)
     try {
       await onResend()
       setSent(true)
       setCooldown(COOLDOWN_SECONDS)
+    } catch (err) {
+      setSent(false)
+      setError(toResendErrorMessage(err))
     } finally {
       setSending(false)
     }
   }
 
   return (
-    <div className="flex flex-col gap-4" role="status">
+    <div className="flex flex-col gap-4">
       <span className="bg-success-soft text-success flex size-11 items-center justify-center rounded-md">
         <MailCheck aria-hidden strokeWidth={1.75} className="size-6" />
       </span>
       <h1 className="text-h1">Kiểm tra email của bạn</h1>
-      <p className="text-body">
+      <p className="text-body" role="status">
         Đã gửi link kích hoạt tới <strong className="break-all">{email}</strong>
         . Link có hiệu lực 24 giờ.
       </p>
@@ -58,7 +64,16 @@ export function SignUpSuccess({
           Đổi email khác
         </Button>
       </div>
-      {sent && <p className="text-label text-muted-foreground">Đã gửi lại.</p>}
+      {sent && (
+        <p role="status" className="text-label text-muted-foreground">
+          Đã gửi lại.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-label text-danger">
+          {error}
+        </p>
+      )}
     </div>
   )
 }

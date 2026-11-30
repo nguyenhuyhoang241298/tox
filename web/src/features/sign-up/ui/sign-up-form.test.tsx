@@ -152,3 +152,38 @@ test('resend disables the button and "Đổi email khác" returns to the form', 
   await user.click(screen.getByRole('button', { name: 'Đổi email khác' }))
   expect(screen.getByLabelText('Họ và tên')).toBeVisible()
 })
+
+async function reachSuccess(user: ReturnType<typeof userEvent.setup>) {
+  signUp.mockResolvedValue({ data: {}, error: null } as never)
+  renderForm()
+  await fill(user)
+  await user.click(submit())
+  return screen.findByRole('button', { name: 'Gửi lại email' })
+}
+
+test('resend rate limit shows the throttle message and does not lock the button', async () => {
+  vi.mocked(authClient.sendVerificationEmail).mockResolvedValue({
+    data: null,
+    error: { status: 429 },
+  } as never)
+  const user = userEvent.setup()
+  await user.click(await reachSuccess(user))
+  expect(
+    await screen.findByText('Bạn thử quá nhiều lần, vui lòng đợi rồi thử lại.'),
+  ).toBeVisible()
+  expect(screen.queryByText('Đã gửi lại.')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Gửi lại email' })).toBeEnabled()
+})
+
+test('resend network failure shows a generic error', async () => {
+  vi.mocked(authClient.sendVerificationEmail).mockRejectedValue(
+    new TypeError('Failed to fetch'),
+  )
+  const user = userEvent.setup()
+  await user.click(await reachSuccess(user))
+  expect(
+    await screen.findByText('Không gửi lại được. Vui lòng thử lại.'),
+  ).toBeVisible()
+  expect(screen.queryByText('Đã gửi lại.')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Gửi lại email' })).toBeEnabled()
+})

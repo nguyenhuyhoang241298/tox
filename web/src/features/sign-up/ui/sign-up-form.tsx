@@ -48,10 +48,11 @@ export function SignUpForm() {
       <SignUpSuccess
         email={sentTo}
         onResend={async () => {
-          await authClient.sendVerificationEmail({
+          const { error } = await authClient.sendVerificationEmail({
             email: sentTo,
             callbackURL: '/',
           })
+          if (error) throw { code: error.code, status: error.status }
         }}
         onChangeEmail={() => setSentTo(null)}
       />

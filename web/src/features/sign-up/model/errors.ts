@@ -54,3 +54,11 @@ export function toSignUpErrorMessage(err: unknown): SignUpErrorMessage {
   if (status === 429) return RATE_LIMITED
   return GENERIC
 }
+
+/** Message for a failed "resend verification email" request. */
+export function toResendErrorMessage(err: unknown): string {
+  const { status } = (err ?? {}) as Partial<SignUpError>
+  return status === 429
+    ? RATE_LIMITED.message
+    : 'Không gửi lại được. Vui lòng thử lại.'
+}
