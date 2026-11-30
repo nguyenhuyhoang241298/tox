@@ -4,6 +4,11 @@ import { clientIp } from "@/api/auth/clientIp";
 
 vi.mock("@/db", () => import("@/test/testDb").then((m) => m.createTestDbModule()));
 
+afterAll(async () => {
+	const { closeDatabase } = await import("@/db");
+	await closeDatabase();
+});
+
 describe("mount Better Auth", () => {
 	it("GET /api/v1/auth/ok trả 200 { ok: true }", async () => {
 		const { app } = await import("@/server");
