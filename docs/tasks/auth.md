@@ -26,7 +26,7 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
   - Xong khi: `docker compose up` chạy được DB và xem được email ở Mailpit.
 - [x] **AUTH-03** (BE) Thêm Drizzle (`db/`, migration, script `db:migrate`), kết nối qua `DATABASE_URL`.
 - [x] **AUTH-04** (BE) Cài `better-auth` (≥ 1.6.11, pin phiên bản), tạo `api/auth/auth.ts`, `basePath: "/api/v1/auth"`. Sinh schema Better Auth + bảng `auth_event`, chạy migration.
-  - Xong (nhánh feat/auth-sign-up). Better Auth pin `1.7.29`.
+  - Xong (nhánh feat/auth-sign-up). Better Auth pin `1.7.29`. Bảng `auth_event` **chưa tạo**, dời sang AUTH-20 (làm cùng việc ghi event).
 - [x] **AUTH-05** (BE) Sửa `server.ts`: mount `toNodeHandler(auth)` ở `/api/v1/auth/*splat` **trước** `express.json()`. Thêm biến môi trường mới vào `envConfig` và `.env.template` ([mục 2.4](../architecture/auth.md#24-biến-môi-trường-mới)).
   - Xong (nhánh feat/auth-sign-up).
   - Xong khi: `GET /api/v1/auth/ok` trả 200; test hiện có vẫn pass.
@@ -47,7 +47,7 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 - [x] **AUTH-13** (BE+FE) Đăng ký: trang `/register` (tên, email, mật khẩu có hiện/ẩn, thanh đo độ mạnh `zxcvbn-ts`, `autocomplete="new-password"`). Luôn trả cùng thông điệp; email đã tồn tại thì gửi email báo cho chủ tài khoản.
   - Xong (nhánh feat/auth-sign-up). Rate limit đăng ký 20 request/giờ/IP (lớp học dùng chung IP); siết lại khi có Turnstile (AUTH-12).
 - [x] **AUTH-14** (BE+FE) Xác minh email: link hết hạn 24 giờ, dùng một lần; trang `/verify-email` có nút xác nhận (POST); gửi lại link có rate limit; `requireEmailVerification: true`.
-  - Xong (nhánh feat/auth-sign-up). Token là JWT không trạng thái của Better Auth (24 giờ); trang `/verify-email` yêu cầu nhập lại mật khẩu (POST `/api/v1/auth/verify-email-with-password`).
+  - Xong (nhánh feat/auth-sign-up). Lệch tiêu chí "dùng một lần": token là JWT không trạng thái của Better Auth (24 giờ), **không** dùng một lần, gửi lại không vô hiệu hóa link cũ (xem [auth.md mục 6.4](../architecture/auth.md#64-xác-minh-email)); trang `/verify-email` yêu cầu nhập lại mật khẩu (POST `/api/v1/auth/verify-email-with-password`).
 - [ ] **AUTH-15** (BE+FE) Đăng nhập: trang `/login`, thông báo lỗi chung, `autocomplete="username webauthn"` / `current-password`.
   - Lưu ý: nút đăng xuất đang ẩn cho tới khi có `/login`; khi làm AUTH-15 phải hiện lại nút này.
 - [ ] **AUTH-16** (BE) Rate limit và khóa tạm: theo IP và theo tài khoản, ngưỡng ở [mục 3.3](../architecture/auth.md#33-rate-limit-và-khóa-tạm-thời); trả 429; mở khóa được bằng quên mật khẩu.
@@ -105,3 +105,4 @@ Phase 2 và 3 làm song song được. AUTH-32 (linking) phụ thuộc AUTH-14 (
 | --- | --- |
 | 22/11/2026 | Tạo danh sách task ban đầu |
 | 30/11/2026 | Xong AUTH-04, 05, 10, 11, 13, 14; AUTH-07 và 08 làm một phần; trạng thái chuyển sang Đang làm |
+| 30/11/2026 | Ghi rõ: AUTH-04 dời bảng `auth_event` sang AUTH-20; AUTH-14 token không dùng một lần |

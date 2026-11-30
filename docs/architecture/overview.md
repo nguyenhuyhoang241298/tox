@@ -34,7 +34,7 @@ web/src/
 ├── entities/  # Thực thể nghiệp vụ dùng chung (hiện có: session = trạng thái đăng nhập, lấy từ Better Auth qua useSession())
 └── shared/    # Code dùng chung, không phụ thuộc nghiệp vụ
     ├── ui/      # Component dùng chung theo design system (button, card, input, badge, progress-bar, answer-option, reading-passage)
-    ├── api/     # Cấu hình TanStack Query
+    ├── api/     # Cấu hình TanStack Query, `authClient` (Better Auth client gọi /api/v1/auth)
     ├── config/  # Biến môi trường, danh sách route (ROUTES), cấu hình test
     └── lib/     # Tiện ích (ví dụ hàm cn)
 ```

@@ -159,6 +159,8 @@ Tên tùy chọn có thể khác giữa các phiên bản. Đối chiếu với 
 | `DATABASE_URL` | backend | PostgreSQL |
 | `BETTER_AUTH_SECRET` | backend | Chuỗi ngẫu nhiên ≥ 32 byte, khác nhau giữa các môi trường |
 | `BETTER_AUTH_URL` | backend | URL gốc công khai, ví dụ `https://tox.vn` |
+| `CORS_ORIGIN` | backend | Địa chỉ web, dùng cho CORS, `trustedOrigins` và link trong email. **Bắt buộc** khi `NODE_ENV=production` (dev/test mặc định `http://localhost:5173`); dấu `/` ở cuối bị bỏ |
+| `HIBP_ENABLED` | backend | Bật kiểm tra mật khẩu đã lộ qua HIBP; mặc định bật, chỉ chuỗi `"false"` mới tắt (test đặt `false`) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | backend | Từ Google Cloud Console |
 | `TURNSTILE_SECRET_KEY` | backend | Local/test dùng secret test của Cloudflare |
 | `VITE_TURNSTILE_SITE_KEY` | web | Site key công khai |
@@ -350,8 +352,16 @@ sequenceDiagram
 | --- | --- | --- |
 | Token ngẫu nhiên, DB lưu SHA-256, dùng một lần | Token là JWT HS256 không trạng thái của Better Auth, hạn 24 giờ; không dùng một lần, gửi lại không vô hiệu hóa token cũ | Dùng đúng cơ chế có sẵn của thư viện, tránh tự viết thêm bảng token |
 | `GET /verify-email` xác minh | Tắt `GET /verify-email`; thay bằng `POST /api/v1/auth/verify-email-with-password` `{ token, password }` | Nhập lại mật khẩu để chống pre-account hijacking: kẻ chiếm email chưa xác minh không thể xác minh thay chủ |
-| Đăng ký lại bằng email chưa xác minh bị bỏ qua | Đăng ký lại bằng email chưa xác minh thì **thay mật khẩu** (sau khi request qua validate, chỉ khi lúc ghi vẫn chưa xác minh, khóa dòng), rồi gửi link mới | Chủ thật đăng ký lại sẽ lấy lại quyền, mật khẩu của kẻ chiếm trước bị vô hiệu |
+| Đăng ký lại bằng email chưa xác minh bị bỏ qua | Đăng ký lại bằng email chưa xác minh thì **thay mật khẩu, thay tên bằng tên mới và xóa ảnh** (sau khi request qua validate, chỉ khi lúc ghi vẫn chưa xác minh, khóa dòng), rồi gửi link mới chào bằng tên mới | Chủ thật đăng ký lại sẽ lấy lại quyền; mật khẩu, tên và ảnh của kẻ chiếm trước bị bỏ |
 | Link `…/verify-email?token=…` | Link `${CORS_ORIGIN}/verify-email#token=…` | Dấu `#` không gửi lên server nên token không lọt vào log, Referer |
+
+Tên khi đăng ký: server từ chối (400 `INVALID_NAME`) tên không phải chuỗi, rỗng sau khi trim, dài hơn 100 ký tự hoặc có ký tự điều khiển/xuống dòng. Kiểm tra chạy trước mọi truy vấn DB nên phản hồi giống nhau cho email mới và email đã có.
+
+Ghi thẳng DB: thay mật khẩu/tên khi đăng ký lại (`hooks.ts`) và đặt `emailVerified` khi xác minh (`verifyEmailPlugin.ts`) ghi bằng Drizzle, **không** qua `internalAdapter.updateUser`, nên `databaseHooks` và `afterEmailVerification` của Better Auth không chạy. Khi thêm các hook đó phải gọi tương ứng ở hai chỗ này.
+
+Việc còn để lại cho AUTH-16:
+- Thời gian phản hồi giữa các nhánh đăng ký còn chênh nhỏ: nhánh email mới/đăng ký lại có thêm thao tác ghi DB, trong khi phần chính (Argon2 ×2, ~20 ms) giống nhau. Chênh lệch nhỏ nhưng chưa đo; cân nhắc làm đều thời gian khi làm AUTH-16.
+- Email cảnh báo "có người thử đăng ký" gửi mỗi lần đăng ký trùng email đã xác minh; rate limit hiện chỉ theo IP nên có thể bị dùng để spam một người nhận. Cần giới hạn theo người nhận.
 
 Ghi chú khác: cột `timestamp` của session/verification là `timestamptz`; test bật tường minh kiểm tra origin của Better Auth; `ConsoleMailer` (in link ra log) chỉ dùng ở dev/test, production từ chối khởi động cho tới khi AUTH-08 có mailer thật; nút đăng xuất ở web đang ẩn cho tới khi có `/login` (AUTH-15).
 - Chưa xác minh thì không đăng nhập được (`requireEmailVerification: true`). Câu hỏi cho sản phẩm: có cho khách làm bài thử trước rồi mới bắt xác minh khi lưu kết quả không? (Spec đã cho khách làm test dùng thử không lưu kết quả.)
@@ -565,3 +575,4 @@ UI tuân theo [design system](../design/DESIGN.md): dùng component trong `share
 | --- | --- |
 | 22/11/2026 | Bản đề xuất đầu tiên |
 | 30/11/2026 | Sau đợt đăng ký: pin Better Auth 1.7.29; ghi các chỗ lệch (token xác minh là JWT, `POST verify-email-with-password` có nhập lại mật khẩu, link dùng `#`, HIBP tự viết fail-open, rate limit đăng ký 20/giờ/IP, header `x-tox-client-ip`); tạm chốt mật khẩu 12 ký tự + Argon2id kèm số đo |
+| 30/11/2026 | Sau review: đăng ký lại thay tên/xóa ảnh, kiểm tra tên `INVALID_NAME`, `CORS_ORIGIN` bắt buộc ở production, `HIBP_ENABLED` vào bảng biến môi trường, ghi việc để lại cho AUTH-16 |
