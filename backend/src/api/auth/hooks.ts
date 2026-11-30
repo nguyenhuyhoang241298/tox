@@ -1,19 +1,40 @@
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, createEmailVerificationToken, isAPIError } from "better-auth/api";
+import { buildVerifyUrl, verifyEmailMessage } from "@/api/auth/emails";
 import { checkPasswordPolicy, hashPassword, isPwnedPassword } from "@/api/auth/password";
+import { sendInBackground } from "@/common/mailer";
 import { env } from "@/common/utils/envConfig";
 
+const SIGN_UP_PATH = "/sign-up/email";
 const MIN_PASSWORD_LENGTH = 12;
 const MAX_PASSWORD_LENGTH = 128;
+// Link xác minh hết hạn sau 24 giờ
+export const VERIFY_EMAIL_EXPIRES_IN = 86400;
+
+interface PendingPasswordReplace {
+	userId: string;
+	email: string;
+	name: string;
+	hash: string;
+}
+
+/**
+ * Dữ liệu chuyển từ before hook sang after hook của cùng một request.
+ * Khóa là `ctx.context`: Better Auth tạo object này mới cho mỗi request (dispatchAuthEndpoint:
+ * `context: { ...input.context, returned, responseHeaders, session }`) và truyền nguyên tham chiếu
+ * cho before hook, endpoint và after hook. Nếu vì lý do nào đó không khớp thì after hook không làm gì
+ * (an toàn: không đổi mật khẩu).
+ */
+const pendingReplaces = new WeakMap<object, PendingPasswordReplace>();
 
 /**
  * Chạy trước `/sign-up/email`:
  * - Kiểm tra chính sách mật khẩu (+ HIBP) giống hệt nhau cho email mới và email đã có.
  * - Luôn băm mật khẩu đúng một lần ở mọi nhánh để thời gian phản hồi không lộ email đã tồn tại.
- * - Chống chiếm trước tài khoản: nếu email đã có nhưng chưa xác minh, thay mật khẩu bằng mật khẩu mới
- *   (người sở hữu email thật sẽ nhận link xác minh mới qua onExistingUserSignUp).
+ * - KHÔNG ghi gì vào DB: lúc này body chưa được Better Auth kiểm tra (schema, origin/CSRF chạy
+ *   bên trong endpoint, sau before hook). Chỉ ghi nhớ hash để after hook dùng.
  */
-export const signUpHook = createAuthMiddleware(async (ctx) => {
-	if (ctx.path !== "/sign-up/email") return;
+export const signUpBeforeHook = createAuthMiddleware(async (ctx) => {
+	if (ctx.path !== SIGN_UP_PATH) return;
 
 	const { email, password } = (ctx.body ?? {}) as { email?: unknown; password?: unknown };
 	// Dữ liệu sai kiểu hoặc độ dài ngoài 12–128: để Better Auth tự trả lỗi chuẩn (PASSWORD_TOO_SHORT/LONG...)
@@ -32,9 +53,42 @@ export const signUpHook = createAuthMiddleware(async (ctx) => {
 	}
 
 	const hash = await hashPassword(password);
-	// Chuẩn hóa email giống Better Auth trước khi tra cứu
+	// Chuẩn hóa email giống Better Auth trước khi tra cứu (chỉ đọc)
 	const existing = await ctx.context.internalAdapter.findUserByEmail(email.toLowerCase());
 	if (existing?.user && existing.user.emailVerified === false) {
-		await ctx.context.internalAdapter.updatePassword(existing.user.id, hash);
+		pendingReplaces.set(ctx.context, {
+			userId: existing.user.id,
+			email: existing.user.email,
+			name: existing.user.name,
+			hash,
+		});
 	}
+});
+
+/**
+ * Chống chiếm trước tài khoản: đăng ký lại email đã có nhưng chưa xác minh thì thay mật khẩu
+ * và gửi link xác minh mới cho chủ hộp thư.
+ * Ghi ở after hook vì after hook chỉ chạy sau khi endpoint đã kiểm tra body và origin; endpoint lỗi
+ * thì `ctx.context.returned` là APIError và ta bỏ qua, nên request không hợp lệ không đổi được mật khẩu.
+ * Link mới chỉ gửi sau khi đã cập nhật mật khẩu xong.
+ */
+export const signUpAfterHook = createAuthMiddleware(async (ctx) => {
+	if (ctx.path !== SIGN_UP_PATH) return;
+	const pending = pendingReplaces.get(ctx.context);
+	if (!pending) return;
+	pendingReplaces.delete(ctx.context);
+
+	const returned = ctx.context.returned;
+	if (!returned || isAPIError(returned) || returned instanceof Response) return;
+
+	await ctx.context.internalAdapter.updatePassword(pending.userId, pending.hash);
+	// Token gắn userId giống Better Auth để bước xác minh đối chiếu đúng user
+	const token = await createEmailVerificationToken(
+		env.BETTER_AUTH_SECRET,
+		pending.email,
+		undefined,
+		VERIFY_EMAIL_EXPIRES_IN,
+		{ userId: pending.userId },
+	);
+	sendInBackground(verifyEmailMessage(pending, buildVerifyUrl(token)));
 });

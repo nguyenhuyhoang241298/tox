@@ -1,17 +1,13 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { createEmailVerificationToken } from "better-auth/api";
 import { CLIENT_IP_HEADER } from "@/api/auth/clientIp";
 import { buildVerifyUrl, signupAttemptMessage, verifyEmailMessage } from "@/api/auth/emails";
-import { signUpHook } from "@/api/auth/hooks";
+import { signUpAfterHook, signUpBeforeHook, VERIFY_EMAIL_EXPIRES_IN } from "@/api/auth/hooks";
 import { hashPassword, verifyPassword } from "@/api/auth/password";
 import { sendInBackground } from "@/common/mailer";
 import { env } from "@/common/utils/envConfig";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-
-// Link xác minh hết hạn sau 24 giờ
-const VERIFY_EMAIL_EXPIRES_IN = 86400;
 
 export const auth = betterAuth({
 	baseURL: env.BETTER_AUTH_URL,
@@ -25,6 +21,8 @@ export const auth = betterAuth({
 		database: { generateId: "uuid" },
 		// IP chỉ lấy từ header do server tự đặt (xem clientIp.ts), không tin X-Forwarded-For
 		ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+		// Better Auth mặc định tắt kiểm tra origin/CSRF khi NODE_ENV=test; ghi rõ để mọi môi trường giống production
+		disableOriginCheck: false,
 	},
 	emailAndPassword: {
 		enabled: true,
@@ -33,20 +31,12 @@ export const auth = betterAuth({
 		minPasswordLength: 12,
 		maxPasswordLength: 128,
 		password: { hash: hashPassword, verify: verifyPassword },
+		// Email đã xác minh: báo cho chủ hộp thư. Email chưa xác minh do signUpAfterHook xử lý
+		// (thay mật khẩu rồi mới gửi link mới, chỉ khi request đã qua mọi bước kiểm tra).
 		onExistingUserSignUp: async ({ user }) => {
 			if (user.emailVerified) {
 				sendInBackground(signupAttemptMessage(user));
-				return;
 			}
-			// Chưa xác minh: hook đã thay mật khẩu, gửi link xác minh mới (token gắn userId như Better Auth)
-			const token = await createEmailVerificationToken(
-				env.BETTER_AUTH_SECRET,
-				user.email,
-				undefined,
-				VERIFY_EMAIL_EXPIRES_IN,
-				{ userId: user.id },
-			);
-			sendInBackground(verifyEmailMessage(user, buildVerifyUrl(token)));
 		},
 	},
 	emailVerification: {
@@ -67,5 +57,5 @@ export const auth = betterAuth({
 			"/verify-email-with-password": { window: 900, max: 10 },
 		},
 	},
-	hooks: { before: signUpHook },
+	hooks: { before: signUpBeforeHook, after: signUpAfterHook },
 });

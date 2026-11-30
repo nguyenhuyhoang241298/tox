@@ -103,6 +103,54 @@ describe("đăng ký bằng email", () => {
 		});
 	});
 
+	it("invalid body for unverified email does not replace password", async () => {
+		const { app } = await import("@/server");
+		const ip = "203.0.113.6";
+		const p1 = "mat khau chu that dai";
+		await signUp(ip, { name: "Giang", email: "giang@example.com", password: p1 });
+		await vi.waitFor(() => {
+			expect(mailsTo("giang@example.com")).toHaveLength(1);
+		});
+		send.mockClear();
+
+		const res = await request(app)
+			.post(SIGN_UP)
+			.set("Origin", ORIGIN)
+			.set("X-Forwarded-For", ip)
+			.send({ email: "giang@example.com", password: "mat khau ke gian dai" });
+
+		expect(res.status).toBe(400);
+		const hash = await credentialHash("giang@example.com");
+		expect(await verifyPassword({ hash, password: p1 })).toBe(true);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(mailsTo("giang@example.com")).toHaveLength(0);
+	});
+
+	it("untrusted origin for unverified email does not replace password", async () => {
+		const { app } = await import("@/server");
+		const ip = "203.0.113.7";
+		const p1 = "mat khau chu that dai";
+		await signUp(ip, { name: "Ha", email: "ha@example.com", password: p1 });
+		await vi.waitFor(() => {
+			expect(mailsTo("ha@example.com")).toHaveLength(1);
+		});
+		send.mockClear();
+
+		const res = await request(app)
+			.post(SIGN_UP)
+			// Better Auth chỉ kiểm tra Origin khi request có cookie (trình duyệt), nên gửi kèm cookie
+			.set("Origin", "https://evil.example")
+			.set("Cookie", "foo=bar")
+			.set("X-Forwarded-For", ip)
+			.send({ name: "Ha", email: "ha@example.com", password: "mat khau ke gian dai" });
+
+		expect(res.status).toBe(403);
+		const hash = await credentialHash("ha@example.com");
+		expect(await verifyPassword({ hash, password: p1 })).toBe(true);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(mailsTo("ha@example.com")).toHaveLength(0);
+	});
+
 	it("policy errors are identical for existing and new emails", async () => {
 		const ip = "203.0.113.4";
 		await signUp(ip, { name: "Cuong", email: "cuong@example.com", password: "mot cum tu rat dai" });
