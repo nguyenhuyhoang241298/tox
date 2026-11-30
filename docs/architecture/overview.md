@@ -25,12 +25,13 @@ Node 24 LTS và pnpm, phiên bản ghi trong `.tool-versions` ở gốc repo. CI
 web/src/
 ├── app/       # Khởi tạo ứng dụng: provider, router, style toàn cục
 ├── pages/     # Mỗi trang là một slice: landing (trang giới thiệu cho khách), home (trang chủ học viên),
-│   │          # coming-soon (trang chờ cho tính năng chưa làm), dev-ui (kitchen sink, chỉ khi dev)
+│   │          # coming-soon (trang chờ cho tính năng chưa làm), register (đăng ký), verify-email (xác minh email), dev-ui (kitchen sink, chỉ khi dev)
 │   └── landing/
 │       ├── ui/      # Component của trang
 │       ├── config/  # Nội dung tĩnh (tính năng, bảng giá, hỏi đáp)
 │       └── index.ts # Public API của slice
-├── entities/  # Thực thể nghiệp vụ dùng chung (hiện có: session = trạng thái đăng nhập, Zustand store)
+├── features/  # Tính năng của người dùng: sign-up (form đăng ký), verify-email (xác minh email, nhập lại mật khẩu)
+├── entities/  # Thực thể nghiệp vụ dùng chung (hiện có: session = trạng thái đăng nhập, lấy từ Better Auth qua useSession())
 └── shared/    # Code dùng chung, không phụ thuộc nghiệp vụ
     ├── ui/      # Component dùng chung theo design system (button, card, input, badge, progress-bar, answer-option, reading-passage)
     ├── api/     # Cấu hình TanStack Query
@@ -38,9 +39,9 @@ web/src/
     └── lib/     # Tiện ích (ví dụ hàm cn)
 ```
 
-Route `/` hiển thị `landing` khi chưa đăng nhập và `home` khi đã đăng nhập (`app/root-page.tsx`). Các route của tính năng chưa làm (`/login`, `/register`, `/tests`, …) tạm hiển thị `coming-soon`; khai báo trong `app/router.tsx`, thay bằng trang thật khi làm xong.
+Route `/` hiển thị `landing` khi chưa đăng nhập và `home` khi đã đăng nhập (`app/root-page.tsx`). Các route của tính năng chưa làm (`/login`, `/tests`, …) tạm hiển thị `coming-soon`; khai báo trong `app/router.tsx`, thay bằng trang thật khi làm xong.
 
-Các layer `widgets/`, `features/` của FSD sẽ được thêm khi cần. Mỗi slice chỉ xuất ra ngoài qua `index.ts`. Quy tắc FSD được kiểm tra bằng Steiger (`pnpm arch`).
+Layer `widgets/` của FSD sẽ được thêm khi cần. Mỗi slice chỉ xuất ra ngoài qua `index.ts`. Quy tắc FSD được kiểm tra bằng Steiger (`pnpm arch`).
 
 ## Backend (`backend/`)
 
@@ -53,6 +54,7 @@ backend/src/
 ├── index.ts        # Điểm khởi động server
 ├── server.ts       # Tạo app Express, gắn middleware và route
 ├── api/            # Các module tính năng
+│   ├── auth/         # Better Auth: /api/v1/auth/* (auth.ts, password.ts, hooks.ts, clientIp.ts, plugin verify-email, test)
 │   ├── healthCheck/  # GET /api/v1/health-check
 │   └── users/        # /api/v1/users
 │       ├── userRouter.ts      # Khai báo route + tài liệu OpenAPI
@@ -63,6 +65,7 @@ backend/src/
 ├── api-docs/       # Sinh tài liệu OpenAPI, phục vụ Swagger UI
 ├── db/             # Drizzle: kết nối PostgreSQL (index.ts) và schema (schema/)
 └── common/
+    ├── mailer/     # interface Mailer + ConsoleMailer (dev/test)
     ├── middleware/ # errorHandler, rateLimiter, requestLogger
     ├── models/     # ServiceResponse: định dạng response thống nhất
     └── utils/      # envConfig, validate request, helper HTTP

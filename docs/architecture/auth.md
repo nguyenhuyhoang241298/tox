@@ -29,7 +29,7 @@ Tài liệu này mô tả cách TOX triển khai:
 
 Điều kiện khi dùng Better Auth:
 
-- Phiên bản **≥ 1.6.11** (bản sửa lỗ hổng pre-account hijacking GHSA-g38m-r43w-p2q7). Pin phiên bản, bật Renovate, theo dõi GitHub Security Advisories của dự án.
+- Phiên bản **≥ 1.6.11** (bản sửa lỗ hổng pre-account hijacking GHSA-g38m-r43w-p2q7). Đang pin **`1.7.29`** (không dùng `^`). Pin phiên bản, bật Renovate, theo dõi GitHub Security Advisories của dự án.
 - Đội vẫn phải review cấu hình theo checklist ở [mục 10](#10-checklist-review-bảo-mật). Thư viện làm thay phần code, không làm thay phần cấu hình.
 
 ### 1.2 Session lưu trong DB + cookie HttpOnly, thay cho JWT
@@ -100,6 +100,8 @@ const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers
 if (!session) return res.status(401).json(/* ServiceResponse.failure */);
 req.user = session.user;
 ```
+
+IP client: Better Auth không đọc `req.ip` của Express, nên server gắn header nội bộ `x-tox-client-ip` (lấy từ `req.ip`, tôn trọng `TRUST_PROXY`, ghi đè giá trị client gửi) trước khi chuyển request cho `toNodeHandler(auth)`; rate limit của Better Auth đọc IP từ header này (`backend/src/api/auth/clientIp.ts`).
 
 `requireFreshSession` giống trên, nhưng chỉ nhận session vừa tạo gần đây (ví dụ trong 10 phút). Dùng cho thao tác nhạy cảm: đổi email, đổi mật khẩu, thêm/xóa passkey, liên kết/hủy liên kết Google.
 
@@ -205,10 +207,12 @@ OWASP không đưa ngưỡng cố định. Đề xuất ban đầu, tinh chỉnh
 | --- | --- |
 | Theo tài khoản | Sai 5 lần trong 15 phút: bắt đầu trễ tăng dần (1s, 2s, 4s…) và bắt CAPTCHA. Sai 10 lần: khóa tạm 15 phút. Không khóa vĩnh viễn (tránh bị lợi dụng để khóa tài khoản người khác); người dùng mở khóa được bằng luồng quên mật khẩu. |
 | `/sign-in/*` theo IP | ~20 request/phút |
-| `/sign-up/email` theo IP | ~5 request/giờ |
+| `/sign-up/email` theo IP | 20 request/giờ (đã triển khai; lớp học dùng chung IP nên không đặt ~5; siết lại khi có Turnstile) |
+| `/send-verification-email` | 3 request/giờ (đã triển khai) |
+| `/verify-email-with-password` | 10 request/15 phút (đã triển khai) |
 | `/request-password-reset` | ~3 request/email/giờ, ~10 request/IP/giờ |
 
-Bộ đếm lần sai phải gắn với **tài khoản**, không chỉ theo IP (tấn công credential stuffing dùng nhiều IP). Rate limit lưu trong DB ở MVP; khi chạy từ 2 instance trở lên thì chuyển sang Redis.
+Bộ đếm lần sai phải gắn với **tài khoản**, không chỉ theo IP (tấn công credential stuffing dùng nhiều IP). Rate limit hiện lưu trong bộ nhớ (`storage: memory`, đủ cho 1 instance); dự định lưu DB ở MVP; khi chạy từ 2 instance trở lên thì chuyển sang Redis.
 
 ## 4. Đăng nhập bằng Google
 
@@ -332,14 +336,24 @@ sequenceDiagram
 - Tối thiểu 12 ký tự (xem [1.3](#13-các-lựa-chọn-khác)), tối đa 128. Chấp nhận Unicode và khoảng trắng, không cắt bớt.
 - **Không** bắt có chữ hoa/số/ký tự đặc biệt, **không** bắt đổi định kỳ. Chỉ bắt đổi khi có dấu hiệu bị lộ.
 - Chặn: mật khẩu phổ biến, chứa "tox"/"toeic", trùng email, và mật khẩu đã lộ theo HIBP.
-- HIBP dùng k-anonymity: chỉ gửi 5 ký tự đầu của SHA-1, không gửi mật khẩu hay hash đầy đủ. HIBP không phản hồi (timeout ~2s) thì cho qua và ghi log.
+- HIBP dùng k-anonymity: chỉ gửi 5 ký tự đầu của SHA-1, không gửi mật khẩu hay hash đầy đủ. HIBP không phản hồi (timeout 2s) thì cho qua và ghi log (fail-open). Đã triển khai bằng code của TOX (`password.ts`), không dùng plugin `haveIBeenPwned` vì plugin đó fail-closed (HIBP lỗi thì chặn đăng ký).
 - Thanh đo độ mạnh ở web bằng `zxcvbn-ts`, gợi ý dùng cụm từ (passphrase).
 
 ### 6.4 Xác minh email
 
-- Token ngẫu nhiên ≥ 128 bit (CSPRNG). Trong DB chỉ lưu SHA-256 của token.
-- Hết hạn 24 giờ, dùng một lần; gửi lại thì token cũ mất hiệu lực. Gửi lại có rate limit.
-- Trang `/verify-email?token=…` cần người dùng bấm nút xác nhận (gửi POST), không xác minh ngay khi mở link. Lý do: trình quét link của một số dịch vụ email tự mở link và làm mất token.
+- Hết hạn 24 giờ. Gửi lại có rate limit.
+- Trang `/verify-email` cần người dùng bấm nút xác nhận (gửi POST), không xác minh ngay khi mở link. Lý do: trình quét link của một số dịch vụ email tự mở link và làm mất token.
+
+**Lệch so với đề xuất ban đầu (đã triển khai):**
+
+| Đề xuất ban đầu | Thực tế | Lý do |
+| --- | --- | --- |
+| Token ngẫu nhiên, DB lưu SHA-256, dùng một lần | Token là JWT HS256 không trạng thái của Better Auth, hạn 24 giờ; không dùng một lần, gửi lại không vô hiệu hóa token cũ | Dùng đúng cơ chế có sẵn của thư viện, tránh tự viết thêm bảng token |
+| `GET /verify-email` xác minh | Tắt `GET /verify-email`; thay bằng `POST /api/v1/auth/verify-email-with-password` `{ token, password }` | Nhập lại mật khẩu để chống pre-account hijacking: kẻ chiếm email chưa xác minh không thể xác minh thay chủ |
+| Đăng ký lại bằng email chưa xác minh bị bỏ qua | Đăng ký lại bằng email chưa xác minh thì **thay mật khẩu** (sau khi request qua validate, chỉ khi lúc ghi vẫn chưa xác minh, khóa dòng), rồi gửi link mới | Chủ thật đăng ký lại sẽ lấy lại quyền, mật khẩu của kẻ chiếm trước bị vô hiệu |
+| Link `…/verify-email?token=…` | Link `${CORS_ORIGIN}/verify-email#token=…` | Dấu `#` không gửi lên server nên token không lọt vào log, Referer |
+
+Ghi chú khác: cột `timestamp` của session/verification là `timestamptz`; test bật tường minh kiểm tra origin của Better Auth; `ConsoleMailer` (in link ra log) chỉ dùng ở dev/test, production từ chối khởi động cho tới khi AUTH-08 có mailer thật; nút đăng xuất ở web đang ẩn cho tới khi có `/login` (AUTH-15).
 - Chưa xác minh thì không đăng nhập được (`requireEmailVerification: true`). Câu hỏi cho sản phẩm: có cho khách làm bài thử trước rồi mới bắt xác minh khi lưu kết quả không? (Spec đã cho khách làm test dùng thử không lưu kết quả.)
 
 ### 6.5 Chống tài khoản rác
@@ -530,8 +544,8 @@ UI tuân theo [design system](../design/DESIGN.md): dùng component trong `share
 ## 12. Câu hỏi cần chốt
 
 - [ ] Đồng ý Better Auth + session cookie (thay JWT trong v1 và PF-05)?
-- [ ] Độ dài mật khẩu tối thiểu: 12 hay 15?
-- [ ] Băm mật khẩu: giữ scrypt mặc định của Better Auth hay override sang Argon2id?
+- [~] Độ dài mật khẩu tối thiểu: 12 hay 15? **Tạm chốt 12** (AUTH-01 chưa đóng).
+- [~] Băm mật khẩu: giữ scrypt mặc định của Better Auth hay override sang Argon2id? **Tạm chốt Argon2id** (m=19456 KiB, t=2, p=1). Benchmark trên máy dev (10 lần): băm TB 9,9 ms, verify TB 9,2 ms; còn phải đo lại trên server khi deploy.
 - [ ] Production dùng reverse proxy `tox.vn/api` hay subdomain `api.tox.vn`?
 - [ ] Cho làm bài thử trước khi xác minh email?
 - [ ] Bật Google One Tap ngay hay để sau?
@@ -550,3 +564,4 @@ UI tuân theo [design system](../design/DESIGN.md): dùng component trong `share
 | Ngày | Thay đổi |
 | --- | --- |
 | 22/11/2026 | Bản đề xuất đầu tiên |
+| 30/11/2026 | Sau đợt đăng ký: pin Better Auth 1.7.29; ghi các chỗ lệch (token xác minh là JWT, `POST verify-email-with-password` có nhập lại mật khẩu, link dùng `#`, HIBP tự viết fail-open, rate limit đăng ký 20/giờ/IP, header `x-tox-client-ip`); tạm chốt mật khẩu 12 ký tự + Argon2id kèm số đo |

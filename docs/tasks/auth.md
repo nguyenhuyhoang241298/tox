@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Trạng thái | Chưa bắt đầu |
+| Trạng thái | Đang làm |
 | Thiết kế | [docs/architecture/auth.md](../architecture/auth.md) |
 | Yêu cầu | CB-01, PF-05 ([spec](../spec/yeu-cau-ban-dau.md)) |
 | Ước lượng | ~14–19 ngày công (1 dev fullstack) |
@@ -25,22 +25,31 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 - [ ] **AUTH-02** (Infra) Docker Compose cho local: PostgreSQL + Mailpit.
   - Xong khi: `docker compose up` chạy được DB và xem được email ở Mailpit.
 - [x] **AUTH-03** (BE) Thêm Drizzle (`db/`, migration, script `db:migrate`), kết nối qua `DATABASE_URL`.
-- [ ] **AUTH-04** (BE) Cài `better-auth` (≥ 1.6.11, pin phiên bản), tạo `api/auth/auth.ts`, `basePath: "/api/v1/auth"`. Sinh schema Better Auth + bảng `auth_event`, chạy migration.
-- [ ] **AUTH-05** (BE) Sửa `server.ts`: mount `toNodeHandler(auth)` ở `/api/v1/auth/*splat` **trước** `express.json()`. Thêm biến môi trường mới vào `envConfig` và `.env.template` ([mục 2.4](../architecture/auth.md#24-biến-môi-trường-mới)).
+- [x] **AUTH-04** (BE) Cài `better-auth` (≥ 1.6.11, pin phiên bản), tạo `api/auth/auth.ts`, `basePath: "/api/v1/auth"`. Sinh schema Better Auth + bảng `auth_event`, chạy migration.
+  - Xong (nhánh feat/auth-sign-up). Better Auth pin `1.7.29`.
+- [x] **AUTH-05** (BE) Sửa `server.ts`: mount `toNodeHandler(auth)` ở `/api/v1/auth/*splat` **trước** `express.json()`. Thêm biến môi trường mới vào `envConfig` và `.env.template` ([mục 2.4](../architecture/auth.md#24-biến-môi-trường-mới)).
+  - Xong (nhánh feat/auth-sign-up).
   - Xong khi: `GET /api/v1/auth/ok` trả 200; test hiện có vẫn pass.
 - [ ] **AUTH-06** (BE) Middleware `requireSession` và `requireFreshSession`, có test.
-- [ ] **AUTH-07** (FE) `shared/api/auth-client.ts`; thay Zustand store trong `entities/session` bằng `useSession()`; route guard cho trang cần đăng nhập; `/` vẫn chọn landing/home theo session.
-- [ ] **AUTH-08** (BE) Module gửi email: interface `Mailer`, bản Resend (production) và SMTP/Mailpit (local), template React Email tiếng Việt có bản text thuần. Gửi bất đồng bộ, lỗi thì log.
+- [~] **AUTH-07** (FE) `shared/api/auth-client.ts`; thay Zustand store trong `entities/session` bằng `useSession()`; route guard cho trang cần đăng nhập; `/` vẫn chọn landing/home theo session.
+  - Một phần (nhánh feat/auth-sign-up): xong auth client và `useSession()`. Còn: route guard `RequireAuth`.
+- [~] **AUTH-08** (BE) Module gửi email: interface `Mailer`, bản Resend (production) và SMTP/Mailpit (local), template React Email tiếng Việt có bản text thuần. Gửi bất đồng bộ, lỗi thì log.
+  - Một phần (nhánh feat/auth-sign-up): có interface `Mailer` và `ConsoleMailer` (chỉ dev/test; production từ chối khởi động cho tới khi có mailer thật). Còn: Resend, Mailpit/SMTP, template React Email.
 
 ## Phase 1: Email + mật khẩu (4–5 ngày)
 
-- [ ] **AUTH-10** (BE) Băm mật khẩu Argon2id (`@node-rs/argon2`, m=19 MiB, t=2, p=1) qua `emailAndPassword.password.hash/verify`. Benchmark trên cấu hình server dự kiến, ghi kết quả vào thiết kế.
-- [ ] **AUTH-11** (BE) Chính sách mật khẩu: 12–128 ký tự (theo AUTH-01), blocklist (phổ biến, "tox", "toeic", trùng email), plugin `haveIBeenPwned`.
+- [x] **AUTH-10** (BE) Băm mật khẩu Argon2id (`@node-rs/argon2`, m=19 MiB, t=2, p=1) qua `emailAndPassword.password.hash/verify`. Benchmark trên cấu hình server dự kiến, ghi kết quả vào thiết kế.
+  - Xong (nhánh feat/auth-sign-up). Benchmark trên máy dev: băm TB 9,9 ms, verify TB 9,2 ms (10 lần); còn phải đo lại trên server khi deploy.
+- [x] **AUTH-11** (BE) Chính sách mật khẩu: 12–128 ký tự (theo AUTH-01), blocklist (phổ biến, "tox", "toeic", trùng email), plugin `haveIBeenPwned`.
+  - Xong (nhánh feat/auth-sign-up). HIBP do code của TOX gọi (timeout 2s, fail-open), không dùng plugin `haveIBeenPwned`.
 - [ ] **AUTH-12** (BE+FE) CAPTCHA Turnstile: plugin `captcha` cho sign-up, sign-in, request-password-reset; widget `@marsidev/react-turnstile`, reset widget sau mỗi lần gửi; CSP cho `challenges.cloudflare.com`.
   - Xong khi: có test với key test "luôn pass" và "luôn fail".
-- [ ] **AUTH-13** (BE+FE) Đăng ký: trang `/register` (tên, email, mật khẩu có hiện/ẩn, thanh đo độ mạnh `zxcvbn-ts`, `autocomplete="new-password"`). Luôn trả cùng thông điệp; email đã tồn tại thì gửi email báo cho chủ tài khoản.
-- [ ] **AUTH-14** (BE+FE) Xác minh email: link hết hạn 24 giờ, dùng một lần; trang `/verify-email` có nút xác nhận (POST); gửi lại link có rate limit; `requireEmailVerification: true`.
+- [x] **AUTH-13** (BE+FE) Đăng ký: trang `/register` (tên, email, mật khẩu có hiện/ẩn, thanh đo độ mạnh `zxcvbn-ts`, `autocomplete="new-password"`). Luôn trả cùng thông điệp; email đã tồn tại thì gửi email báo cho chủ tài khoản.
+  - Xong (nhánh feat/auth-sign-up). Rate limit đăng ký 20 request/giờ/IP (lớp học dùng chung IP); siết lại khi có Turnstile (AUTH-12).
+- [x] **AUTH-14** (BE+FE) Xác minh email: link hết hạn 24 giờ, dùng một lần; trang `/verify-email` có nút xác nhận (POST); gửi lại link có rate limit; `requireEmailVerification: true`.
+  - Xong (nhánh feat/auth-sign-up). Token là JWT không trạng thái của Better Auth (24 giờ); trang `/verify-email` yêu cầu nhập lại mật khẩu (POST `/api/v1/auth/verify-email-with-password`).
 - [ ] **AUTH-15** (BE+FE) Đăng nhập: trang `/login`, thông báo lỗi chung, `autocomplete="username webauthn"` / `current-password`.
+  - Lưu ý: nút đăng xuất đang ẩn cho tới khi có `/login`; khi làm AUTH-15 phải hiện lại nút này.
 - [ ] **AUTH-16** (BE) Rate limit và khóa tạm: theo IP và theo tài khoản, ngưỡng ở [mục 3.3](../architecture/auth.md#33-rate-limit-và-khóa-tạm-thời); trả 429; mở khóa được bằng quên mật khẩu.
 - [ ] **AUTH-17** (BE+FE) Quên mật khẩu: trang `/forgot-password` và `/reset-password`; token 30 phút, dùng một lần; link dựng từ `BETTER_AUTH_URL`; `redirectTo` chỉ nhận đường dẫn nội bộ; thu hồi mọi session; email "mật khẩu đã thay đổi"; không tự đăng nhập.
 - [ ] **AUTH-18** (BE+FE) Đổi mật khẩu khi đang đăng nhập (cần mật khẩu hiện tại), thu hồi các session khác.
@@ -95,3 +104,4 @@ Phase 2 và 3 làm song song được. AUTH-32 (linking) phụ thuộc AUTH-14 (
 | Ngày | Thay đổi |
 | --- | --- |
 | 22/11/2026 | Tạo danh sách task ban đầu |
+| 30/11/2026 | Xong AUTH-04, 05, 10, 11, 13, 14; AUTH-07 và 08 làm một phần; trạng thái chuyển sang Đang làm |

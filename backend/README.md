@@ -50,6 +50,15 @@ Khi khởi động, backend chạy `SELECT 1`; không kết nối được thì 
 
 Mã nguồn: kết nối ở `src/db/index.ts` (`db`, `pool`), schema ở `src/db/schema/`, migration sinh ra ở `drizzle/` (commit vào git). Sửa schema xong thì `pnpm db:generate`, rồi `pnpm db:migrate` (cần tunnel đang mở, ví dụ chạy `pnpm dev` ở terminal khác hoặc `ssh -N tox-vps`).
 
+## Xác thực (Better Auth)
+
+Đăng ký email + mật khẩu và xác minh email chạy dưới `/api/v1/auth/*` (Better Auth 1.7.29). Thiết kế xem [docs/architecture/auth.md](../docs/architecture/auth.md).
+
+1. Tạo khóa bí mật và điền vào `backend/.env`: `openssl rand -base64 32` → `BETTER_AUTH_SECRET`. Placeholder trong `.env.template` cố ý không hợp lệ, backend không chạy cho tới khi thay.
+2. Đặt `BETTER_AUTH_URL` là URL công khai của backend (local: `http://localhost:8080`). Link xác minh trỏ về web theo `CORS_ORIGIN`.
+3. Chạy migration tạo bảng xác thực: `pnpm db:migrate` (cần SSH tunnel đang mở).
+4. Ở dev, email chưa gửi thật: `ConsoleMailer` in nội dung email ra log backend. Sau khi đăng ký, copy link `…/verify-email#token=…` từ log, mở trên trình duyệt rồi nhập lại mật khẩu. Production từ chối khởi động cho tới khi có mailer thật (AUTH-08).
+
 ## Cấu trúc
 
 Chia theo module nghiệp vụ trong `src/api/`, mỗi module gồm Router → Controller → Service → Repository. Chi tiết xem [docs/architecture/overview.md](../docs/architecture/overview.md) và [docs/architecture/v1.md](../docs/architecture/v1.md).
