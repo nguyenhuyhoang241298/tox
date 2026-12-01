@@ -164,7 +164,8 @@ Tên tùy chọn có thể khác giữa các phiên bản. Đối chiếu với 
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | backend | Từ Google Cloud Console |
 | `TURNSTILE_SECRET_KEY` | backend | Local/test dùng secret test của Cloudflare |
 | `VITE_TURNSTILE_SITE_KEY` | web | Site key công khai |
-| `RESEND_API_KEY`, `MAIL_FROM` | backend | Ví dụ `TOX <no-reply@mail.tox.vn>` |
+| `RESEND_API_KEY`, `MAIL_FROM` | backend | **Bắt buộc** khi `NODE_ENV=production` (thiếu thì không khởi động). `MAIL_FROM` dạng `TOX <no-reply@mail.tox.io.vn>`; dev/test mặc định `TOX <no-reply@localhost>`. Key Resend chỉ cần quyền gửi |
+| `SMTP_URL` | backend | Chỉ đọc ở development: gửi thư tới Mailpit (`smtp://localhost:1025`, chạy bằng `backend/compose.dev.yaml`). Không đặt thì thư in ra log |
 | `PASSKEY_RP_ID` | backend | `tox.vn` ở production, `localhost` ở local. Không đổi sau khi chạy thật, đổi là mất toàn bộ passkey. |
 
 ## 3. Đăng nhập bằng email + mật khẩu
@@ -497,7 +498,9 @@ backend/src/
 │   ├── auth.ts             # betterAuth({...}): cấu hình trung tâm
 │   ├── password.ts         # hash/verify Argon2id, chính sách mật khẩu
 │   ├── hooks.ts            # ghi auth_event, chặn domain email rác
-│   └── email/              # template React Email: verify, reset, password-changed, passkey-added, signup-attempt
+│   └── emails.tsx          # dựng thư (MailMessage) từ template
+├── emails/                 # template React Email dùng chung: Layout, VerifyEmail, SignupAttempt (sau: reset, password-changed, passkey-added)
+├── common/mailer/          # Mailer: ResendMailer (production), SmtpMailer (Mailpit ở local), ConsoleMailer; sendInBackground
 ├── common/middleware/
 │   ├── requireSession.ts
 │   └── requireFreshSession.ts
