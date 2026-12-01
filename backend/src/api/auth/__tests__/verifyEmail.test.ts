@@ -6,6 +6,8 @@ import {
 	isEmailVerified,
 	mailsTo,
 	ORIGIN,
+	sessionCookie,
+	signIn,
 	signUp,
 	VERIFY_LINK,
 	WARM_UP_TIMEOUT_MS,
@@ -19,7 +21,6 @@ vi.mock("@/db", () => import("@/test/testDb").then((m) => m.createTestDbModule()
 beforeAll(warmUpServer, WARM_UP_TIMEOUT_MS);
 
 const VERIFY = "/api/v1/auth/verify-email-with-password";
-const SIGN_IN = "/api/v1/auth/sign-in/email";
 const GET_SESSION = "/api/v1/auth/get-session";
 const TOKEN_IN_LINK = /#token=([\w.-]+)/;
 const SECRET = "test-secret-test-secret-test-secret-123";
@@ -50,18 +51,6 @@ async function latestToken(email: string, count = 1): Promise<string> {
 async function verify(ip: string, body: { token: string; password: string }) {
 	const { app } = await import("@/server");
 	return request(app).post(VERIFY).set("Origin", ORIGIN).set("X-Forwarded-For", ip).send(body);
-}
-
-async function signIn(ip: string, body: { email: string; password: string }) {
-	const { app } = await import("@/server");
-	return request(app).post(SIGN_IN).set("Origin", ORIGIN).set("X-Forwarded-For", ip).send(body);
-}
-
-function sessionCookie(res: request.Response): string {
-	const raw = res.headers["set-cookie"] as unknown as string[] | undefined;
-	const cookie = raw?.find((c) => c.includes("session_token="));
-	if (!cookie) throw new Error("Không có cookie session");
-	return cookie.split(";")[0] ?? "";
 }
 
 async function userIdOf(email: string): Promise<string> {
