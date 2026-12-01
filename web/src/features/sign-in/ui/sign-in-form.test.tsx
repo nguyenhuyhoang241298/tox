@@ -174,3 +174,14 @@ test('inputs carry autocomplete hints for password managers and passkeys', () =>
     'current-password',
   )
 })
+
+test('a failure after signing in shows the network message instead of failing silently', async () => {
+  signIn.mockResolvedValue(ok)
+  const user = userEvent.setup()
+  renderForm(vi.fn().mockRejectedValue(new Error('navigate failed')))
+  await fill(user)
+  await user.click(submit())
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Không kết nối được. Vui lòng thử lại.',
+  )
+})

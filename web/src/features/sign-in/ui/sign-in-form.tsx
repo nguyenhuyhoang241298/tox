@@ -44,7 +44,13 @@ export function SignInForm({ header, onSignedIn }: SignInFormProps) {
       else setFormError(view.message)
       return
     }
-    await onSignedIn()
+    try {
+      await onSignedIn()
+    } catch (err) {
+      // Đã đăng nhập nhưng chuyển trang/tải session lỗi: báo thay vì để promise lỗi trôi đi
+      const view = toSignInError(err)
+      if (view.kind === 'message') setFormError(view.message)
+    }
   })
 
   return (
