@@ -1,5 +1,6 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import { ComingSoonPage } from '@/pages/coming-soon'
+import { LoginPage } from '@/pages/login'
 import { RegisterPage } from '@/pages/register'
 import { VerifyEmailPage } from '@/pages/verify-email'
 import { ROUTES } from '@/shared/config'
@@ -15,11 +16,6 @@ const COMING_SOON: {
   title: string
   description: string
 }[] = [
-  {
-    path: ROUTES.login,
-    title: 'Đăng nhập',
-    description: 'Đăng nhập bằng email hoặc Google đang được xây dựng.',
-  },
   {
     path: ROUTES.tests,
     title: 'Kho đề',
@@ -74,6 +70,14 @@ const routes: RouteObject[] = [
     element: (
       <GuestOnly>
         <RegisterPage />
+      </GuestOnly>
+    ),
+  },
+  {
+    path: ROUTES.login,
+    element: (
+      <GuestOnly>
+        <LoginPage />
       </GuestOnly>
     ),
   },

@@ -1,0 +1,69 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { useSession } from '@/entities/session'
+import { LoginPage } from './login-page'
+
+vi.mock('@/entities/session')
+vi.mock('@/features/sign-in', () => ({
+  SignInForm: ({
+    header,
+    onSignedIn,
+  }: {
+    header?: React.ReactNode
+    onSignedIn: () => void
+  }) => (
+    <>
+      {header}
+      <button onClick={onSignedIn}>giả lập đăng nhập</button>
+    </>
+  ),
+}))
+
+const refetch = vi.fn()
+
+beforeEach(() => {
+  refetch.mockReset()
+  vi.mocked(useSession).mockReturnValue({
+    user: null,
+    isPending: false,
+    refetch,
+  })
+})
+
+function Where() {
+  return <p>ở {useLocation().pathname}</p>
+}
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="*" element={<Where />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+test('has the page heading', () => {
+  renderAt('/login')
+  expect(
+    screen.getByRole('heading', { level: 1, name: 'Đăng nhập' }),
+  ).toBeInTheDocument()
+})
+
+test('goes to redirectTo after signing in and refreshes the session', async () => {
+  const user = userEvent.setup()
+  renderAt('/login?redirectTo=%2Fhistory')
+  await user.click(screen.getByRole('button', { name: 'giả lập đăng nhập' }))
+  expect(await screen.findByText('ở /history')).toBeInTheDocument()
+  expect(refetch).toHaveBeenCalledTimes(1)
+})
+
+test('ignores an outside redirectTo and goes home', async () => {
+  const user = userEvent.setup()
+  renderAt('/login?redirectTo=%2F%2Fevil.com')
+  await user.click(screen.getByRole('button', { name: 'giả lập đăng nhập' }))
+  expect(await screen.findByText('ở /')).toBeInTheDocument()
+})
