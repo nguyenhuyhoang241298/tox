@@ -52,7 +52,8 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 - [x] **AUTH-15** (BE+FE) Đăng nhập: trang `/login`, thông báo lỗi chung, `autocomplete="username webauthn"` / `current-password`.
   - Xong (nhánh feat/auth-sign-in). Đúng mật khẩu nhưng chưa xác minh email: báo và có nút gửi lại link (không tự gửi). Rate limit `/sign-in/email` 20 request/phút/IP (thay mặc định 3/10 giây của Better Auth); khóa theo tài khoản còn ở AUTH-16. Nút đăng xuất ở home đã hiện lại. Chưa có link "Quên mật khẩu?" (AUTH-17).
 - [ ] **AUTH-16** (BE) Rate limit và khóa tạm: theo IP và theo tài khoản, ngưỡng ở [mục 3.3](../architecture/auth.md#33-rate-limit-và-khóa-tạm-thời); trả 429; mở khóa được bằng quên mật khẩu.
-- [ ] **AUTH-17** (BE+FE) Quên mật khẩu: trang `/forgot-password` và `/reset-password`; token 30 phút, dùng một lần; link dựng từ `BETTER_AUTH_URL`; `redirectTo` chỉ nhận đường dẫn nội bộ; thu hồi mọi session; email "mật khẩu đã thay đổi"; không tự đăng nhập.
+- [x] **AUTH-17** (BE+FE) Quên mật khẩu: trang `/forgot-password` và `/reset-password`; token 30 phút, dùng một lần; link dựng từ `BETTER_AUTH_URL`; `redirectTo` chỉ nhận đường dẫn nội bộ; thu hồi mọi session; email "mật khẩu đã thay đổi"; không tự đăng nhập.
+  - Xong (nhánh feat/auth-forgot-password). Trang `/forgot-password` (GuestOnly) và `/reset-password` (không GuestOnly, báo thành công ngay trên trang). Lệch so với mô tả: link là `${CORS_ORIGIN}/reset-password#token=…` (không phải `BETTER_AUTH_URL`), bỏ `redirectTo`, giới hạn theo email vượt vẫn trả 200 (không gửi), `GET /reset-password/:token` bị chặn 404 trong before hook. Token lưu dạng băm, đặt lại xong thu hồi mọi session, xác minh email, gửi thư báo đã đổi. Còn để lại: chưa làm đều thời gian phản hồi giữa email có/không có tài khoản (cùng AUTH-16), chưa có CAPTCHA (AUTH-12), thư "mật khẩu đã đổi" chưa có dòng liên hệ cho tới khi có trang `/contact`. Chi tiết: [architecture/auth.md mục 7](../architecture/auth.md#7-quên-mật-khẩu--đặt-lại-mật-khẩu).
 - [ ] **AUTH-18** (BE+FE) Đổi mật khẩu khi đang đăng nhập (cần mật khẩu hiện tại), thu hồi các session khác.
 - [ ] **AUTH-19** (BE+FE) Đăng xuất; danh sách phiên đăng nhập trong trang Bảo mật, thu hồi từng phiên hoặc tất cả.
 - [ ] **AUTH-20** (BE) Ghi `auth_event` cho đăng nhập (thành công/thất bại), đăng ký, khóa tạm, yêu cầu reset, đổi mật khẩu. Kiểm tra log không chứa mật khẩu/token/cookie.
@@ -110,3 +111,4 @@ Phase 2 và 3 làm song song được. AUTH-32 (linking) phụ thuộc AUTH-14 (
 | 30/11/2026 | Ghi rõ: AUTH-04 dời bảng `auth_event` sang AUTH-20; AUTH-14 token không dùng một lần |
 | 01/12/2026 | Xong AUTH-08 (Resend, Mailpit, React Email); AUTH-02 làm một phần (Mailpit) |
 | 01/12/2026 | Xong AUTH-15 (đăng nhập) và AUTH-07 (route guard) |
+| 01/12/2026 | Xong AUTH-17 (quên mật khẩu, đặt lại mật khẩu) |

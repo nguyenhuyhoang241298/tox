@@ -80,10 +80,9 @@ vòng qua email thứ hai.
   `buildResetPasswordUrl(token)` = `${env.CORS_ORIGIN}/reset-password#token=${token}` bằng `sendInBackground`.
   Link dựng từ cấu hình, không từ header. `redirectTo` web không gửi; nếu client gửi thì bị bỏ qua (link không dùng nó).
 - `emailAndPassword.onPasswordReset`: đánh dấu đã xác minh (4.4) và gửi email "mật khẩu đã thay đổi".
-- Tắt đường GET chuyển hướng `/reset-password/:token`: **không** dùng được `disabledPaths` (Better Auth so khớp
-  nguyên chuỗi path thật như `/reset-password/abc`, không so pattern). Thay bằng nhánh trong `hooks.before`:
-  `ctx.path === "/reset-password/:token"` thì ném `APIError("NOT_FOUND")` (builder kiểm tra `ctx.path` trong hook là
-  pattern; nếu không thì chặn bằng route Express đặt trước handler của Better Auth). Test GET trả 404.
+- Tắt đường GET chuyển hướng `/reset-password/:token`: **không** dùng được `disabledPaths` (so khớp nguyên chuỗi) và
+  không dùng route Express (vượt được bằng `/x/../` vì Better Auth chuẩn hóa lại URL). Đã triển khai: nhánh trong
+  `authBeforeHook` (`hooks.ts`), GET có path bắt đầu `/reset-password/` thì trả 404. Test GET trả 404.
 - `verification.storeIdentifier`: chỉ băm identifier có tiền tố `reset-password:`, và **giữ tiền tố + userId** để tìm
   được token cũ của một người dùng. Đề xuất: `overrides: { "reset-password:": { hash: (id) =>
   "reset-password:" + sha256base64url(id) } }`. Token khác (xác minh email là JWT, không lưu DB) không bị ảnh hưởng.
@@ -115,7 +114,7 @@ nhau). Ghi bằng Drizzle. Lỗi thì log (link cũ còn sống tối đa 30 ph�
   `isPwnedPassword(newPassword)`. Vi phạm thì trả `400` với cùng mã lỗi như đăng ký (`PASSWORD_TOO_COMMON`,
   `PASSWORD_CONTAINS_BLOCKED_WORD`, `PASSWORD_MATCHES_EMAIL`, `PASSWORD_COMPROMISED`). HIBP chỉ chạy khi
   `env.HIBP_ENABLED`, giống sign-up. Tách phần kiểm tra chung của sign-up thành một hàm dùng cho cả hai.
-- Ghi nhớ `newPassword` hợp lệ theo `ctx.context` (WeakMap, như `pendingReplaces`) để `onPasswordReset` dùng (4.4).
+- Ghi nhớ `newPassword` hợp lệ trong WeakMap khóa theo đối tượng `Request` (`takePendingResetPassword`) để `onPasswordReset` dùng (4.4). Token được lấy như endpoint (body nếu không rỗng, không thì `?token=`).
 - Token không tìm thấy/hết hạn: không làm gì, để endpoint trả `INVALID_TOKEN` chuẩn.
 - Độ dài sai: để Better Auth trả `PASSWORD_TOO_SHORT/LONG`.
 
