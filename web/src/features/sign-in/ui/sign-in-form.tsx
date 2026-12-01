@@ -21,7 +21,7 @@ export function SignInForm({ header, onSignedIn }: SignInFormProps) {
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<SignInValues>({
     resolver: zodResolver(signInSchema),
     mode: 'onTouched',
@@ -29,6 +29,8 @@ export function SignInForm({ header, onSignedIn }: SignInFormProps) {
     defaultValues: { email: '', password: '' },
   })
   const signIn = useSignIn()
+  // Khóa nút từ lúc bấm (kể cả lúc đang kiểm tra dữ liệu) tới khi API trả về: tránh gửi 2 lần
+  const busy = isSubmitting || signIn.isPending
   const [formError, setFormError] = useState<string | null>(null)
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
 
@@ -79,8 +81,8 @@ export function SignInForm({ header, onSignedIn }: SignInFormProps) {
         {unverifiedEmail && (
           <UnverifiedNotice key={unverifiedEmail} email={unverifiedEmail} />
         )}
-        <Button type="submit" disabled={signIn.isPending}>
-          {signIn.isPending ? 'Đang đăng nhập…' : 'Đăng nhập'}
+        <Button type="submit" disabled={busy}>
+          {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
         </Button>
         <p className="text-body text-muted-foreground">
           Chưa có tài khoản?{' '}

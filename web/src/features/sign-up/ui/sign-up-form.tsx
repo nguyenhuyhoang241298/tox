@@ -24,7 +24,7 @@ export function SignUpForm({ header }: SignUpFormProps) {
     setError,
     setFocus,
     control,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<SignUpValues>({
     resolver: zodResolver(signUpSchema),
     mode: 'onTouched',
@@ -32,6 +32,8 @@ export function SignUpForm({ header }: SignUpFormProps) {
     defaultValues: { name: '', email: '', password: '' },
   })
   const signUp = useSignUp()
+  // Khóa nút từ lúc bấm (kể cả lúc đang kiểm tra dữ liệu) tới khi API trả về: tránh gửi 2 lần
+  const busy = isSubmitting || signUp.isPending
   const [formError, setFormError] = useState<string | null>(null)
   const [sentTo, setSentTo] = useState<string | null>(null)
   const password = useWatch({ control, name: 'password' })
@@ -113,8 +115,8 @@ export function SignUpForm({ header }: SignUpFormProps) {
           </FormField>
           <PasswordStrengthMeter password={password} />
         </div>
-        <Button type="submit" disabled={signUp.isPending}>
-          {signUp.isPending ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}
+        <Button type="submit" disabled={busy}>
+          {busy ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}
         </Button>
         <p className="text-body text-muted-foreground">
           Đã có tài khoản?{' '}

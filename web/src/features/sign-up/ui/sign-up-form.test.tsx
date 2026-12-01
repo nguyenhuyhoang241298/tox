@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { authClient } from '@/shared/api'
@@ -229,4 +229,21 @@ test('resend network failure shows a generic error', async () => {
   ).toBeVisible()
   expect(screen.queryByText('Đã gửi lại.')).toBeNull()
   expect(screen.getByRole('button', { name: 'Gửi lại email' })).toBeEnabled()
+})
+
+test('a fast double submit calls the server once', async () => {
+  signUp.mockReturnValue(new Promise(() => {}) as never)
+  const user = userEvent.setup()
+  renderForm()
+  await fill(user)
+  // Hai lần bấm liền nhau, không chờ render: lúc này form còn đang kiểm tra dữ liệu (bất đồng bộ)
+  const button = submit()
+  fireEvent.click(button)
+  fireEvent.click(button)
+  await screen.findByRole('button', { name: 'Đang tạo tài khoản…' })
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(signUp).toHaveBeenCalledTimes(1)
+  expect(
+    screen.getByRole('button', { name: 'Đang tạo tài khoản…' }),
+  ).toBeDisabled()
 })

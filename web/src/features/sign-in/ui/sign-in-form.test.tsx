@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { authClient } from '@/shared/api'
@@ -184,4 +184,19 @@ test('a failure after signing in shows the network message instead of failing si
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Không kết nối được. Vui lòng thử lại.',
   )
+})
+
+test('a fast double submit calls the server once', async () => {
+  signIn.mockReturnValue(new Promise(() => {}) as never)
+  const user = userEvent.setup()
+  renderForm()
+  await fill(user)
+  // Hai lần bấm liền nhau, không chờ render: lúc này form còn đang kiểm tra dữ liệu (bất đồng bộ)
+  const button = submit()
+  fireEvent.click(button)
+  fireEvent.click(button)
+  await screen.findByRole('button', { name: 'Đang đăng nhập…' })
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(signIn).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole('button', { name: 'Đang đăng nhập…' })).toBeDisabled()
 })
