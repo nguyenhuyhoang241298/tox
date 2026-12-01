@@ -9,11 +9,15 @@ import {
 	signUp,
 	userRow,
 	VERIFY_LINK,
+	WARM_UP_TIMEOUT_MS,
+	warmUpServer,
 } from "@/api/auth/__tests__/helpers";
 import { verifyPassword } from "@/api/auth/password";
 import { type Mailer, mailer } from "@/common/mailer";
 
 vi.mock("@/db", () => import("@/test/testDb").then((m) => m.createTestDbModule()));
+
+beforeAll(warmUpServer, WARM_UP_TIMEOUT_MS);
 
 const WARNING_SUBJECT = "Có người vừa thử đăng ký TOX bằng email của bạn";
 

@@ -1,8 +1,11 @@
 import express from "express";
 import request from "supertest";
+import { WARM_UP_TIMEOUT_MS, warmUpServer } from "@/api/auth/__tests__/helpers";
 import { clientIp } from "@/api/auth/clientIp";
 
 vi.mock("@/db", () => import("@/test/testDb").then((m) => m.createTestDbModule()));
+
+beforeAll(warmUpServer, WARM_UP_TIMEOUT_MS);
 
 afterAll(async () => {
 	const { closeDatabase } = await import("@/db");

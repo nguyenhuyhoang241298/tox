@@ -1,11 +1,22 @@
 import { SignJWT } from "jose";
 import request from "supertest";
 import type { MockInstance } from "vitest";
-import { credentialHash, isEmailVerified, mailsTo, ORIGIN, signUp, VERIFY_LINK } from "@/api/auth/__tests__/helpers";
+import {
+	credentialHash,
+	isEmailVerified,
+	mailsTo,
+	ORIGIN,
+	signUp,
+	VERIFY_LINK,
+	WARM_UP_TIMEOUT_MS,
+	warmUpServer,
+} from "@/api/auth/__tests__/helpers";
 import { hashPassword } from "@/api/auth/password";
 import { type Mailer, mailer } from "@/common/mailer";
 
 vi.mock("@/db", () => import("@/test/testDb").then((m) => m.createTestDbModule()));
+
+beforeAll(warmUpServer, WARM_UP_TIMEOUT_MS);
 
 const VERIFY = "/api/v1/auth/verify-email-with-password";
 const SIGN_IN = "/api/v1/auth/sign-in/email";
