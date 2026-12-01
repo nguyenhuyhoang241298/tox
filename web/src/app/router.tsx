@@ -3,6 +3,7 @@ import { ComingSoonPage } from '@/pages/coming-soon'
 import { ForgotPasswordPage } from '@/pages/forgot-password'
 import { LoginPage } from '@/pages/login'
 import { RegisterPage } from '@/pages/register'
+import { ResetPasswordPage } from '@/pages/reset-password'
 import { VerifyEmailPage } from '@/pages/verify-email'
 import { ROUTES } from '@/shared/config'
 import { GuestOnly } from './guest-only'
@@ -90,6 +91,8 @@ const routes: RouteObject[] = [
       </GuestOnly>
     ),
   },
+  // Không bọc GuestOnly: người đang đăng nhập vẫn mở được link trong email
+  { path: ROUTES.resetPassword, element: <ResetPasswordPage /> },
   { path: ROUTES.verifyEmail, element: <VerifyEmailPage /> },
   ...COMING_SOON.map(({ path, ...props }) => ({
     path,
