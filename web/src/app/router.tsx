@@ -1,5 +1,6 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import { ComingSoonPage } from '@/pages/coming-soon'
+import { ForgotPasswordPage } from '@/pages/forgot-password'
 import { LoginPage } from '@/pages/login'
 import { RegisterPage } from '@/pages/register'
 import { VerifyEmailPage } from '@/pages/verify-email'
@@ -78,6 +79,14 @@ const routes: RouteObject[] = [
     element: (
       <GuestOnly>
         <LoginPage />
+      </GuestOnly>
+    ),
+  },
+  {
+    path: ROUTES.forgotPassword,
+    element: (
+      <GuestOnly>
+        <ForgotPasswordPage />
       </GuestOnly>
     ),
   },

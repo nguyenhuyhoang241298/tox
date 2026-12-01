@@ -76,7 +76,9 @@ export function SignInForm({ header, onSignedIn }: SignInFormProps) {
             {...register('password')}
           />
         </FormField>
-        {/* TODO(AUTH-17): link "Quên mật khẩu?" */}
+        <Button asChild variant="link" className="h-auto self-start p-0">
+          <Link to={ROUTES.forgotPassword}>Quên mật khẩu?</Link>
+        </Button>
         {unverifiedEmail && (
           <UnverifiedNotice key={unverifiedEmail} email={unverifiedEmail} />
         )}
