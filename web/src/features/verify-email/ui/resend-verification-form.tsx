@@ -1,14 +1,12 @@
-import { CircleAlert } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { z } from 'zod'
-import { Button, FormField, Input } from '@/shared/ui'
-import { toResendErrorMessage } from '../model/errors'
-import { useResendVerification } from '../model/use-resend-verification'
+import { toResendErrorMessage, useResendVerificationEmail } from '@/shared/lib'
+import { Button, FormAlert, FormField, Input } from '@/shared/ui'
 
 const emailSchema = z.email()
 
 export function ResendVerificationForm() {
-  const resend = useResendVerification()
+  const resend = useResendVerificationEmail()
   const [email, setEmail] = useState('')
   const [fieldError, setFieldError] = useState<string | undefined>()
   const [formError, setFormError] = useState<string | null>(null)
@@ -50,19 +48,7 @@ export function ResendVerificationForm() {
           Nếu email này có tài khoản chưa xác minh, chúng tôi đã gửi link mới.
         </p>
       )}
-      {formError && (
-        <p
-          role="alert"
-          className="bg-danger-soft text-danger text-label flex items-start gap-2 rounded-md p-3"
-        >
-          <CircleAlert
-            aria-hidden
-            strokeWidth={1.75}
-            className="mt-px size-4 shrink-0"
-          />
-          <span>{formError}</span>
-        </p>
-      )}
+      {formError && <FormAlert>{formError}</FormAlert>}
     </form>
   )
 }

@@ -1,5 +1,6 @@
 import { CircleAlert } from 'lucide-react'
 
+/** Khung báo lỗi cấp form (không gắn với ô nào), đọc ngay bằng trình đọc màn hình. */
 export function FormAlert({ children }: { children: string }) {
   return (
     <p

@@ -1,13 +1,11 @@
 import { MailWarning } from 'lucide-react'
 import { useState } from 'react'
-import { Button } from '@/shared/ui'
-import { toResendMessage } from '../model/errors'
-import { useResendVerification } from '../model/use-resend-verification'
-import { FormAlert } from './form-alert'
+import { toResendErrorMessage, useResendVerificationEmail } from '@/shared/lib'
+import { Button, FormAlert } from '@/shared/ui'
 
 /** Đúng mật khẩu nhưng email chưa xác minh: giải thích và cho gửi lại link (không tự gửi). */
 export function UnverifiedNotice({ email }: { email: string }) {
-  const resend = useResendVerification()
+  const resend = useResendVerificationEmail()
   const [sent, setSent] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -18,7 +16,7 @@ export function UnverifiedNotice({ email }: { email: string }) {
       await resend.mutateAsync(email)
       setSent(true)
     } catch (err) {
-      setError(toResendMessage(err))
+      setError(toResendErrorMessage(err))
     }
   }
 

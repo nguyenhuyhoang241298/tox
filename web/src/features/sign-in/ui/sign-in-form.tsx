@@ -3,11 +3,10 @@ import { useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { ROUTES } from '@/shared/config'
-import { Button, FormField, Input, PasswordInput } from '@/shared/ui'
+import { Button, FormAlert, FormField, Input, PasswordInput } from '@/shared/ui'
 import { toSignInError } from '../model/errors'
 import { signInSchema, type SignInValues } from '../model/schema'
 import { useSignIn } from '../model/use-sign-in'
-import { FormAlert } from './form-alert'
 import { UnverifiedNotice } from './unverified-notice'
 
 interface SignInFormProps {

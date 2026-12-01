@@ -1,11 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CircleAlert } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
-import { authClient } from '@/shared/api'
 import { ROUTES } from '@/shared/config'
-import { Button, FormField, Input, PasswordInput } from '@/shared/ui'
+import { Button, FormAlert, FormField, Input, PasswordInput } from '@/shared/ui'
 import { toSignUpErrorMessage } from '../model/errors'
 import { signUpSchema, type SignUpValues } from '../model/schema'
 import { useSignUp } from '../model/use-sign-up'
@@ -63,13 +61,6 @@ export function SignUpForm({ header }: SignUpFormProps) {
     return (
       <SignUpSuccess
         email={sentTo}
-        onResend={async () => {
-          const { error } = await authClient.sendVerificationEmail({
-            email: sentTo,
-            callbackURL: '/',
-          })
-          if (error) throw { code: error.code, status: error.status }
-        }}
         onChangeEmail={() => {
           focusEmailOnReturn.current = true
           setSentTo(null)
@@ -82,19 +73,7 @@ export function SignUpForm({ header }: SignUpFormProps) {
     <>
       {header}
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-        {formError && (
-          <p
-            role="alert"
-            className="bg-danger-soft text-danger text-label flex items-start gap-2 rounded-md p-3"
-          >
-            <CircleAlert
-              aria-hidden
-              strokeWidth={1.75}
-              className="mt-px size-4 shrink-0"
-            />
-            <span>{formError}</span>
-          </p>
-        )}
+        {formError && <FormAlert>{formError}</FormAlert>}
         <FormField id="name" label="Họ và tên" error={errors.name?.message}>
           <Input autoComplete="name" {...register('name')} />
         </FormField>

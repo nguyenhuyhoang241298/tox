@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { authClient } from '@/shared/api'
-import type { VerifyEmailError } from './errors'
+import type { AuthApiError } from '@/shared/lib'
 
 interface VerifyEmailInput {
   token: string
@@ -10,7 +10,7 @@ interface VerifyEmailInput {
 export function useVerifyEmail() {
   return useMutation<
     { alreadyVerified: boolean },
-    VerifyEmailError,
+    AuthApiError,
     VerifyEmailInput
   >({
     mutationFn: async (body) => {

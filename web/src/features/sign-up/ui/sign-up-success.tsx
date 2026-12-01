@@ -1,24 +1,19 @@
 import { MailCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { toResendErrorMessage, useResendVerificationEmail } from '@/shared/lib'
 import { Button } from '@/shared/ui'
-import { toResendErrorMessage } from '../model/errors'
 
 const COOLDOWN_SECONDS = 60
 
 interface SignUpSuccessProps {
   email: string
-  onResend: () => Promise<void>
   onChangeEmail: () => void
 }
 
-export function SignUpSuccess({
-  email,
-  onResend,
-  onChangeEmail,
-}: SignUpSuccessProps) {
+export function SignUpSuccess({ email, onChangeEmail }: SignUpSuccessProps) {
   const [cooldown, setCooldown] = useState(0)
   const [sent, setSent] = useState(false)
-  const [sending, setSending] = useState(false)
+  const resendEmail = useResendVerificationEmail()
   const [error, setError] = useState<string | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
@@ -34,17 +29,14 @@ export function SignUpSuccess({
   }, [cooldown])
 
   async function resend() {
-    setSending(true)
     setError(null)
     try {
-      await onResend()
+      await resendEmail.mutateAsync(email)
       setSent(true)
       setCooldown(COOLDOWN_SECONDS)
     } catch (err) {
       setSent(false)
       setError(toResendErrorMessage(err))
-    } finally {
-      setSending(false)
     }
   }
 
@@ -64,7 +56,7 @@ export function SignUpSuccess({
         <Button
           variant="secondary"
           onClick={resend}
-          disabled={sending || cooldown > 0}
+          disabled={resendEmail.isPending || cooldown > 0}
         >
           Gửi lại email{cooldown > 0 ? ` (${cooldown}s)` : ''}
         </Button>

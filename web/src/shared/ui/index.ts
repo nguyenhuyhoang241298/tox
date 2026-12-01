@@ -9,6 +9,7 @@ export {
   CardHeader,
   CardTitle,
 } from './card'
+export { FormAlert } from './form-alert'
 export { FormField, type FormFieldProps } from './form-field'
 export { Input } from './input'
 export { Label } from './label'

@@ -1,4 +1,4 @@
-import { toResendMessage, toSignInError } from './errors'
+import { toSignInError } from './errors'
 
 const GENERIC = 'Email hoặc mật khẩu không đúng.'
 const RATE_LIMITED = 'Bạn thử quá nhiều lần, vui lòng đợi rồi thử lại.'
@@ -19,11 +19,4 @@ test.each([
   [new TypeError('fetch failed'), NETWORK],
 ])('%o shows "%s"', (err, message) => {
   expect(toSignInError(err)).toEqual({ kind: 'message', message })
-})
-
-test('resend failures', () => {
-  expect(toResendMessage({ status: 429 })).toBe(RATE_LIMITED)
-  expect(toResendMessage({ status: 500 })).toBe(
-    'Không gửi lại được. Vui lòng thử lại.',
-  )
 })

@@ -1,7 +1,4 @@
-export interface SignUpError {
-  code?: string
-  status: number
-}
+import { RATE_LIMITED_MESSAGE, type AuthApiError } from '@/shared/lib'
 
 export interface SignUpErrorMessage {
   field: 'name' | 'password' | 'email' | null
@@ -40,7 +37,7 @@ const BY_CODE: Partial<Record<string, SignUpErrorMessage>> = {
 
 const RATE_LIMITED: SignUpErrorMessage = {
   field: null,
-  message: 'Bạn thử quá nhiều lần, vui lòng đợi rồi thử lại.',
+  message: RATE_LIMITED_MESSAGE,
 }
 const GENERIC: SignUpErrorMessage = {
   field: null,
@@ -49,17 +46,9 @@ const GENERIC: SignUpErrorMessage = {
 
 /** Maps a server (or network) failure to a Vietnamese message and the field it belongs to. */
 export function toSignUpErrorMessage(err: unknown): SignUpErrorMessage {
-  const { code, status } = (err ?? {}) as Partial<SignUpError>
+  const { code, status } = (err ?? {}) as Partial<AuthApiError>
   const byCode = code ? BY_CODE[code] : undefined
   if (byCode) return byCode
   if (status === 429) return RATE_LIMITED
   return GENERIC
-}
-
-/** Message for a failed "resend verification email" request. */
-export function toResendErrorMessage(err: unknown): string {
-  const { status } = (err ?? {}) as Partial<SignUpError>
-  return status === 429
-    ? RATE_LIMITED.message
-    : 'Không gửi lại được. Vui lòng thử lại.'
 }

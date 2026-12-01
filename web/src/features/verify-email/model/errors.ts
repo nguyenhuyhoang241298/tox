@@ -1,10 +1,4 @@
-export interface VerifyEmailError {
-  code?: string
-  status: number
-}
-
-export const RATE_LIMITED_MESSAGE =
-  'Bạn thử quá nhiều lần, vui lòng đợi rồi thử lại.'
+import { RATE_LIMITED_MESSAGE, type AuthApiError } from '@/shared/lib'
 
 export type VerifyFailure =
   | { kind: 'invalid-password'; message: string }
@@ -13,7 +7,7 @@ export type VerifyFailure =
 
 /** Maps a failed verify request to what the panel should do about it. */
 export function toVerifyFailure(err: unknown): VerifyFailure {
-  const { code, status } = (err ?? {}) as Partial<VerifyEmailError>
+  const { code, status } = (err ?? {}) as Partial<AuthApiError>
   if (code === 'INVALID_PASSWORD')
     return {
       kind: 'invalid-password',
@@ -27,12 +21,4 @@ export function toVerifyFailure(err: unknown): VerifyFailure {
     kind: 'general',
     message: 'Không kích hoạt được tài khoản. Vui lòng thử lại.',
   }
-}
-
-/** Message for a failed "resend verification email" request. */
-export function toResendErrorMessage(err: unknown): string {
-  const { status } = (err ?? {}) as Partial<VerifyEmailError>
-  return status === 429
-    ? RATE_LIMITED_MESSAGE
-    : 'Không gửi lại được. Vui lòng thử lại.'
 }
