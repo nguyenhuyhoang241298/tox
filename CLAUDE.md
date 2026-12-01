@@ -9,7 +9,9 @@
   it; refactor the existing copies in the same change. Already shared: `FormAlert` (form-level
   error box), `useResendVerificationEmail`, `throwIfAuthError`, `AuthApiError`,
   `RATE_LIMITED_MESSAGE`, `StatusPanel`, `PasswordStrengthMeter`, `toAuthErrorMessage` /
-  `isRateLimited`, `newPasswordSchema`, `PASSWORD_ERROR_MESSAGES`. Check `shared/` before writing something new.
+  `isRateLimited`, `newPasswordSchema`, `PASSWORD_ERROR_MESSAGES`, `AuthPageShell` (auth page
+  layout: logo + card), `NewPasswordField`, `useHashToken`. Check `shared/` before writing
+  something new.
 - Every API call goes through a TanStack Query `useMutation`/`useQuery`; never call `authClient`
   or `fetch` from a click handler with ad-hoc `useState` loading flags. Disable the triggering
   button while the call is in flight so a double click or a second Enter cannot send it twice:

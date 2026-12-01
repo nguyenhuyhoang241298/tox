@@ -10,9 +10,7 @@ import {
   CardDescription,
   CardHeader,
   FormAlert,
-  FormField,
-  PasswordInput,
-  PasswordStrengthMeter,
+  NewPasswordField,
   StatusPanel,
 } from '@/shared/ui'
 import { toResetPasswordError } from '../model/errors'
@@ -96,20 +94,12 @@ export function ResetPasswordForm({ token }: { token: string }) {
       </CardHeader>
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         {formError && <FormAlert>{formError}</FormAlert>}
-        <div className="flex flex-col gap-2">
-          <FormField
-            id="newPassword"
-            label="Mật khẩu mới"
-            description="Ít nhất 12 ký tự. Nên dùng cụm từ dễ nhớ."
-            error={errors.newPassword?.message}
-          >
-            <PasswordInput
-              autoComplete="new-password"
-              {...register('newPassword')}
-            />
-          </FormField>
-          <PasswordStrengthMeter password={password} />
-        </div>
+        <NewPasswordField
+          label="Mật khẩu mới"
+          registration={register('newPassword')}
+          error={errors.newPassword?.message}
+          password={password}
+        />
         <Button type="submit" disabled={busy}>
           {busy ? 'Đang lưu…' : 'Đặt mật khẩu mới'}
         </Button>
