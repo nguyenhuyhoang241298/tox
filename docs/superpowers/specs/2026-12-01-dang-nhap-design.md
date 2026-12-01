@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | --- | --- |
 | Ngày | 01/12/2026 |
-| Trạng thái | Chờ duyệt |
+| Trạng thái | Đã duyệt |
 | Thiết kế gốc | [docs/architecture/auth.md](../../architecture/auth.md) (mục 3 "Đăng nhập bằng email + mật khẩu") |
 | Task | [docs/tasks/auth.md](../../tasks/auth.md): AUTH-15; phần còn lại của AUTH-07 (route guard) |
 
