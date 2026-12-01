@@ -15,12 +15,38 @@ describe("thư kích hoạt", () => {
 	});
 
 	it("escape tên có thẻ HTML, giữ dấu tiếng Việt, không đưa tên vào tiêu đề", async () => {
-		const name = `Ngọc <a href="https://evil.test">bấm</a> & co`;
+		const name = `Ngọc <b onclick="x"> & co`;
 		const m = await verifyEmailMessage({ email: "x@example.com", name }, url);
 		expect(m.html).toContain("Ngọc");
-		expect(m.html).not.toContain('<a href="https://evil.test"');
-		expect(m.html).toContain("&lt;a href=");
+		expect(m.html).not.toContain("<b onclick");
+		expect(m.html).toContain("&lt;b onclick=");
 		expect(m.subject).not.toContain("Ngọc");
+	});
+});
+
+describe("tên giống link không được in vào thư", () => {
+	// Ai cũng đăng ký được bằng email người khác; Gmail/Outlook tự biến URL/tên miền trần thành link bấm được
+	it.each([
+		"An, kích hoạt tại https://evil.test",
+		"An www.evil.test",
+		"An evil.test/login",
+		"An admin@evil.test",
+	])("thư kích hoạt chào chung khi tên là %s", async (name) => {
+		const m = await verifyEmailMessage({ email: "x@example.com", name }, url);
+		expect(m.text).toContain("Chào bạn,");
+		expect(m.html).not.toContain("evil");
+		expect(m.text).not.toContain("evil");
+	});
+
+	it("thư báo thử đăng ký cũng chào chung", async () => {
+		const m = await signupAttemptMessage({ email: "b@example.com", name: "Bình https://evil.test" });
+		expect(m.text).toContain("Chào bạn,");
+		expect(m.html).not.toContain("evil");
+	});
+
+	it("tên bình thường vẫn được chào theo tên", async () => {
+		const m = await verifyEmailMessage({ email: "x@example.com", name: "Nguyễn Thị Ngọc Ánh" }, url);
+		expect(m.text).toContain("Chào Nguyễn Thị Ngọc Ánh,");
 	});
 });
 

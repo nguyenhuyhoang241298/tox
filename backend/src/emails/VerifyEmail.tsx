@@ -1,4 +1,5 @@
 import { Button, Link, Text } from "@react-email/components";
+import { greetingName } from "./greeting";
 import { colors, Layout, textStyle } from "./Layout";
 
 interface VerifyEmailProps {
@@ -9,7 +10,7 @@ interface VerifyEmailProps {
 export function VerifyEmail({ name, url }: VerifyEmailProps) {
 	return (
 		<Layout preview="Kích hoạt tài khoản TOX của bạn">
-			<Text style={textStyle}>Chào {name},</Text>
+			<Text style={textStyle}>Chào {greetingName(name)},</Text>
 			<Text style={textStyle}>Bấm vào nút dưới đây để kích hoạt tài khoản TOX của bạn (hiệu lực trong 24 giờ):</Text>
 			<Button
 				href={url}
