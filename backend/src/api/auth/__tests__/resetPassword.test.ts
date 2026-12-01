@@ -18,7 +18,12 @@ import {
 	warmUpServer,
 } from "@/api/auth/__tests__/helpers";
 import { hashPassword } from "@/api/auth/password";
-import { hashResetIdentifier, markVerifiedAfterReset, RESET_PASSWORD_PREFIX } from "@/api/auth/resetPassword";
+import {
+	hashResetIdentifier,
+	markVerifiedAfterReset,
+	RESET_PASSWORD_PREFIX,
+	resetRequestLimiter,
+} from "@/api/auth/resetPassword";
 import { type Mailer, mailer } from "@/common/mailer";
 import { account, user } from "@/db/schema";
 
@@ -205,6 +210,24 @@ describe("đặt lại mật khẩu", () => {
 		// Cho thư thứ 4 (nếu có lỗi) đủ thời gian để xuất hiện
 		await new Promise((resolve) => setTimeout(resolve, 100));
 		expect(send.mock.calls.filter(([m]) => m.to === email && RESET_LINK.test(m.text))).toHaveLength(3);
+	});
+
+	it("chuỗi không thể là email (thiếu @ hoặc quá 254 ký tự) không vào bộ đếm email, để Better Auth tự xử lý", async () => {
+		const allow = vi.spyOn(resetRequestLimiter, "allow");
+		try {
+			// Thiếu @: Better Auth trả 400 cả 4 lần (nếu bộ đếm có xét thì lần 4 sẽ thành 200 im lặng)
+			for (let n = 0; n < 4; n++) {
+				const res = await requestReset("203.0.113.70", "khong-co-a-cong");
+				expect(res.status).toBe(400);
+				expect(res.body.code).toBe("VALIDATION_ERROR");
+			}
+			// Quá 254 ký tự: Better Auth không chặn độ dài nên trả body thành công như email không có tài khoản
+			const tooLong = `${"a".repeat(250)}@example.com`;
+			expect((await requestReset("203.0.113.71", tooLong)).status).toBe(200);
+			expect(allow).not.toHaveBeenCalled();
+		} finally {
+			allow.mockRestore();
+		}
 	});
 
 	it("xin link hai lần: link 1 hết hiệu lực, link 2 dùng được", async () => {

@@ -9,6 +9,9 @@ import { env } from "@/common/utils/envConfig";
 import { db } from "@/db";
 import { account, user } from "@/db/schema";
 
+/** Độ dài tối đa của một địa chỉ email (RFC 5321). */
+const MAX_EMAIL_LENGTH = 254;
+
 const SIGN_UP_PATH = "/sign-up/email";
 const REQUEST_RESET_PATH = "/request-password-reset";
 // Body thành công của Better Auth cho /request-password-reset (giữ nguyên để không lộ email có tồn tại)
@@ -104,11 +107,13 @@ async function beforeResetPassword(ctx: HookContext) {
 /**
  * Giới hạn xin link theo email: vượt thì trả nguyên body thành công của Better Auth (Better Auth trả response
  * này, không chạy endpoint) nên không tạo token, không gửi thư, không ghi DB và không lộ email có tồn tại.
- * Chạy trước khi Better Auth kiểm tra body, nên chỉ xét khi `email` là chuỗi.
+ * Chạy trước khi Better Auth kiểm tra body, nên chỉ xét khi `email` là chuỗi có thể là email (≤ 254 ký tự, có "@"):
+ * chuỗi tùy ý không được giữ trong bộ đếm (tránh phình bộ nhớ) mà để Better Auth trả 400 như thường.
  */
 function beforeRequestReset(ctx: HookContext) {
 	const { email } = (ctx.body ?? {}) as { email?: unknown };
-	if (typeof email !== "string" || resetRequestLimiter.allow(email)) return;
+	if (typeof email !== "string" || email.length > MAX_EMAIL_LENGTH || !email.includes("@")) return;
+	if (resetRequestLimiter.allow(email)) return;
 	// Không ghi email đầy đủ vào log
 	logger.warn({ domain: email.split("@")[1] }, "Email xin link đặt lại quá giới hạn");
 	return ctx.json(REQUEST_RESET_RESPONSE);
