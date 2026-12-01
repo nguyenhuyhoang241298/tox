@@ -20,6 +20,12 @@ import {
 } from '../model/schema'
 import { useRequestPasswordReset } from '../model/use-request-password-reset'
 
+const backToLogin = (
+  <Button asChild variant="link" className="h-auto self-start p-0">
+    <Link to={ROUTES.login}>Quay lại đăng nhập</Link>
+  </Button>
+)
+
 export function ForgotPasswordForm() {
   const {
     register,
@@ -57,9 +63,7 @@ export function ForgotPasswordForm() {
           Nếu email này có tài khoản TOX, chúng tôi đã gửi link đặt lại mật
           khẩu. Link hết hạn sau 30 phút.
         </p>
-        <Button asChild variant="link" className="h-auto self-start p-0">
-          <Link to={ROUTES.login}>Quay lại đăng nhập</Link>
-        </Button>
+        {backToLogin}
       </StatusPanel>
     )
   }
@@ -80,11 +84,7 @@ export function ForgotPasswordForm() {
         <Button type="submit" disabled={busy}>
           {busy ? 'Đang gửi…' : 'Gửi link đặt lại'}
         </Button>
-        <p className="text-body text-muted-foreground">
-          <Button asChild variant="link" className="h-auto p-0">
-            <Link to={ROUTES.login}>Quay lại đăng nhập</Link>
-          </Button>
-        </p>
+        {backToLogin}
       </form>
     </>
   )
