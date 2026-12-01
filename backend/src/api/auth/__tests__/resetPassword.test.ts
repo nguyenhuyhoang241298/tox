@@ -157,6 +157,17 @@ describe("đặt lại mật khẩu", () => {
 		expect(res.status).toBe(404);
 	});
 
+	it.each([
+		"/api/v1/auth/x/../reset-password/abc",
+		"/api/v1/auth/%2e/reset-password/abc",
+		"/api/v1/auth/./reset-password/abc",
+	])("GET reset-password/:token không vượt được bằng dấu chấm: %s", async (path) => {
+		const { app } = await import("@/server");
+		const res = await request(app).get(`${path}?callbackURL=/`);
+		expect(res.status).toBe(404);
+		expect(res.headers.location ?? "").not.toContain("token");
+	});
+
 	it("IP xin link lần thứ 11 trong giờ bị 429", async () => {
 		const ip = "198.51.100.41";
 		for (let i = 0; i < 10; i++) {

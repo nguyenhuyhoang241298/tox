@@ -8,6 +8,7 @@ import { db } from "@/db";
 import { account, user } from "@/db/schema";
 
 const SIGN_UP_PATH = "/sign-up/email";
+const RESET_PASSWORD_GET_PREFIX = "/reset-password/";
 const MIN_PASSWORD_LENGTH = 12;
 const MAX_PASSWORD_LENGTH = 128;
 const MAX_NAME_LENGTH = 100;
@@ -48,7 +49,14 @@ const pendingReplaces = new WeakMap<object, PendingPasswordReplace>();
  * - KHÔNG ghi gì vào DB: lúc này body chưa được Better Auth kiểm tra (schema, origin/CSRF chạy
  *   bên trong endpoint, sau before hook). Chỉ ghi nhớ hash để after hook dùng.
  */
-export const signUpBeforeHook = createAuthMiddleware(async (ctx) => {
+export const authBeforeHook = createAuthMiddleware(async (ctx) => {
+	// Chặn GET /reset-password/:token (Better Auth chuyển hướng kèm token). `disabledPaths` so nguyên chuỗi nên
+	// không tắt được đường có tham số, còn route Express chặn trước thì bị vượt bằng dấu chấm (`/x/../reset-password/abc`,
+	// `%2e`) vì Better Auth chuẩn hóa URL lại. Hook này chạy sau khi định tuyến nên không bị vượt. Link của TOX
+	// trỏ thẳng về web; POST /reset-password (không có :token) vẫn dùng bình thường.
+	if (ctx.method === "GET" && ctx.path.startsWith(RESET_PASSWORD_GET_PREFIX)) {
+		throw new APIError("NOT_FOUND");
+	}
 	if (ctx.path !== SIGN_UP_PATH) return;
 
 	const { name, email, password } = (ctx.body ?? {}) as { name?: unknown; email?: unknown; password?: unknown };

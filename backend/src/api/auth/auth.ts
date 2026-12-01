@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { CLIENT_IP_HEADER } from "@/api/auth/clientIp";
 import { buildVerifyUrl, signupAttemptMessage, verifyEmailMessage } from "@/api/auth/emails";
-import { signUpAfterHook, signUpBeforeHook, VERIFY_EMAIL_EXPIRES_IN } from "@/api/auth/hooks";
+import { authBeforeHook, signUpAfterHook, VERIFY_EMAIL_EXPIRES_IN } from "@/api/auth/hooks";
 import { hashPassword, verifyPassword } from "@/api/auth/password";
 import {
 	hashResetIdentifier,
@@ -80,7 +80,7 @@ export const auth = betterAuth({
 			"/reset-password": { window: 900, max: 10 },
 		},
 	},
-	hooks: { before: signUpBeforeHook, after: signUpAfterHook },
+	hooks: { before: authBeforeHook, after: signUpAfterHook },
 	// Xác minh email phải nhập lại mật khẩu (chống chiếm trước tài khoản), nên tắt GET mặc định
 	disabledPaths: ["/verify-email"],
 	plugins: [verifyEmailWithPassword()],
