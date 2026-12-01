@@ -14,7 +14,11 @@ export type ResetPasswordError =
 export function toResetPasswordError(err: unknown): ResetPasswordError {
   const code = ((err ?? {}) as Partial<AuthApiError>).code
   if (code === 'INVALID_TOKEN') return { kind: 'token' }
-  const fieldMessage = code ? PASSWORD_ERROR_MESSAGES[code] : undefined
+  // `hasOwn`: mã trùng khóa của prototype ("toString"...) không được coi là thông điệp
+  const fieldMessage =
+    code && Object.hasOwn(PASSWORD_ERROR_MESSAGES, code)
+      ? PASSWORD_ERROR_MESSAGES[code]
+      : undefined
   if (fieldMessage) return { kind: 'field', message: fieldMessage }
   if (isRateLimited(err)) return { kind: 'form', message: RATE_LIMITED_MESSAGE }
   return { kind: 'form', message: 'Không đặt được mật khẩu. Vui lòng thử lại.' }

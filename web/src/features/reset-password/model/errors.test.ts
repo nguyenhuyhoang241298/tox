@@ -30,3 +30,13 @@ test('429 and unknown errors become form errors', () => {
     message: 'Không đặt được mật khẩu. Vui lòng thử lại.',
   })
 })
+
+test.each(['toString', 'constructor', '__proto__'])(
+  'prototype key %s as code is not a password message',
+  (code) => {
+    expect(toResetPasswordError({ code, status: 400 })).toEqual({
+      kind: 'form',
+      message: 'Không đặt được mật khẩu. Vui lòng thử lại.',
+    })
+  },
+)

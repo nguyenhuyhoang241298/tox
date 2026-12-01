@@ -33,7 +33,9 @@ const GENERIC: SignUpErrorMessage = {
 /** Maps a server (or network) failure to a Vietnamese message and the field it belongs to. */
 export function toSignUpErrorMessage(err: unknown): SignUpErrorMessage {
   const { code } = (err ?? {}) as Partial<AuthApiError>
-  const byCode = code ? BY_CODE[code] : undefined
+  // `hasOwn`: mã trùng khóa của prototype ("toString"...) không được coi là thông điệp
+  const byCode =
+    code && Object.hasOwn(BY_CODE, code) ? BY_CODE[code] : undefined
   if (byCode) return byCode
   if (isRateLimited(err)) return RATE_LIMITED
   return GENERIC
