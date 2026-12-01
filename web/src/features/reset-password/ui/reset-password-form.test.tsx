@@ -36,7 +36,7 @@ const PASSWORD = 'mot cum tu dai khac'
 
 beforeEach(() => {
   reset.mockReset()
-  refetch.mockReset()
+  refetch.mockReset().mockResolvedValue(undefined)
 })
 
 test('an 11 character password does not call the API', async () => {
@@ -107,6 +107,27 @@ test('success refetches the session and shows the success screen', async () => {
   )
   expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
 })
+
+test.each([
+  ['rejects', () => Promise.reject(new Error('network'))],
+  ['never resolves', () => new Promise(() => {})],
+])(
+  'the success screen shows even when the session refetch %s',
+  async (_, refetchResult) => {
+    reset.mockResolvedValue(ok)
+    refetch.mockImplementation(refetchResult)
+    const user = userEvent.setup()
+    renderForm()
+    await user.type(screen.getByLabelText('Mật khẩu mới'), PASSWORD)
+    await user.click(submit())
+    expect(
+      await screen.findByText(
+        'Đã đặt mật khẩu mới. Mọi thiết bị đã được đăng xuất.',
+      ),
+    ).toBeVisible()
+    expect(refetch).toHaveBeenCalledTimes(1)
+  },
+)
 
 test('a fast double click sends one request', async () => {
   reset.mockReturnValue(new Promise(() => {}) as never)

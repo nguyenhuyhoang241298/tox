@@ -58,9 +58,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
       else setFormError(error.message)
       return
     }
-    // Server đã thu hồi mọi phiên: cập nhật session phía client
-    await refetch()
+    // Mật khẩu đã đổi: hiện màn hình thành công ngay, không chờ cập nhật session (refetch treo hoặc lỗi
+    // không được giữ người dùng ở form). Server đã thu hồi mọi phiên nên chỉ cần làm mới session phía client.
     setDone(true)
+    refetch().catch(() => {})
   })
 
   if (tokenInvalid) {
