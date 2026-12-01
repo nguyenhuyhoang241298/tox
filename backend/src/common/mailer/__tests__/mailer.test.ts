@@ -5,6 +5,7 @@ const { info, error } = vi.hoisted(() => ({ info: vi.fn(), error: vi.fn() }));
 vi.mock("pino", () => ({ pino: () => ({ info, error }) }));
 
 import { createMailer, mailer, sendInBackground } from "@/common/mailer";
+import { MailSendError } from "@/common/mailer/errors";
 
 const msg = {
 	to: "a@example.com",
@@ -50,5 +51,15 @@ describe("sendInBackground", () => {
 		const send = vi.spyOn(mailer, "send").mockResolvedValue(undefined);
 		sendInBackground(Promise.resolve(msg));
 		await vi.waitFor(() => expect(send).toHaveBeenCalledWith(msg));
+	});
+
+	it("log mã lỗi của MailSendError, không có nội dung thư", async () => {
+		vi.spyOn(mailer, "send").mockRejectedValue(new MailSendError("validation_error"));
+		sendInBackground(msg);
+		await vi.waitFor(() => expect(error).toHaveBeenCalled());
+		const logged = JSON.stringify(error.mock.calls);
+		expect(logged).toContain("validation_error");
+		expect(logged).toContain(msg.to);
+		expect(logged).not.toContain("SECRET");
 	});
 });
