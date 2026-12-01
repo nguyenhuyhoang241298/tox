@@ -157,4 +157,4 @@ cách kiểm tra domain `mail.tox.io.vn` đã xác minh (SPF, DKIM xanh trên da
 ## 7. Sau khi xong
 
 - AUTH-08 đánh dấu `[x]`; AUTH-02 ghi "một phần: có Mailpit, chưa có PostgreSQL local".
-- Người dùng tạo lại Resend API key (key cũ đã nằm trong lịch sử chat) và cập nhật `backend.env`.
+- Giữ Resend API key hiện tại (người dùng quyết định không tạo lại, 01/12/2026).
