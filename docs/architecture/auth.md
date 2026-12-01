@@ -209,7 +209,7 @@ OWASP không đưa ngưỡng cố định. Đề xuất ban đầu, tinh chỉnh
 | Đối tượng | Ngưỡng |
 | --- | --- |
 | Theo tài khoản | Sai 5 lần trong 15 phút: bắt đầu trễ tăng dần (1s, 2s, 4s…) và bắt CAPTCHA. Sai 10 lần: khóa tạm 15 phút. Không khóa vĩnh viễn (tránh bị lợi dụng để khóa tài khoản người khác); người dùng mở khóa được bằng luồng quên mật khẩu. |
-| `/sign-in/*` theo IP | ~20 request/phút |
+| `/sign-in/*` theo IP | 20 request/phút (đã triển khai cho `/sign-in/email`, thay mặc định 3 request/10 giây của Better Auth) |
 | `/sign-up/email` theo IP | 20 request/giờ (đã triển khai; lớp học dùng chung IP nên không đặt ~5; siết lại khi có Turnstile) |
 | `/send-verification-email` | 3 request/giờ (đã triển khai) |
 | `/verify-email-with-password` | 10 request/15 phút (đã triển khai) |
@@ -364,7 +364,7 @@ Việc còn để lại cho AUTH-16:
 - Thời gian phản hồi giữa các nhánh đăng ký còn chênh nhỏ: nhánh email mới/đăng ký lại có thêm thao tác ghi DB, trong khi phần chính (Argon2 ×2, ~20 ms) giống nhau. Chênh lệch nhỏ nhưng chưa đo; cân nhắc làm đều thời gian khi làm AUTH-16.
 - Email cảnh báo "có người thử đăng ký" gửi mỗi lần đăng ký trùng email đã xác minh; rate limit hiện chỉ theo IP nên có thể bị dùng để spam một người nhận. Cần giới hạn theo người nhận.
 
-Ghi chú khác: cột `timestamp` của session/verification là `timestamptz`; test bật tường minh kiểm tra origin của Better Auth; `ConsoleMailer` (in link ra log) chỉ dùng ở dev/test, production từ chối khởi động cho tới khi AUTH-08 có mailer thật; nút đăng xuất ở web đang ẩn cho tới khi có `/login` (AUTH-15).
+Ghi chú khác: cột `timestamp` của session/verification là `timestamptz`; test bật tường minh kiểm tra origin của Better Auth; `ConsoleMailer` (in link ra log) chỉ dùng ở dev/test, production từ chối khởi động cho tới khi AUTH-08 có mailer thật.
 - Chưa xác minh thì không đăng nhập được (`requireEmailVerification: true`). Câu hỏi cho sản phẩm: có cho khách làm bài thử trước rồi mới bắt xác minh khi lưu kết quả không? (Spec đã cho khách làm test dùng thử không lưu kết quả.)
 
 ### 6.5 Chống tài khoản rác
