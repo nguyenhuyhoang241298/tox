@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | --- | --- |
 | Ngày | 01/12/2026 |
-| Trạng thái | Chờ duyệt |
+| Trạng thái | Đã duyệt |
 | Thiết kế gốc | [docs/architecture/auth.md](../../architecture/auth.md) (mục 7 "Quên mật khẩu / đặt lại mật khẩu", mục 3.3 rate limit) |
 | Task | [docs/tasks/auth.md](../../tasks/auth.md): AUTH-17 |
 
