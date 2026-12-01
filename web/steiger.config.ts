@@ -6,7 +6,11 @@ export default defineConfig([
   {
     // Spec chủ đích đặt các luồng xác thực trong features/ để tái sử dụng sau này
     // (đăng nhập, đặt lại mật khẩu), dù hiện mỗi luồng chỉ có một trang dùng.
-    files: ['./src/features/sign-up/**', './src/features/verify-email/**'],
+    files: [
+      './src/features/sign-in/**',
+      './src/features/sign-up/**',
+      './src/features/verify-email/**',
+    ],
     rules: { 'fsd/insignificant-slice': 'off' },
   },
 ])
