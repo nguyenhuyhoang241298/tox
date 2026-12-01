@@ -4,6 +4,8 @@ import type { MockInstance } from "vitest";
 import {
 	latestResetToken,
 	markVerified,
+	ORIGIN,
+	RESET,
 	RESET_LINK,
 	requestReset,
 	resetPassword,
@@ -255,6 +257,27 @@ describe("đặt lại mật khẩu", () => {
 
 		expect(res.status).toBe(400);
 		expect(res.body.code).toBe("PASSWORD_MATCHES_EMAIL");
+	});
+
+	it("token chỉ nằm trong query hoặc body token rỗng vẫn bị kiểm tra chính sách, token dùng lại được", async () => {
+		const ip = "203.0.113.62";
+		const email = "r-query@example.com";
+		await verifiedUser(ip, email);
+		await requestReset(ip, email);
+		const token = await latestResetToken(send, email);
+		const { app } = await import("@/server");
+		const post = (body: object) =>
+			request(app).post(`${RESET}?token=${token}`).set("Origin", ORIGIN).set("X-Forwarded-For", ip).send(body);
+
+		const onlyQuery = await post({ newPassword: "mat khau tox rat dai" });
+		const emptyBody = await post({ token: "", newPassword: "mat khau tox rat dai" });
+		const ok = await post({ newPassword: NEW_PASSWORD });
+
+		expect(onlyQuery.status).toBe(400);
+		expect(onlyQuery.body.code).toBe("PASSWORD_CONTAINS_BLOCKED_WORD");
+		expect(emptyBody.status).toBe(400);
+		expect(emptyBody.body.code).toBe("PASSWORD_CONTAINS_BLOCKED_WORD");
+		expect(ok.status).toBe(200);
 	});
 
 	function mailsToText(email: string): string {

@@ -83,7 +83,11 @@ export const authBeforeHook = createAuthMiddleware(async (ctx) => {
  * Qua kiểm tra thì ghi nhớ mật khẩu rõ theo request để `onPasswordReset` (gửi thư báo đổi) dùng.
  */
 async function beforeResetPassword(ctx: HookContext) {
-	const { token, newPassword } = (ctx.body ?? {}) as { token?: unknown; newPassword?: unknown };
+	const { token: bodyToken, newPassword } = (ctx.body ?? {}) as { token?: unknown; newPassword?: unknown };
+	// Lấy token đúng như endpoint (`ctx.body.token || ctx.query?.token`): body rỗng thì rơi về query. Nếu chỉ đọc body,
+	// gửi token qua query (hoặc body token "" kèm query) sẽ lọt qua hook và đặt mật khẩu không qua chính sách.
+	const queryToken = (ctx.query as { token?: unknown } | undefined)?.token;
+	const token = typeof bodyToken === "string" && bodyToken !== "" ? bodyToken : queryToken;
 	if (typeof token !== "string" || typeof newPassword !== "string") return;
 	if (newPassword.length < MIN_PASSWORD_LENGTH || newPassword.length > MAX_PASSWORD_LENGTH) return;
 
