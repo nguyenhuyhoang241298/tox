@@ -416,12 +416,14 @@ sequenceDiagram
 | Gửi qua hàng đợi, cùng thời gian phản hồi | Gửi nền bằng `sendInBackground`. Nhánh có tài khoản thêm 1 INSERT so với 1 SELECT của nhánh không có | Chênh nhỏ, chưa đo; làm đều thời gian cùng AUTH-16 |
 | Email "mật khẩu đã thay đổi" kèm cách liên hệ | Chưa có dòng liên hệ | Chưa có trang `/contact` thật |
 | Token lưu SHA-256 | `verification.storeIdentifier` với tiền tố `reset-password:` lưu `reset-password:` + base64url(sha256(identifier đầy đủ)) (`node:crypto`) | Giữ tiền tố để xóa link cũ khi cấp link mới (bản ghi `value = userId`, cùng tiền tố, `createdAt` trước token mới; chạy nền) |
-| Rate limit ~3/email/giờ | Vượt giới hạn theo email vẫn trả 200, không có token, không gửi thư | Trả 429 theo email sẽ lộ email vừa được xin link |
+| Rate limit ~3/email/giờ | Vượt giới hạn theo email vẫn trả 200, không có token, không gửi thư. Chuỗi không thể là email (thiếu `@` hoặc quá 254 ký tự) không vào bộ đếm, để Better Auth tự xử lý | Trả 429 theo email sẽ lộ email vừa được xin link. Bộ đếm nằm trong bộ nhớ và chạy trước khi Better Auth kiểm tra body: không giữ chuỗi tùy ý để tránh phình bộ nhớ |
 | Chặn `GET /reset-password/:token` bằng `disabledPaths` | Chặn trong before hook (`authBeforeHook`, GET + path bắt đầu `/reset-password/` trả 404) | `disabledPaths` so khớp nguyên chuỗi nên không tắt được path có tham số; route Express bị vượt bằng `/x/../` vì Better Auth chuẩn hóa lại URL |
 | Hook ghi nhớ mật khẩu mới qua `ctx.context` | WeakMap theo đối tượng `Request` (`takePendingResetPassword`) | `onPasswordReset` đọc lại đúng request đã qua before hook |
 | Chính sách mật khẩu theo `token` trong body | Before hook lấy token như endpoint (body nếu không rỗng, không thì `?token=`) | Không né được chính sách và HIBP bằng cách dời token sang query string |
 
 Việc còn để lại: thời gian phản hồi giữa email có/không có tài khoản còn chênh nhẹ (làm đều cùng AUTH-16); chưa có CAPTCHA (AUTH-12).
+
+**Đánh đổi đã biết:** bất kỳ ai biết email của nạn nhân cũng dùng hết được 3 lượt xin link/giờ của email đó (trả 200 im lặng, nạn nhân không nhận được thư trong giờ đó). Đáng chú ý với AUTH-16 vì quên mật khẩu là đường mở khóa tài khoản bị khóa tạm: kẻ tấn công vừa khóa vừa chặn đường mở khóa. Xem lại cùng AUTH-16 và AUTH-12 (CAPTCHA làm việc tiêu hết lượt tốn công hơn).
 
 ### 7.3 Email
 
