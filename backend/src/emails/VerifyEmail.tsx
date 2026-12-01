@@ -1,4 +1,4 @@
-import { Button, Link, Text } from "@react-email/components";
+import { Button, Link, Text } from "./components";
 import { greetingName } from "./greeting";
 import { colors, Layout, textStyle } from "./Layout";
 

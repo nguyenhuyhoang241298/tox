@@ -58,3 +58,16 @@ describe("thư báo thử đăng ký", () => {
 		expect(m.text).toContain("Vừa có người thử đăng ký TOX");
 	});
 });
+
+describe("khung thư", () => {
+	it("có doctype, lang vi, charset UTF-8, đoạn xem trước ẩn và nút trỏ đúng link", async () => {
+		const m = await verifyEmailMessage({ email: "an@example.com", name: "An" }, url);
+		expect(m.html.startsWith("<!DOCTYPE html")).toBe(true);
+		expect(m.html).toContain('lang="vi"');
+		expect(m.html).toMatch(/charset=UTF-8/i);
+		expect(m.html).toMatch(/<div[^>]*display:none[^>]*>Kích hoạt tài khoản TOX của bạn/);
+		expect(m.html).toMatch(new RegExp(`<a[^>]*href="${url.replace(/[.#]/g, "\\$&")}"[^>]*>Kích hoạt tài khoản</a>`));
+		// Đoạn xem trước không lặp lại trong bản text
+		expect(m.text).not.toContain("Kích hoạt tài khoản TOX của bạn");
+	});
+});

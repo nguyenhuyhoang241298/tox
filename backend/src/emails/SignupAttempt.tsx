@@ -1,4 +1,4 @@
-import { Text } from "@react-email/components";
+import { Text } from "./components";
 import { greetingName } from "./greeting";
 import { Layout, textStyle } from "./Layout";
 

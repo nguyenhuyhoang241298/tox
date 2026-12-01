@@ -1,5 +1,5 @@
-import { Body, Container, Head, Html, Preview, Section, Text } from "@react-email/components";
 import type { ReactNode } from "react";
+import { Body, Container, Head, Html, Preview, Section, Text } from "./components";
 
 // Giá trị lấy từ token chế độ sáng trong docs/design/DESIGN.md; thư không dùng được CSS variable của web.
 export const colors = {
