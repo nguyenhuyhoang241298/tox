@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { useSession } from '@/entities/session'
+import { useSession, useSignOut } from '@/entities/session'
 import { RootPage } from './root-page'
 
 vi.mock('@/entities/session')
@@ -30,11 +31,16 @@ test('renders nothing while the session is loading', () => {
   expect(container).toBeEmptyDOMElement()
 })
 
-test('shows the learner home with a greeting and no sign-out button', () => {
+test('shows the learner home with a greeting and a sign-out button', async () => {
+  const signOut = vi.fn().mockResolvedValue(undefined)
+  vi.mocked(useSignOut).mockReturnValue(signOut)
   mockSession({ user: { name: 'Lan' }, isPending: false })
   renderRoot()
   expect(screen.getByText('Xin chào, Lan!')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /Đăng xuất/ })).toBeNull()
+  await userEvent
+    .setup()
+    .click(screen.getByRole('button', { name: 'Đăng xuất' }))
+  expect(signOut).toHaveBeenCalledTimes(1)
 })
 
 test('shows the landing page to visitors', () => {
