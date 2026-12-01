@@ -32,8 +32,8 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
   - Xong (nhánh feat/auth-sign-up).
   - Xong khi: `GET /api/v1/auth/ok` trả 200; test hiện có vẫn pass.
 - [ ] **AUTH-06** (BE) Middleware `requireSession` và `requireFreshSession`, có test.
-- [~] **AUTH-07** (FE) `shared/api/auth-client.ts`; thay Zustand store trong `entities/session` bằng `useSession()`; route guard cho trang cần đăng nhập; `/` vẫn chọn landing/home theo session.
-  - Một phần (nhánh feat/auth-sign-up): xong auth client và `useSession()`. Còn: route guard `RequireAuth`.
+- [x] **AUTH-07** (FE) `shared/api/auth-client.ts`; thay Zustand store trong `entities/session` bằng `useSession()`; route guard cho trang cần đăng nhập; `/` vẫn chọn landing/home theo session.
+  - Xong: auth client, `useSession()` (nhánh feat/auth-sign-up); route guard `RequireAuth` ở `web/src/app/require-auth.tsx` (nhánh feat/auth-sign-in), chưa trang nào dùng.
 - [x] **AUTH-08** (BE) Module gửi email: interface `Mailer`, bản Resend (production) và SMTP/Mailpit (local), template React Email tiếng Việt có bản text thuần. Gửi bất đồng bộ, lỗi thì log.
   - Xong (nhánh feat/auth-mailer): `ResendMailer` (production, bắt buộc `RESEND_API_KEY`, `MAIL_FROM`), `SmtpMailer` tới Mailpit (local), `ConsoleMailer` (dev không có `SMTP_URL`, test). Template React Email ở `backend/src/emails/`, mỗi thư có HTML + text. Chưa có hàng đợi gửi lại khi Resend lỗi.
 
@@ -49,8 +49,8 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
   - Xong (nhánh feat/auth-sign-up). Rate limit đăng ký 20 request/giờ/IP (lớp học dùng chung IP); siết lại khi có Turnstile (AUTH-12).
 - [x] **AUTH-14** (BE+FE) Xác minh email: link hết hạn 24 giờ, dùng một lần; trang `/verify-email` có nút xác nhận (POST); gửi lại link có rate limit; `requireEmailVerification: true`.
   - Xong (nhánh feat/auth-sign-up). Lệch tiêu chí "dùng một lần": token là JWT không trạng thái của Better Auth (24 giờ), **không** dùng một lần, gửi lại không vô hiệu hóa link cũ (xem [auth.md mục 6.4](../architecture/auth.md#64-xác-minh-email)); trang `/verify-email` yêu cầu nhập lại mật khẩu (POST `/api/v1/auth/verify-email-with-password`).
-- [ ] **AUTH-15** (BE+FE) Đăng nhập: trang `/login`, thông báo lỗi chung, `autocomplete="username webauthn"` / `current-password`.
-  - Lưu ý: nút đăng xuất đang ẩn cho tới khi có `/login`; khi làm AUTH-15 phải hiện lại nút này.
+- [x] **AUTH-15** (BE+FE) Đăng nhập: trang `/login`, thông báo lỗi chung, `autocomplete="username webauthn"` / `current-password`.
+  - Xong (nhánh feat/auth-sign-in). Đúng mật khẩu nhưng chưa xác minh email: báo và có nút gửi lại link (không tự gửi). Rate limit `/sign-in/email` 20 request/phút/IP (thay mặc định 3/10 giây của Better Auth); khóa theo tài khoản còn ở AUTH-16. Nút đăng xuất ở home đã hiện lại. Chưa có link "Quên mật khẩu?" (AUTH-17).
 - [ ] **AUTH-16** (BE) Rate limit và khóa tạm: theo IP và theo tài khoản, ngưỡng ở [mục 3.3](../architecture/auth.md#33-rate-limit-và-khóa-tạm-thời); trả 429; mở khóa được bằng quên mật khẩu.
 - [ ] **AUTH-17** (BE+FE) Quên mật khẩu: trang `/forgot-password` và `/reset-password`; token 30 phút, dùng một lần; link dựng từ `BETTER_AUTH_URL`; `redirectTo` chỉ nhận đường dẫn nội bộ; thu hồi mọi session; email "mật khẩu đã thay đổi"; không tự đăng nhập.
 - [ ] **AUTH-18** (BE+FE) Đổi mật khẩu khi đang đăng nhập (cần mật khẩu hiện tại), thu hồi các session khác.
@@ -109,3 +109,4 @@ Phase 2 và 3 làm song song được. AUTH-32 (linking) phụ thuộc AUTH-14 (
 | 30/11/2026 | Xong AUTH-04, 05, 10, 11, 13, 14; AUTH-07 và 08 làm một phần; trạng thái chuyển sang Đang làm |
 | 30/11/2026 | Ghi rõ: AUTH-04 dời bảng `auth_event` sang AUTH-20; AUTH-14 token không dùng một lần |
 | 01/12/2026 | Xong AUTH-08 (Resend, Mailpit, React Email); AUTH-02 làm một phần (Mailpit) |
+| 01/12/2026 | Xong AUTH-15 (đăng nhập) và AUTH-07 (route guard) |

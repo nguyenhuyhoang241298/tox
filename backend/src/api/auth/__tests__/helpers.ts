@@ -8,6 +8,7 @@ import { account, user } from "@/db/schema";
 
 export const ORIGIN = "http://localhost:5173";
 export const SIGN_UP = "/api/v1/auth/sign-up/email";
+export const SIGN_IN = "/api/v1/auth/sign-in/email";
 export const VERIFY_LINK = /http:\/\/localhost:5173\/verify-email#token=[\w.-]+/;
 
 // Lần import đầu của server (Better Auth, React Email, PGlite + migration) mất vài giây trên runner CI.
@@ -21,6 +22,18 @@ export async function warmUpServer(): Promise<void> {
 export async function signUp(ip: string, body: { name: string; email: string; password: string; image?: string }) {
 	const { app } = await import("@/server");
 	return request(app).post(SIGN_UP).set("Origin", ORIGIN).set("X-Forwarded-For", ip).send(body);
+}
+
+export async function signIn(ip: string, body: { email: string; password: string }) {
+	const { app } = await import("@/server");
+	return request(app).post(SIGN_IN).set("Origin", ORIGIN).set("X-Forwarded-For", ip).send(body);
+}
+
+export function sessionCookie(res: request.Response): string {
+	const raw = res.headers["set-cookie"] as unknown as string[] | undefined;
+	const cookie = raw?.find((c) => c.includes("session_token="));
+	if (!cookie) throw new Error("Không có cookie session");
+	return cookie.split(";")[0] ?? "";
 }
 
 export async function credentialHash(email: string): Promise<string> {

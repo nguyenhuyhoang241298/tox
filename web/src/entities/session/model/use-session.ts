@@ -1,4 +1,6 @@
+import { useMutation } from '@tanstack/react-query'
 import { authClient } from '@/shared/api'
+import { throwIfAuthError, type AuthApiError } from '@/shared/lib'
 
 export type SessionUser = { id: string; name: string; email: string }
 
@@ -18,8 +20,12 @@ export function useSession(): {
   }
 }
 
-export function useSignOut(): () => Promise<void> {
-  return async () => {
-    await authClient.signOut()
-  }
+/** Đăng xuất; dùng `isPending` để khóa nút trong lúc gọi API. */
+export function useSignOut() {
+  return useMutation<void, AuthApiError>({
+    mutationFn: async () => {
+      const { error } = await authClient.signOut()
+      throwIfAuthError(error)
+    },
+  })
 }

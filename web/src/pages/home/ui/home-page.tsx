@@ -1,6 +1,6 @@
 import { ArrowRight, BookOpen, Headphones } from 'lucide-react'
 import { Link } from 'react-router'
-import { useSession } from '@/entities/session'
+import { useSession, useSignOut } from '@/entities/session'
 import { ROUTES } from '@/shared/config'
 import {
   Button,
@@ -14,7 +14,20 @@ import {
 
 /** Home for logged-in learners (route "/"). Logged-out visitors see the landing page. */
 export function HomePage() {
-  const { user } = useSession()
+  const { user, refetch } = useSession()
+  const signOut = useSignOut()
+
+  async function onSignOut() {
+    try {
+      await signOut.mutateAsync()
+    } catch {
+      // Lỗi mạng: vẫn đăng nhập, người dùng bấm lại được (nút mở khóa khi mutation kết thúc)
+      return
+    }
+    // Better Auth tự cập nhật session sau signOut; refetch để chắc chắn "/" chuyển sang landing
+    await refetch()
+  }
+
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-8 md:py-12">
       <header className="flex flex-col gap-2">
@@ -59,7 +72,13 @@ export function HomePage() {
               <ArrowRight strokeWidth={1.75} aria-hidden />
             </Link>
           </Button>
-          {/* TODO(AUTH-15): hiện lại nút đăng xuất khi có /login */}
+          <Button
+            variant="ghost"
+            onClick={onSignOut}
+            disabled={signOut.isPending}
+          >
+            {signOut.isPending ? 'Đang đăng xuất…' : 'Đăng xuất'}
+          </Button>
         </CardFooter>
       </Card>
     </main>

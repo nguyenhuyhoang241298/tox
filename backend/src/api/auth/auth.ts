@@ -54,6 +54,9 @@ export const auth = betterAuth({
 		storage: "memory",
 		customRules: {
 			"/sign-up/email": { window: 3600, max: 20 },
+			// Thay mặc định của Better Auth (3 lần/10 giây): gõ sai vài lần liền là bị chặn, lớp học dùng chung IP.
+			// Chặn theo tài khoản (khóa tạm) để cho AUTH-16.
+			"/sign-in/email": { window: 60, max: 20 },
 			"/send-verification-email": { window: 3600, max: 3 },
 			"/verify-email-with-password": { window: 900, max: 10 },
 		},

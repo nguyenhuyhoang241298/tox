@@ -1,0 +1,95 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useState, type ReactNode } from 'react'
+import { useForm } from 'react-hook-form'
+import { Link } from 'react-router'
+import { ROUTES } from '@/shared/config'
+import { Button, FormAlert, FormField, Input, PasswordInput } from '@/shared/ui'
+import { toSignInError } from '../model/errors'
+import { signInSchema, type SignInValues } from '../model/schema'
+import { useSignIn } from '../model/use-sign-in'
+import { UnverifiedNotice } from './unverified-notice'
+
+interface SignInFormProps {
+  /** Tiêu đề của form (h1 + mô tả). */
+  header?: ReactNode
+  /** Gọi sau khi đăng nhập thành công; trang quyết định chuyển tới đâu. */
+  onSignedIn: () => void | Promise<void>
+}
+
+export function SignInForm({ header, onSignedIn }: SignInFormProps) {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<SignInValues>({
+    resolver: zodResolver(signInSchema),
+    mode: 'onTouched',
+    shouldFocusError: true,
+    defaultValues: { email: '', password: '' },
+  })
+  const signIn = useSignIn()
+  // Khóa nút từ lúc bấm (kể cả lúc đang kiểm tra dữ liệu) tới khi API trả về: tránh gửi 2 lần
+  const busy = isSubmitting || signIn.isPending
+  const [formError, setFormError] = useState<string | null>(null)
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
+
+  const onSubmit = handleSubmit(async (values) => {
+    setFormError(null)
+    setUnverifiedEmail(null)
+    try {
+      await signIn.mutateAsync(values)
+    } catch (err) {
+      const view = toSignInError(err)
+      // Lỗi chung ở cấp form, không gắn vào ô nào: không gợi ý email hay mật khẩu sai
+      if (view.kind === 'unverified') setUnverifiedEmail(values.email)
+      else setFormError(view.message)
+      return
+    }
+    try {
+      await onSignedIn()
+    } catch (err) {
+      // Đã đăng nhập nhưng chuyển trang/tải session lỗi: báo thay vì để promise lỗi trôi đi
+      const view = toSignInError(err)
+      if (view.kind === 'message') setFormError(view.message)
+    }
+  })
+
+  return (
+    <>
+      {header}
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+        {formError && <FormAlert>{formError}</FormAlert>}
+        <FormField id="email" label="Email" error={errors.email?.message}>
+          <Input
+            type="email"
+            autoComplete="username webauthn"
+            {...register('email')}
+          />
+        </FormField>
+        <FormField
+          id="password"
+          label="Mật khẩu"
+          error={errors.password?.message}
+        >
+          <PasswordInput
+            autoComplete="current-password"
+            {...register('password')}
+          />
+        </FormField>
+        {/* TODO(AUTH-17): link "Quên mật khẩu?" */}
+        {unverifiedEmail && (
+          <UnverifiedNotice key={unverifiedEmail} email={unverifiedEmail} />
+        )}
+        <Button type="submit" disabled={busy}>
+          {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
+        </Button>
+        <p className="text-body text-muted-foreground">
+          Chưa có tài khoản?{' '}
+          <Button asChild variant="link" className="h-auto p-0">
+            <Link to={ROUTES.register}>Đăng ký</Link>
+          </Button>
+        </p>
+      </form>
+    </>
+  )
+}

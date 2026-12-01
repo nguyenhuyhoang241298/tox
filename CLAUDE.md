@@ -4,3 +4,15 @@
 - UI work in `web/` MUST follow `docs/design/DESIGN.md`. Read it before creating or editing any
   component: use only semantic tokens from `web/src/app/styles/index.css`, reuse
   `web/src/shared/ui`, no hardcoded colors (`pnpm check:tokens` enforces it).
+- No copy-paste in `web/`: when the same markup, hook, helper or message is needed a second time,
+  move it to `shared/` (`shared/ui` for components, `shared/lib` for hooks/helpers/copy) and reuse
+  it; refactor the existing copies in the same change. Already shared: `FormAlert` (form-level
+  error box), `useResendVerificationEmail`, `throwIfAuthError`, `AuthApiError`,
+  `RATE_LIMITED_MESSAGE`. Check `shared/` before writing something new.
+- Every API call goes through a TanStack Query `useMutation`/`useQuery`; never call `authClient`
+  or `fetch` from a click handler with ad-hoc `useState` loading flags. Disable the triggering
+  button while the call is in flight so a double click or a second Enter cannot send it twice:
+  `disabled={mutation.isPending}`, and for react-hook-form use
+  `const busy = isSubmitting || mutation.isPending` (`isSubmitting` covers async validation
+  before the mutation starts). Show a pending label (e.g. "Đang đăng nhập…") and add a test that
+  two synchronous `fireEvent.click` calls send one request.
