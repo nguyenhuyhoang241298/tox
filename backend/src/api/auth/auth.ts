@@ -2,8 +2,15 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { CLIENT_IP_HEADER } from "@/api/auth/clientIp";
 import { buildVerifyUrl, signupAttemptMessage, verifyEmailMessage } from "@/api/auth/emails";
-import { signUpAfterHook, signUpBeforeHook, VERIFY_EMAIL_EXPIRES_IN } from "@/api/auth/hooks";
+import { authBeforeHook, signUpAfterHook, VERIFY_EMAIL_EXPIRES_IN } from "@/api/auth/hooks";
 import { hashPassword, verifyPassword } from "@/api/auth/password";
+import {
+	hashResetIdentifier,
+	onPasswordReset,
+	RESET_PASSWORD_EXPIRES_IN,
+	RESET_PASSWORD_PREFIX,
+	sendResetPasswordEmail,
+} from "@/api/auth/resetPassword";
 import { verifyEmailWithPassword } from "@/api/auth/verifyEmailPlugin";
 import { sendInBackground } from "@/common/mailer";
 import { env } from "@/common/utils/envConfig";
@@ -32,6 +39,12 @@ export const auth = betterAuth({
 		minPasswordLength: 12,
 		maxPasswordLength: 128,
 		password: { hash: hashPassword, verify: verifyPassword },
+		resetPasswordTokenExpiresIn: RESET_PASSWORD_EXPIRES_IN,
+		// Đổi mật khẩu xong đăng xuất mọi thiết bị
+		revokeSessionsOnPasswordReset: true,
+		sendResetPassword: ({ user, token }) => sendResetPasswordEmail({ user, token }),
+		// Gửi thư "mật khẩu đã thay đổi"; email chưa xác minh thì đánh dấu đã xác minh (khóa dòng, so mật khẩu)
+		onPasswordReset,
 		// Email đã xác minh: báo cho chủ hộp thư. Email chưa xác minh do signUpAfterHook xử lý
 		// (thay mật khẩu rồi mới gửi link mới, chỉ khi request đã qua mọi bước kiểm tra).
 		onExistingUserSignUp: async ({ user }) => {
@@ -48,6 +61,13 @@ export const auth = betterAuth({
 			sendInBackground(verifyEmailMessage(user, buildVerifyUrl(token)));
 		},
 	},
+	// Chỉ token đặt lại mật khẩu được băm khi lưu; token xác minh email là JWT nên giữ nguyên
+	verification: {
+		storeIdentifier: {
+			default: "plain",
+			overrides: { [RESET_PASSWORD_PREFIX]: { hash: hashResetIdentifier } },
+		},
+	},
 	// Bật ở mọi môi trường (mặc định Better Auth chỉ bật ở production); lưu trong bộ nhớ, khóa theo IP tin cậy
 	rateLimit: {
 		enabled: true,
@@ -59,9 +79,11 @@ export const auth = betterAuth({
 			"/sign-in/email": { window: 60, max: 20 },
 			"/send-verification-email": { window: 3600, max: 3 },
 			"/verify-email-with-password": { window: 900, max: 10 },
+			"/request-password-reset": { window: 3600, max: 10 },
+			"/reset-password": { window: 900, max: 10 },
 		},
 	},
-	hooks: { before: signUpBeforeHook, after: signUpAfterHook },
+	hooks: { before: authBeforeHook, after: signUpAfterHook },
 	// Xác minh email phải nhập lại mật khẩu (chống chiếm trước tài khoản), nên tắt GET mặc định
 	disabledPaths: ["/verify-email"],
 	plugins: [verifyEmailWithPassword()],

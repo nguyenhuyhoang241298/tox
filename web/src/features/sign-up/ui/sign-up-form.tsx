@@ -3,11 +3,16 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 import { ROUTES } from '@/shared/config'
-import { Button, FormAlert, FormField, Input, PasswordInput } from '@/shared/ui'
+import {
+  Button,
+  FormAlert,
+  FormField,
+  Input,
+  NewPasswordField,
+} from '@/shared/ui'
 import { toSignUpErrorMessage } from '../model/errors'
 import { signUpSchema, type SignUpValues } from '../model/schema'
 import { useSignUp } from '../model/use-sign-up'
-import { PasswordStrengthMeter } from './password-strength-meter'
 import { SignUpSuccess } from './sign-up-success'
 
 interface SignUpFormProps {
@@ -80,20 +85,12 @@ export function SignUpForm({ header }: SignUpFormProps) {
         <FormField id="email" label="Email" error={errors.email?.message}>
           <Input type="email" autoComplete="email" {...register('email')} />
         </FormField>
-        <div className="flex flex-col gap-2">
-          <FormField
-            id="password"
-            label="Mật khẩu"
-            description="Ít nhất 12 ký tự. Nên dùng cụm từ dễ nhớ."
-            error={errors.password?.message}
-          >
-            <PasswordInput
-              autoComplete="new-password"
-              {...register('password')}
-            />
-          </FormField>
-          <PasswordStrengthMeter password={password} />
-        </div>
+        <NewPasswordField
+          label="Mật khẩu"
+          registration={register('password')}
+          error={errors.password?.message}
+          password={password}
+        />
         <Button type="submit" disabled={busy}>
           {busy ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}
         </Button>

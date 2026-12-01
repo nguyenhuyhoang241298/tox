@@ -200,3 +200,11 @@ test('a fast double submit calls the server once', async () => {
   expect(signIn).toHaveBeenCalledTimes(1)
   expect(screen.getByRole('button', { name: 'Đang đăng nhập…' })).toBeDisabled()
 })
+
+test('has a link to the forgot-password page', () => {
+  renderForm()
+  expect(screen.getByRole('link', { name: 'Quên mật khẩu?' })).toHaveAttribute(
+    'href',
+    '/forgot-password',
+  )
+})

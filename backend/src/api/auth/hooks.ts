@@ -1,13 +1,26 @@
 import { APIError, createAuthMiddleware, createEmailVerificationToken, isAPIError } from "better-auth/api";
 import { and, eq } from "drizzle-orm";
+import pino from "pino";
 import { buildVerifyUrl, verifyEmailMessage } from "@/api/auth/emails";
-import { checkPasswordPolicy, hashPassword, isPwnedPassword } from "@/api/auth/password";
+import { assertPasswordAllowed, hashPassword } from "@/api/auth/password";
+import { pendingResetPasswords, RESET_PASSWORD_PREFIX, resetRequestLimiter } from "@/api/auth/resetPassword";
 import { sendInBackground } from "@/common/mailer";
 import { env } from "@/common/utils/envConfig";
 import { db } from "@/db";
 import { account, user } from "@/db/schema";
 
+/** Độ dài tối đa của một địa chỉ email (RFC 5321). */
+const MAX_EMAIL_LENGTH = 254;
+
 const SIGN_UP_PATH = "/sign-up/email";
+const REQUEST_RESET_PATH = "/request-password-reset";
+// Body thành công của Better Auth cho /request-password-reset (giữ nguyên để không lộ email có tồn tại)
+const REQUEST_RESET_RESPONSE = {
+	status: true,
+	message: "If this email exists in our system, check your email for the reset link",
+};
+const RESET_PASSWORD_PATH = "/reset-password";
+const RESET_PASSWORD_GET_PREFIX = "/reset-password/";
 const MIN_PASSWORD_LENGTH = 12;
 const MAX_PASSWORD_LENGTH = 128;
 const MAX_NAME_LENGTH = 100;
@@ -15,6 +28,10 @@ const MAX_NAME_LENGTH = 100;
 const CONTROL_CHAR = /\p{Cc}/u;
 // Link xác minh hết hạn sau 24 giờ
 export const VERIFY_EMAIL_EXPIRES_IN = 86400;
+
+type HookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
+
+const logger = pino({ name: "auth-hooks" });
 
 interface PendingPasswordReplace {
 	userId: string;
@@ -41,16 +58,68 @@ export function isValidName(name: unknown): name is string {
 const pendingReplaces = new WeakMap<object, PendingPasswordReplace>();
 
 /**
- * Chạy trước `/sign-up/email`:
+ * Chạy trước mọi endpoint, phân nhánh theo đường dẫn: `/request-password-reset` giới hạn theo email,
+ * `/sign-up/email` như dưới đây:
  * - Kiểm tra tên trước mọi truy vấn DB, nên lỗi INVALID_NAME giống hệt nhau cho email mới và đã có.
  * - Kiểm tra chính sách mật khẩu (+ HIBP) giống hệt nhau cho email mới và email đã có.
  * - Luôn băm mật khẩu đúng một lần ở mọi nhánh để thời gian phản hồi không lộ email đã tồn tại.
  * - KHÔNG ghi gì vào DB: lúc này body chưa được Better Auth kiểm tra (schema, origin/CSRF chạy
  *   bên trong endpoint, sau before hook). Chỉ ghi nhớ hash để after hook dùng.
  */
-export const signUpBeforeHook = createAuthMiddleware(async (ctx) => {
-	if (ctx.path !== SIGN_UP_PATH) return;
+export const authBeforeHook = createAuthMiddleware(async (ctx) => {
+	// Chặn GET /reset-password/:token (Better Auth chuyển hướng kèm token). `disabledPaths` so nguyên chuỗi nên
+	// không tắt được đường có tham số, còn route Express chặn trước thì bị vượt bằng dấu chấm (`/x/../reset-password/abc`,
+	// `%2e`) vì Better Auth chuẩn hóa URL lại. Hook này chạy sau khi định tuyến nên không bị vượt. Link của TOX
+	// trỏ thẳng về web; POST /reset-password (không có :token) vẫn dùng bình thường.
+	if (ctx.method === "GET" && ctx.path.startsWith(RESET_PASSWORD_GET_PREFIX)) {
+		throw new APIError("NOT_FOUND");
+	}
+	if (ctx.path === REQUEST_RESET_PATH) return beforeRequestReset(ctx);
+	if (ctx.method === "POST" && ctx.path === RESET_PASSWORD_PATH) return beforeResetPassword(ctx);
+	if (ctx.path === SIGN_UP_PATH) return beforeSignUp(ctx);
+});
 
+/**
+ * Áp chính sách mật khẩu + HIBP cho mật khẩu mới của /reset-password, trước khi Better Auth tiêu thụ token.
+ * Token sai/hết hạn hoặc dữ liệu sai kiểu/độ dài thì bỏ qua để endpoint tự trả lỗi chuẩn (INVALID_TOKEN,
+ * PASSWORD_TOO_SHORT...). Vi phạm chính sách ném lỗi trước khi endpoint chạy nên token chưa bị tiêu thụ.
+ * Qua kiểm tra thì ghi nhớ mật khẩu rõ theo request để `onPasswordReset` (gửi thư báo đổi) dùng.
+ */
+async function beforeResetPassword(ctx: HookContext) {
+	const { token: bodyToken, newPassword } = (ctx.body ?? {}) as { token?: unknown; newPassword?: unknown };
+	// Lấy token đúng như endpoint (`ctx.body.token || ctx.query?.token`): body rỗng thì rơi về query. Nếu chỉ đọc body,
+	// gửi token qua query (hoặc body token "" kèm query) sẽ lọt qua hook và đặt mật khẩu không qua chính sách.
+	const queryToken = (ctx.query as { token?: unknown } | undefined)?.token;
+	const token = typeof bodyToken === "string" && bodyToken !== "" ? bodyToken : queryToken;
+	if (typeof token !== "string" || typeof newPassword !== "string") return;
+	if (newPassword.length < MIN_PASSWORD_LENGTH || newPassword.length > MAX_PASSWORD_LENGTH) return;
+
+	const adapter = ctx.context.internalAdapter;
+	const verification = await adapter.findVerificationValue(RESET_PASSWORD_PREFIX + token);
+	if (!verification || verification.expiresAt < new Date()) return;
+	const found = await adapter.findUserById(verification.value);
+	if (!found) return;
+
+	await assertPasswordAllowed(newPassword, found.email);
+	if (ctx.request) pendingResetPasswords.set(ctx.request, newPassword);
+}
+
+/**
+ * Giới hạn xin link theo email: vượt thì trả nguyên body thành công của Better Auth (Better Auth trả response
+ * này, không chạy endpoint) nên không tạo token, không gửi thư, không ghi DB và không lộ email có tồn tại.
+ * Chạy trước khi Better Auth kiểm tra body, nên chỉ xét khi `email` là chuỗi có thể là email (≤ 254 ký tự, có "@"):
+ * chuỗi tùy ý không được giữ trong bộ đếm (tránh phình bộ nhớ) mà để Better Auth trả 400 như thường.
+ */
+function beforeRequestReset(ctx: HookContext) {
+	const { email } = (ctx.body ?? {}) as { email?: unknown };
+	if (typeof email !== "string" || email.length > MAX_EMAIL_LENGTH || !email.includes("@")) return;
+	if (resetRequestLimiter.allow(email)) return;
+	// Không ghi email đầy đủ vào log
+	logger.warn({ domain: email.split("@")[1] }, "Email xin link đặt lại quá giới hạn");
+	return ctx.json(REQUEST_RESET_RESPONSE);
+}
+
+async function beforeSignUp(ctx: HookContext) {
 	const { name, email, password } = (ctx.body ?? {}) as { name?: unknown; email?: unknown; password?: unknown };
 	if (!isValidName(name)) {
 		throw new APIError("BAD_REQUEST", { code: "INVALID_NAME", message: "Tên không hợp lệ" });
@@ -59,16 +128,7 @@ export const signUpBeforeHook = createAuthMiddleware(async (ctx) => {
 	if (typeof email !== "string" || typeof password !== "string") return;
 	if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) return;
 
-	const policyCode = checkPasswordPolicy(password, email);
-	if (policyCode) {
-		throw new APIError("BAD_REQUEST", { code: policyCode, message: "Mật khẩu không đạt yêu cầu" });
-	}
-	if (env.HIBP_ENABLED && (await isPwnedPassword(password))) {
-		throw new APIError("BAD_REQUEST", {
-			code: "PASSWORD_COMPROMISED",
-			message: "Mật khẩu đã xuất hiện trong các vụ lộ dữ liệu",
-		});
-	}
+	await assertPasswordAllowed(password, email);
 
 	const hash = await hashPassword(password);
 	// Chuẩn hóa email giống Better Auth trước khi tra cứu (chỉ đọc)
@@ -81,7 +141,7 @@ export const signUpBeforeHook = createAuthMiddleware(async (ctx) => {
 			hash,
 		});
 	}
-});
+}
 
 /**
  * Chống chiếm trước tài khoản: đăng ký lại email đã có nhưng chưa xác minh thì thay mật khẩu,

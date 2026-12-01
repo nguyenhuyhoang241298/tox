@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { hash, verify } from "@node-rs/argon2";
+import { APIError } from "better-auth/api";
 import { pino } from "pino";
 import { COMMON_PASSWORDS } from "@/api/auth/data/commonPasswords";
+import { env } from "@/common/utils/envConfig";
 
 const logger = pino({ name: "password" });
 
@@ -82,5 +84,22 @@ export async function isPwnedPassword(
 		return false;
 	} finally {
 		clearTimeout(timer);
+	}
+}
+
+/**
+ * Chính sách mật khẩu dùng chung cho đăng ký và đặt lại: policy rồi HIBP (chỉ khi `env.HIBP_ENABLED`).
+ * Ném APIError BAD_REQUEST kèm mã lỗi. Độ dài 12–128 do nơi gọi kiểm tra trước.
+ */
+export async function assertPasswordAllowed(password: string, email: string): Promise<void> {
+	const policyCode = checkPasswordPolicy(password, email);
+	if (policyCode) {
+		throw new APIError("BAD_REQUEST", { code: policyCode, message: "Mật khẩu không đạt yêu cầu" });
+	}
+	if (env.HIBP_ENABLED && (await isPwnedPassword(password))) {
+		throw new APIError("BAD_REQUEST", {
+			code: "PASSWORD_COMPROMISED",
+			message: "Mật khẩu đã xuất hiện trong các vụ lộ dữ liệu",
+		});
 	}
 }

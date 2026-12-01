@@ -9,6 +9,8 @@ export default defineConfig([
     files: [
       './src/features/sign-in/**',
       './src/features/sign-up/**',
+      './src/features/forgot-password/**',
+      './src/features/reset-password/**',
       './src/features/verify-email/**',
     ],
     rules: { 'fsd/insignificant-slice': 'off' },

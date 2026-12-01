@@ -1,4 +1,8 @@
-import { RATE_LIMITED_MESSAGE, type AuthApiError } from '@/shared/lib'
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  type AuthApiError,
+} from '@/shared/lib'
 
 export type SignInErrorView =
   { kind: 'unverified' } | { kind: 'message'; message: string }
@@ -20,6 +24,7 @@ export function toSignInError(err: unknown): SignInErrorView {
   if (status === undefined) return { kind: 'message', message: NETWORK }
   if ((err as AuthApiError).code === 'EMAIL_NOT_VERIFIED')
     return { kind: 'unverified' }
-  if (status === 429) return { kind: 'message', message: RATE_LIMITED_MESSAGE }
+  if (isRateLimited(err))
+    return { kind: 'message', message: RATE_LIMITED_MESSAGE }
   return { kind: 'message', message: GENERIC }
 }

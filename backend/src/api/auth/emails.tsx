@@ -1,5 +1,7 @@
 import type { MailMessage } from "@/common/mailer";
 import { env } from "@/common/utils/envConfig";
+import { PasswordChanged } from "@/emails/PasswordChanged";
+import { ResetPassword } from "@/emails/ResetPassword";
 import { renderMail } from "@/emails/render";
 import { SignupAttempt } from "@/emails/SignupAttempt";
 import { VerifyEmail } from "@/emails/VerifyEmail";
@@ -14,6 +16,10 @@ export function buildVerifyUrl(token: string): string {
 	return `${env.CORS_ORIGIN}/verify-email#token=${token}`;
 }
 
+export function buildResetPasswordUrl(token: string): string {
+	return `${env.CORS_ORIGIN}/reset-password#token=${token}`;
+}
+
 export async function verifyEmailMessage(user: MailUser, url: string): Promise<MailMessage> {
 	const { html, text } = await renderMail(<VerifyEmail name={user.name} url={url} />);
 	return { to: user.email, subject: "Kích hoạt tài khoản TOX", html, text };
@@ -22,4 +28,15 @@ export async function verifyEmailMessage(user: MailUser, url: string): Promise<M
 export async function signupAttemptMessage(user: MailUser): Promise<MailMessage> {
 	const { html, text } = await renderMail(<SignupAttempt name={user.name} />);
 	return { to: user.email, subject: "Có người vừa thử đăng ký TOX bằng email của bạn", html, text };
+}
+
+export async function resetPasswordMessage(user: MailUser, url: string): Promise<MailMessage> {
+	const { html, text } = await renderMail(<ResetPassword name={user.name} url={url} />);
+	return { to: user.email, subject: "Đặt lại mật khẩu TOX", html, text };
+}
+
+export async function passwordChangedMessage(user: MailUser): Promise<MailMessage> {
+	const forgotPasswordUrl = `${env.CORS_ORIGIN}/forgot-password`;
+	const { html, text } = await renderMail(<PasswordChanged name={user.name} forgotPasswordUrl={forgotPasswordUrl} />);
+	return { to: user.email, subject: "Mật khẩu TOX của bạn vừa được thay đổi", html, text };
 }

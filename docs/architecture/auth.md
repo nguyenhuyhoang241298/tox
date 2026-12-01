@@ -213,7 +213,8 @@ OWASP không đưa ngưỡng cố định. Đề xuất ban đầu, tinh chỉnh
 | `/sign-up/email` theo IP | 20 request/giờ (đã triển khai; lớp học dùng chung IP nên không đặt ~5; siết lại khi có Turnstile) |
 | `/send-verification-email` | 3 request/giờ (đã triển khai) |
 | `/verify-email-with-password` | 10 request/15 phút (đã triển khai) |
-| `/request-password-reset` | ~3 request/email/giờ, ~10 request/IP/giờ |
+| `/request-password-reset` | Đã triển khai: 10 request/IP/giờ và 3 request/email/giờ (vượt giới hạn theo email vẫn trả 200 cùng body, không tạo token, không gửi thư) |
+| `/reset-password` | 10 request/IP/15 phút (đã triển khai) |
 
 Bộ đếm lần sai phải gắn với **tài khoản**, không chỉ theo IP (tấn công credential stuffing dùng nhiều IP). Rate limit hiện lưu trong bộ nhớ (`storage: memory`, đủ cho 1 instance); dự định lưu DB ở MVP; khi chạy từ 2 instance trở lên thì chuyển sang Redis.
 
@@ -358,7 +359,7 @@ sequenceDiagram
 
 Tên khi đăng ký: server từ chối (400 `INVALID_NAME`) tên không phải chuỗi, rỗng sau khi trim, dài hơn 100 ký tự hoặc có ký tự điều khiển/xuống dòng. Kiểm tra chạy trước mọi truy vấn DB nên phản hồi giống nhau cho email mới và email đã có.
 
-Ghi thẳng DB: thay mật khẩu/tên khi đăng ký lại (`hooks.ts`) và đặt `emailVerified` khi xác minh (`verifyEmailPlugin.ts`) ghi bằng Drizzle, **không** qua `internalAdapter.updateUser`, nên `databaseHooks` và `afterEmailVerification` của Better Auth không chạy. Khi thêm các hook đó phải gọi tương ứng ở hai chỗ này.
+Ghi thẳng DB: thay mật khẩu/tên khi đăng ký lại (`hooks.ts`), đặt `emailVerified` khi xác minh (`verifyEmailPlugin.ts`) và đánh dấu đã xác minh sau khi đặt lại mật khẩu (`markVerifiedAfterReset` trong `resetPassword.ts`, khóa dòng `SELECT … FOR UPDATE` và kiểm lại mật khẩu đang lưu bằng `verifyPassword`) ghi bằng Drizzle, **không** qua `internalAdapter.updateUser`, nên `databaseHooks` và `afterEmailVerification` của Better Auth không chạy. Khi thêm các hook đó phải gọi tương ứng ở ba chỗ này.
 
 Việc còn để lại cho AUTH-16:
 - Thời gian phản hồi giữa các nhánh đăng ký còn chênh nhỏ: nhánh email mới/đăng ký lại có thêm thao tác ghi DB, trong khi phần chính (Argon2 ×2, ~20 ms) giống nhau. Chênh lệch nhỏ nhưng chưa đo; cân nhắc làm đều thời gian khi làm AUTH-16.
@@ -405,6 +406,24 @@ sequenceDiagram
 - Sau khi đặt lại: thu hồi mọi session, không tự đăng nhập, gửi email thông báo kèm cách liên hệ nếu không phải họ.
 - Tài khoản chỉ dùng Google/passkey: vẫn trả thông điệp chung; email gửi đi cho phép đặt mật khẩu lần đầu. Đây cũng là đường khôi phục khi mất passkey.
 - Đổi mật khẩu khi đang đăng nhập: yêu cầu mật khẩu hiện tại (hoặc fresh session), sau đó thu hồi các session khác.
+
+**Lệch so với đề xuất ban đầu (đã triển khai):**
+
+| Đề xuất ban đầu | Thực tế | Lý do |
+| --- | --- | --- |
+| Link `https://tox.vn/reset-password?token=…`, dựng từ `BETTER_AUTH_URL` | Link `${CORS_ORIGIN}/reset-password#token=…` | Trang đặt lại nằm ở web; `#` giữ token khỏi log và Referer. Vẫn dựng từ cấu hình, không từ header |
+| `redirectTo` chỉ nhận đường dẫn nội bộ | Không dùng `redirectTo`; link không chứa nó | Không có chỗ cần chuyển hướng tùy biến, hết rủi ro open redirect |
+| Gửi qua hàng đợi, cùng thời gian phản hồi | Gửi nền bằng `sendInBackground`. Nhánh có tài khoản thêm 1 INSERT so với 1 SELECT của nhánh không có | Chênh nhỏ, chưa đo; làm đều thời gian cùng AUTH-16 |
+| Email "mật khẩu đã thay đổi" kèm cách liên hệ | Chưa có dòng liên hệ | Chưa có trang `/contact` thật |
+| Token lưu SHA-256 | `verification.storeIdentifier` với tiền tố `reset-password:` lưu `reset-password:` + base64url(sha256(identifier đầy đủ)) (`node:crypto`) | Giữ tiền tố để xóa link cũ khi cấp link mới (bản ghi `value = userId`, cùng tiền tố, `createdAt` trước token mới; chạy nền) |
+| Rate limit ~3/email/giờ | Vượt giới hạn theo email vẫn trả 200, không có token, không gửi thư. Chuỗi không thể là email (thiếu `@` hoặc quá 254 ký tự) không vào bộ đếm, để Better Auth tự xử lý | Trả 429 theo email sẽ lộ email vừa được xin link. Bộ đếm nằm trong bộ nhớ và chạy trước khi Better Auth kiểm tra body: không giữ chuỗi tùy ý để tránh phình bộ nhớ |
+| Chặn `GET /reset-password/:token` bằng `disabledPaths` | Chặn trong before hook (`authBeforeHook`, GET + path bắt đầu `/reset-password/` trả 404) | `disabledPaths` so khớp nguyên chuỗi nên không tắt được path có tham số; route Express bị vượt bằng `/x/../` vì Better Auth chuẩn hóa lại URL |
+| Hook ghi nhớ mật khẩu mới qua `ctx.context` | WeakMap theo đối tượng `Request` (`takePendingResetPassword`) | `onPasswordReset` đọc lại đúng request đã qua before hook |
+| Chính sách mật khẩu theo `token` trong body | Before hook lấy token như endpoint (body nếu không rỗng, không thì `?token=`) | Không né được chính sách và HIBP bằng cách dời token sang query string |
+
+Việc còn để lại: thời gian phản hồi giữa email có/không có tài khoản còn chênh nhẹ (làm đều cùng AUTH-16); chưa có CAPTCHA (AUTH-12).
+
+**Đánh đổi đã biết:** bất kỳ ai biết email của nạn nhân cũng dùng hết được 3 lượt xin link/giờ của email đó (trả 200 im lặng, nạn nhân không nhận được thư trong giờ đó). Đáng chú ý với AUTH-16 vì quên mật khẩu là đường mở khóa tài khoản bị khóa tạm: kẻ tấn công vừa khóa vừa chặn đường mở khóa. Xem lại cùng AUTH-16 và AUTH-12 (CAPTCHA làm việc tiêu hết lượt tốn công hơn).
 
 ### 7.3 Email
 

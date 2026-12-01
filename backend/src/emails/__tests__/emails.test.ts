@@ -1,8 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { signupAttemptMessage, verifyEmailMessage } from "@/api/auth/emails";
+import {
+	passwordChangedMessage,
+	resetPasswordMessage,
+	signupAttemptMessage,
+	verifyEmailMessage,
+} from "@/api/auth/emails";
 
 // JWT thật dài ~300 ký tự; bộ chuyển HTML → text không được ngắt dòng giữa link
 const url = `http://localhost:5173/verify-email#token=${"a".repeat(320)}.b-c_d`;
+
+const resetUrl = `http://localhost:5173/reset-password#token=${"a".repeat(32)}`;
+
+describe("thư đặt lại mật khẩu", () => {
+	it("có link nguyên vẹn trong html, trên một dòng trong text", async () => {
+		const m = await resetPasswordMessage({ email: "an@example.com", name: "An" }, resetUrl);
+		expect(m.subject).toBe("Đặt lại mật khẩu TOX");
+		expect(m.html).toContain(`href="${resetUrl}"`);
+		expect(m.text.split("\n").some((line) => line.includes(resetUrl))).toBe(true);
+		expect(m.text).toContain("30 phút");
+		expect(m.text).toContain("Chào An");
+	});
+
+	it("có câu bỏ qua nếu không yêu cầu", async () => {
+		const m = await resetPasswordMessage({ email: "an@example.com", name: "An" }, resetUrl);
+		expect(m.text).toContain("mật khẩu của bạn không thay đổi");
+	});
+});
+
+describe("thư mật khẩu đã thay đổi", () => {
+	it("có link quên mật khẩu, không có token, không có liên hệ", async () => {
+		const m = await passwordChangedMessage({ email: "an@example.com", name: "An" });
+		expect(m.subject).toBe("Mật khẩu TOX của bạn vừa được thay đổi");
+		expect(m.html).toContain('href="http://localhost:5173/forgot-password"');
+		expect(m.text).toContain("đăng xuất");
+		expect(m.text).not.toContain("#token");
+		expect(m.text).not.toContain("liên hệ");
+	});
+});
 
 describe("thư kích hoạt", () => {
 	it("có link nguyên vẹn trong html và trên một dòng trong text", async () => {
@@ -33,6 +67,16 @@ describe("tên giống link không được in vào thư", () => {
 		"An admin@evil.test",
 	])("thư kích hoạt chào chung khi tên là %s", async (name) => {
 		const m = await verifyEmailMessage({ email: "x@example.com", name }, url);
+		expect(m.text).toContain("Chào bạn,");
+		expect(m.html).not.toContain("evil");
+		expect(m.text).not.toContain("evil");
+	});
+
+	it.each([
+		["thư đặt lại", (name: string) => resetPasswordMessage({ email: "x@example.com", name }, resetUrl)],
+		["thư đã thay đổi", (name: string) => passwordChangedMessage({ email: "x@example.com", name })],
+	])("%s chào chung khi tên giống link", async (_label, build) => {
+		const m = await build("An https://evil.test");
 		expect(m.text).toContain("Chào bạn,");
 		expect(m.html).not.toContain("evil");
 		expect(m.text).not.toContain("evil");
