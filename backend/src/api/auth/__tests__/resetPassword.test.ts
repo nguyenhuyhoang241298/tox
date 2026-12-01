@@ -1,4 +1,4 @@
-import { like } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 import request from "supertest";
 import type { MockInstance } from "vitest";
 import {
@@ -13,6 +13,7 @@ import {
 	WARM_UP_TIMEOUT_MS,
 	warmUpServer,
 } from "@/api/auth/__tests__/helpers";
+import { hashResetIdentifier, RESET_PASSWORD_PREFIX } from "@/api/auth/resetPassword";
 import { type Mailer, mailer } from "@/common/mailer";
 
 vi.mock("@/db", () => import("@/test/testDb").then((m) => m.createTestDbModule()));
@@ -69,6 +70,10 @@ describe("đặt lại mật khẩu", () => {
 		const rows = (await db.select().from(verification)).filter((r) => r.value === found?.user.id);
 		expect(rows.filter((r) => r.identifier.includes(token))).toHaveLength(0);
 		expect(rows.filter((r) => r.identifier.startsWith("reset-password:"))).toHaveLength(1);
+		// Việc xóa link cũ dựa vào đúng định dạng này
+		expect(rows.find((r) => r.identifier.startsWith("reset-password:"))?.identifier).toBe(
+			await hashResetIdentifier(RESET_PASSWORD_PREFIX + token),
+		);
 	});
 
 	it("đặt lại xong đăng nhập bằng mật khẩu mới, không bằng mật khẩu cũ, không có cookie session", async () => {
@@ -125,10 +130,13 @@ describe("đặt lại mật khẩu", () => {
 		const token = await latestResetToken(send, email);
 		const { db } = await import("@/db");
 		const { verification } = await import("@/db/schema");
+		const { auth } = await import("@/api/auth/auth");
+		const found = await (await auth.$context).internalAdapter.findUserByEmail(email);
+		// Chỉ hết hạn dòng của user này (DB dùng chung giữa các test trong file)
 		await db
 			.update(verification)
 			.set({ expiresAt: new Date(Date.now() - 1000) })
-			.where(like(verification.identifier, "reset-password:%"));
+			.where(and(like(verification.identifier, "reset-password:%"), eq(verification.value, found?.user.id ?? "")));
 
 		const res = await resetPassword(ip, { token, newPassword: NEW_PASSWORD });
 
@@ -174,6 +182,51 @@ describe("đặt lại mật khẩu", () => {
 			expect((await requestReset(ip, `r-limit-${i}@example.com`)).status).toBe(200);
 		}
 		expect((await requestReset(ip, "r-limit-10@example.com")).status).toBe(429);
+	});
+
+	it("cùng email lần 4 trong giờ vẫn trả 200 cùng body nhưng không gửi thư", async () => {
+		const email = "r-email-limit@example.com";
+		await verifiedUser("203.0.113.51", email);
+
+		const first = await requestReset("203.0.113.52", email);
+		await requestReset("203.0.113.53", email);
+		await requestReset("203.0.113.54", email);
+		const fourth = await requestReset("203.0.113.55", email);
+
+		expect(fourth.status).toBe(200);
+		expect(fourth.body).toEqual(first.body);
+		await latestResetToken(send, email, 3);
+		// Cho thư thứ 4 (nếu có lỗi) đủ thời gian để xuất hiện
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		expect(send.mock.calls.filter(([m]) => m.to === email && RESET_LINK.test(m.text))).toHaveLength(3);
+	});
+
+	it("xin link hai lần: link 1 hết hiệu lực, link 2 dùng được", async () => {
+		const email = "r-two-links@example.com";
+		await verifiedUser("203.0.113.56", email);
+		await requestReset("203.0.113.57", email);
+		const token1 = await latestResetToken(send, email);
+		await requestReset("203.0.113.58", email);
+		const token2 = await latestResetToken(send, email, 2);
+		// Xóa link cũ chạy nền, đợi đến khi chỉ còn một dòng của user này
+		const { db } = await import("@/db");
+		const { verification } = await import("@/db/schema");
+		const { auth } = await import("@/api/auth/auth");
+		const found = await (await auth.$context).internalAdapter.findUserByEmail(email);
+		await vi.waitFor(async () => {
+			const rows = await db
+				.select()
+				.from(verification)
+				.where(and(like(verification.identifier, "reset-password:%"), eq(verification.value, found?.user.id ?? "")));
+			expect(rows).toHaveLength(1);
+		});
+
+		const old = await resetPassword("203.0.113.59", { token: token1, newPassword: NEW_PASSWORD });
+		const fresh = await resetPassword("203.0.113.59", { token: token2, newPassword: NEW_PASSWORD });
+
+		expect(old.status).toBe(400);
+		expect(old.body.code).toBe("INVALID_TOKEN");
+		expect(fresh.status).toBe(200);
 	});
 
 	function mailsToText(email: string): string {
