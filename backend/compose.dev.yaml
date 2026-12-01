@@ -1,0 +1,11 @@
+# Dịch vụ phụ cho local. Chạy: docker compose -f compose.dev.yaml up -d
+# Mailpit nhận thư từ backend (SMTP_URL=smtp://localhost:1025), xem ở http://localhost:8025
+name: tox-dev
+
+services:
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
