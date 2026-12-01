@@ -2,7 +2,9 @@ import { and, eq, like } from "drizzle-orm";
 import request from "supertest";
 import type { MockInstance } from "vitest";
 import {
+	isEmailVerified,
 	latestResetToken,
+	mailsTo,
 	markVerified,
 	ORIGIN,
 	RESET,
@@ -15,8 +17,10 @@ import {
 	WARM_UP_TIMEOUT_MS,
 	warmUpServer,
 } from "@/api/auth/__tests__/helpers";
-import { hashResetIdentifier, RESET_PASSWORD_PREFIX } from "@/api/auth/resetPassword";
+import { hashPassword } from "@/api/auth/password";
+import { hashResetIdentifier, markVerifiedAfterReset, RESET_PASSWORD_PREFIX } from "@/api/auth/resetPassword";
 import { type Mailer, mailer } from "@/common/mailer";
+import { account, user } from "@/db/schema";
 
 vi.mock("@/db", () => import("@/test/testDb").then((m) => m.createTestDbModule()));
 
@@ -278,6 +282,55 @@ describe("đặt lại mật khẩu", () => {
 		expect(emptyBody.status).toBe(400);
 		expect(emptyBody.body.code).toBe("PASSWORD_CONTAINS_BLOCKED_WORD");
 		expect(ok.status).toBe(200);
+	});
+
+	it("tài khoản chưa xác minh đặt lại xong thì đã xác minh và đăng nhập được", async () => {
+		const ip = "203.0.113.63";
+		const email = "r-unverified@example.com";
+		await signUp(ip, { name: "An", email, password: OLD_PASSWORD });
+		await requestReset(ip, email);
+		const token = await latestResetToken(send, email);
+
+		const res = await resetPassword(ip, { token, newPassword: NEW_PASSWORD });
+
+		expect(res.status).toBe(200);
+		expect(await isEmailVerified(email)).toBe(true);
+		expect((await signIn(ip, { email, password: NEW_PASSWORD })).status).toBe(200);
+	});
+
+	it("đặt lại gửi thư mật khẩu đã thay đổi", async () => {
+		const ip = "203.0.113.64";
+		const email = "r-changed-mail@example.com";
+		await verifiedUser(ip, email);
+		await requestReset(ip, email);
+		const token = await latestResetToken(send, email);
+
+		const res = await resetPassword(ip, { token, newPassword: NEW_PASSWORD });
+
+		expect(res.status).toBe(200);
+		await vi.waitFor(() => {
+			expect(mailsTo(send, email).filter((m) => m.subject === "Mật khẩu TOX của bạn vừa được thay đổi")).toHaveLength(
+				1,
+			);
+		});
+	});
+
+	it('markVerifiedAfterReset trả "changed" và không đánh dấu khi mật khẩu đang lưu đã bị thay', async () => {
+		const ip = "203.0.113.65";
+		const email = "r-race@example.com";
+		await signUp(ip, { name: "An", email, password: OLD_PASSWORD });
+		const { db } = await import("@/db");
+		const [row] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
+		const userId = row?.id ?? "";
+		await db
+			.update(account)
+			.set({ password: await hashPassword("mat khau ke khac dai") })
+			.where(eq(account.userId, userId));
+
+		const result = await markVerifiedAfterReset(userId, "mat khau chu that dai");
+
+		expect(result).toBe("changed");
+		expect(await isEmailVerified(email)).toBe(false);
 	});
 
 	function mailsToText(email: string): string {

@@ -6,6 +6,7 @@ import { authBeforeHook, signUpAfterHook, VERIFY_EMAIL_EXPIRES_IN } from "@/api/
 import { hashPassword, verifyPassword } from "@/api/auth/password";
 import {
 	hashResetIdentifier,
+	onPasswordReset,
 	RESET_PASSWORD_EXPIRES_IN,
 	RESET_PASSWORD_PREFIX,
 	sendResetPasswordEmail,
@@ -42,6 +43,8 @@ export const auth = betterAuth({
 		// Đổi mật khẩu xong đăng xuất mọi thiết bị
 		revokeSessionsOnPasswordReset: true,
 		sendResetPassword: ({ user, token }) => sendResetPasswordEmail({ user, token }),
+		// Gửi thư "mật khẩu đã thay đổi"; email chưa xác minh thì đánh dấu đã xác minh (khóa dòng, so mật khẩu)
+		onPasswordReset,
 		// Email đã xác minh: báo cho chủ hộp thư. Email chưa xác minh do signUpAfterHook xử lý
 		// (thay mật khẩu rồi mới gửi link mới, chỉ khi request đã qua mọi bước kiểm tra).
 		onExistingUserSignUp: async ({ user }) => {
