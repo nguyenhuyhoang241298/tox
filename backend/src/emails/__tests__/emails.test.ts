@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { signupAttemptMessage, verifyEmailMessage } from "@/api/auth/emails";
+
+// JWT thật dài ~300 ký tự; bộ chuyển HTML → text không được ngắt dòng giữa link
+const url = `http://localhost:5173/verify-email#token=${"a".repeat(320)}.b-c_d`;
+
+describe("thư kích hoạt", () => {
+	it("có link nguyên vẹn trong html và trên một dòng trong text", async () => {
+		const m = await verifyEmailMessage({ email: "an@example.com", name: "An" }, url);
+		expect(m.subject).toBe("Kích hoạt tài khoản TOX");
+		expect(m.html).toContain(`href="${url}"`);
+		expect(m.text.split("\n").some((line) => line.includes(url))).toBe(true);
+		expect(m.text).toContain("24 giờ");
+		expect(m.text).toContain("Chào An");
+	});
+
+	it("escape tên có thẻ HTML, giữ dấu tiếng Việt, không đưa tên vào tiêu đề", async () => {
+		const name = `Ngọc <b onclick="x"> & co`;
+		const m = await verifyEmailMessage({ email: "x@example.com", name }, url);
+		expect(m.html).toContain("Ngọc");
+		expect(m.html).not.toContain("<b onclick");
+		expect(m.html).toContain("&lt;b onclick=");
+		expect(m.subject).not.toContain("Ngọc");
+	});
+});
+
+describe("tên giống link không được in vào thư", () => {
+	// Ai cũng đăng ký được bằng email người khác; Gmail/Outlook tự biến URL/tên miền trần thành link bấm được
+	it.each([
+		"An, kích hoạt tại https://evil.test",
+		"An www.evil.test",
+		"An evil.test/login",
+		"An admin@evil.test",
+	])("thư kích hoạt chào chung khi tên là %s", async (name) => {
+		const m = await verifyEmailMessage({ email: "x@example.com", name }, url);
+		expect(m.text).toContain("Chào bạn,");
+		expect(m.html).not.toContain("evil");
+		expect(m.text).not.toContain("evil");
+	});
+
+	it("thư báo thử đăng ký cũng chào chung", async () => {
+		const m = await signupAttemptMessage({ email: "b@example.com", name: "Bình https://evil.test" });
+		expect(m.text).toContain("Chào bạn,");
+		expect(m.html).not.toContain("evil");
+	});
+
+	it("tên bình thường vẫn được chào theo tên", async () => {
+		const m = await verifyEmailMessage({ email: "x@example.com", name: "Nguyễn Thị Ngọc Ánh" }, url);
+		expect(m.text).toContain("Chào Nguyễn Thị Ngọc Ánh,");
+	});
+});
+
+describe("thư báo thử đăng ký", () => {
+	it("có html và text", async () => {
+		const m = await signupAttemptMessage({ email: "b@example.com", name: "Bình" });
+		expect(m.subject).toBe("Có người vừa thử đăng ký TOX bằng email của bạn");
+		expect(m.html).toContain("Bình");
+		expect(m.text).toContain("Vừa có người thử đăng ký TOX");
+	});
+});
+
+describe("khung thư", () => {
+	it("có doctype, lang vi, charset UTF-8, đoạn xem trước ẩn và nút trỏ đúng link", async () => {
+		const m = await verifyEmailMessage({ email: "an@example.com", name: "An" }, url);
+		expect(m.html.startsWith("<!DOCTYPE html")).toBe(true);
+		expect(m.html).toContain('lang="vi"');
+		expect(m.html).toMatch(/charset=UTF-8/i);
+		expect(m.html).toMatch(/<div[^>]*display:none[^>]*>Kích hoạt tài khoản TOX của bạn/);
+		expect(m.html).toMatch(new RegExp(`<a[^>]*href="${url.replace(/[.#]/g, "\\$&")}"[^>]*>Kích hoạt tài khoản</a>`));
+		// Đoạn xem trước không lặp lại trong bản text
+		expect(m.text).not.toContain("Kích hoạt tài khoản TOX của bạn");
+	});
+});

@@ -3,6 +3,8 @@ import { z } from "zod";
 
 dotenv.config();
 
+const MAIL_FROM_PATTERN = /^(?:[^<>@\s]+@[^<>@\s]+|.+ <[^<>@\s]+@[^<>@\s]+>)$/;
+
 export const envSchema = z
 	.object({
 		NODE_ENV: z.enum(["development", "production", "test"]).default("production"),
@@ -45,6 +47,23 @@ export const envSchema = z
 			.string()
 			.default("true")
 			.transform((v) => v !== "false"),
+
+		// Gửi email qua Resend. Bắt buộc khi NODE_ENV=production (key chỉ cần quyền gửi)
+		RESEND_API_KEY: z.string().min(1).optional(),
+
+		// Địa chỉ gửi, dạng "TOX <no-reply@mail.tox.io.vn>" hoặc "no-reply@mail.tox.io.vn".
+		// Bắt buộc khi NODE_ENV=production; dev/test mặc định "TOX <no-reply@localhost>"
+		MAIL_FROM: z
+			.string()
+			.regex(MAIL_FROM_PATTERN, 'MAIL_FROM phải dạng "Tên <dia-chi@domain>" hoặc "dia-chi@domain"')
+			.optional(),
+
+		// Chỉ đọc ở development: gửi thư qua SMTP (Mailpit: smtp://localhost:1025). Không đặt thì in thư ra log
+		SMTP_URL: z
+			.string()
+			.url()
+			.refine((url) => /^smtps?:\/\//.test(url), "SMTP_URL phải bắt đầu bằng smtp:// hoặc smtps://")
+			.optional(),
 	})
 	.superRefine((e, ctx) => {
 		if (e.NODE_ENV === "production" && !e.CORS_ORIGIN) {
@@ -54,8 +73,23 @@ export const envSchema = z
 				message: "CORS_ORIGIN bắt buộc khi NODE_ENV=production",
 			});
 		}
+		if (e.NODE_ENV === "production") {
+			for (const key of ["RESEND_API_KEY", "MAIL_FROM"] as const) {
+				if (!e[key]) {
+					ctx.addIssue({
+						code: z.ZodIssueCode.custom,
+						path: [key],
+						message: `${key} bắt buộc khi NODE_ENV=production`,
+					});
+				}
+			}
+		}
 	})
-	.transform((e) => ({ ...e, CORS_ORIGIN: e.CORS_ORIGIN ?? "http://localhost:5173" }));
+	.transform((e) => ({
+		...e,
+		CORS_ORIGIN: e.CORS_ORIGIN ?? "http://localhost:5173",
+		MAIL_FROM: e.MAIL_FROM ?? "TOX <no-reply@localhost>",
+	}));
 
 const parsedEnv = envSchema.safeParse(process.env);
 

@@ -22,7 +22,8 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 
 - [ ] **AUTH-01** (Docs) Chốt các câu hỏi ở [mục 12 của thiết kế](../architecture/auth.md#12-câu-hỏi-cần-chốt). Cập nhật PF-05 trong spec và dòng "Xác thực" trong [v1](../architecture/v1.md).
   - Xong khi: thiết kế chuyển trạng thái `Đã chốt`.
-- [ ] **AUTH-02** (Infra) Docker Compose cho local: PostgreSQL + Mailpit.
+- [~] **AUTH-02** (Infra) Docker Compose cho local: PostgreSQL + Mailpit.
+  - Một phần (nhánh feat/auth-mailer): có Mailpit (`backend/compose.dev.yaml`). Còn: PostgreSQL local.
   - Xong khi: `docker compose up` chạy được DB và xem được email ở Mailpit.
 - [x] **AUTH-03** (BE) Thêm Drizzle (`db/`, migration, script `db:migrate`), kết nối qua `DATABASE_URL`.
 - [x] **AUTH-04** (BE) Cài `better-auth` (≥ 1.6.11, pin phiên bản), tạo `api/auth/auth.ts`, `basePath: "/api/v1/auth"`. Sinh schema Better Auth + bảng `auth_event`, chạy migration.
@@ -33,8 +34,8 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 - [ ] **AUTH-06** (BE) Middleware `requireSession` và `requireFreshSession`, có test.
 - [~] **AUTH-07** (FE) `shared/api/auth-client.ts`; thay Zustand store trong `entities/session` bằng `useSession()`; route guard cho trang cần đăng nhập; `/` vẫn chọn landing/home theo session.
   - Một phần (nhánh feat/auth-sign-up): xong auth client và `useSession()`. Còn: route guard `RequireAuth`.
-- [~] **AUTH-08** (BE) Module gửi email: interface `Mailer`, bản Resend (production) và SMTP/Mailpit (local), template React Email tiếng Việt có bản text thuần. Gửi bất đồng bộ, lỗi thì log.
-  - Một phần (nhánh feat/auth-sign-up): có interface `Mailer` và `ConsoleMailer` (chỉ dev/test; production từ chối khởi động cho tới khi có mailer thật). Còn: Resend, Mailpit/SMTP, template React Email.
+- [x] **AUTH-08** (BE) Module gửi email: interface `Mailer`, bản Resend (production) và SMTP/Mailpit (local), template React Email tiếng Việt có bản text thuần. Gửi bất đồng bộ, lỗi thì log.
+  - Xong (nhánh feat/auth-mailer): `ResendMailer` (production, bắt buộc `RESEND_API_KEY`, `MAIL_FROM`), `SmtpMailer` tới Mailpit (local), `ConsoleMailer` (dev không có `SMTP_URL`, test). Template React Email ở `backend/src/emails/`, mỗi thư có HTML + text. Chưa có hàng đợi gửi lại khi Resend lỗi.
 
 ## Phase 1: Email + mật khẩu (4–5 ngày)
 
@@ -107,3 +108,4 @@ Phase 2 và 3 làm song song được. AUTH-32 (linking) phụ thuộc AUTH-14 (
 | 22/11/2026 | Tạo danh sách task ban đầu |
 | 30/11/2026 | Xong AUTH-04, 05, 10, 11, 13, 14; AUTH-07 và 08 làm một phần; trạng thái chuyển sang Đang làm |
 | 30/11/2026 | Ghi rõ: AUTH-04 dời bảng `auth_event` sang AUTH-20; AUTH-14 token không dùng một lần |
+| 01/12/2026 | Xong AUTH-08 (Resend, Mailpit, React Email); AUTH-02 làm một phần (Mailpit) |

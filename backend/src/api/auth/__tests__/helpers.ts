@@ -10,6 +10,14 @@ export const ORIGIN = "http://localhost:5173";
 export const SIGN_UP = "/api/v1/auth/sign-up/email";
 export const VERIFY_LINK = /http:\/\/localhost:5173\/verify-email#token=[\w.-]+/;
 
+// Lần import đầu của server (Better Auth, React Email, PGlite + migration) mất vài giây trên runner CI.
+// Gọi trong beforeAll để thời gian này tính vào hook (timeout riêng), không vào test đầu tiên của file.
+export const WARM_UP_TIMEOUT_MS = 30_000;
+
+export async function warmUpServer(): Promise<void> {
+	await import("@/server");
+}
+
 export async function signUp(ip: string, body: { name: string; email: string; password: string; image?: string }) {
 	const { app } = await import("@/server");
 	return request(app).post(SIGN_UP).set("Origin", ORIGIN).set("X-Forwarded-For", ip).send(body);

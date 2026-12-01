@@ -102,9 +102,23 @@ gh auth token | /srv/tox/bin/deploy.sh <commit-sha-40-ký-tự> backend,web
 # Không có gh trên VPS: dùng một PAT có quyền read:packages thay cho `gh auth token`
 ```
 
+## Email (Resend)
+
+Backend gửi thư qua Resend từ domain `mail.tox.io.vn`. `/srv/tox/backend.env` phải có `RESEND_API_KEY` và
+`MAIL_FROM` (đã thêm ngày 01/12/2026); thiếu một trong hai thì backend không khởi động và `/api/*` trả 502.
+
+Kiểm tra domain gửi thư (làm một lần, và khi thư bắt đầu vào spam):
+
+- Dashboard Resend → Domains → `mail.tox.io.vn`: SPF (MX + TXT ở `send.mail.tox.io.vn`) và DKIM
+  (`resend._domainkey.mail.tox.io.vn`) đều Verified.
+- DMARC: TXT `_dmarc.tox.io.vn` = `v=DMARC1; p=none;` (đã có ngày 01/12/2026, áp cho cả subdomain `mail.`); khi thư
+  ổn định thì nâng lên `p=quarantine`.
+- Kiểm tra nhanh: `dig +short TXT _dmarc.tox.io.vn`, `dig +short TXT resend._domainkey.mail.tox.io.vn`,
+  `dig +short MX send.mail.tox.io.vn`.
+
+Đổi key: tạo key mới (quyền Sending access) trên Resend, sửa `backend.env`, rồi `docker compose up -d backend`, sau
+đó xóa key cũ trên Resend.
+
 ## Còn thiếu
 
-- Backend chưa chạy được ở production vì chưa có Mailer (AUTH-08): `createMailer("production")` ném lỗi khi khởi động.
-  Trong lúc đó `/api/*` trả 502, web vẫn chạy. Khi deploy commit có đổi backend, job deploy sẽ báo lỗi ở bước
-  `docker compose up --wait`.
 - CSP (AUTH-51), backup DB định kỳ, giám sát.

@@ -57,7 +57,8 @@ Mã nguồn: kết nối ở `src/db/index.ts` (`db`, `pool`), schema ở `src/d
 1. Tạo khóa bí mật và điền vào `backend/.env`: `openssl rand -base64 32` → `BETTER_AUTH_SECRET`. Placeholder trong `.env.template` cố ý không hợp lệ, backend không chạy cho tới khi thay.
 2. Đặt `BETTER_AUTH_URL` là URL công khai của backend (local: `http://localhost:8080`). Link xác minh trỏ về web theo `CORS_ORIGIN`.
 3. Chạy migration tạo bảng xác thực: `pnpm db:migrate` (cần SSH tunnel đang mở).
-4. Ở dev, email chưa gửi thật: `ConsoleMailer` in nội dung email ra log backend. Sau khi đăng ký, copy link `…/verify-email#token=…` từ log, mở trên trình duyệt rồi nhập lại mật khẩu. Production từ chối khởi động cho tới khi có mailer thật (AUTH-08).
+4. Email ở dev: chạy Mailpit bằng `docker compose -f compose.dev.yaml up -d` và đặt `SMTP_URL="smtp://localhost:1025"` trong `.env`, thư hiện ở http://localhost:8025. Không đặt `SMTP_URL` thì `ConsoleMailer` in thư ra log backend (copy link `…/verify-email#token=…` từ log). Mở link rồi nhập lại mật khẩu. Production gửi qua Resend, bắt buộc `RESEND_API_KEY` và `MAIL_FROM`.
+5. Sửa giao diện thư: template ở `src/emails/*.tsx` (React Email), màu theo token sáng trong `docs/design/DESIGN.md`.
 
 ## Cấu trúc
 
