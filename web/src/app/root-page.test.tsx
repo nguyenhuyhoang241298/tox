@@ -31,9 +31,14 @@ test('renders nothing while the session is loading', () => {
   expect(container).toBeEmptyDOMElement()
 })
 
+function mockSignOut(isPending: boolean) {
+  const mutateAsync = vi.fn().mockResolvedValue(undefined)
+  vi.mocked(useSignOut).mockReturnValue({ mutateAsync, isPending } as never)
+  return mutateAsync
+}
+
 test('shows the learner home with a greeting and a sign-out button', async () => {
-  const signOut = vi.fn().mockResolvedValue(undefined)
-  vi.mocked(useSignOut).mockReturnValue(signOut)
+  const signOut = mockSignOut(false)
   mockSession({ user: { name: 'Lan' }, isPending: false })
   renderRoot()
   expect(screen.getByText('Xin chào, Lan!')).toBeInTheDocument()
@@ -41,6 +46,13 @@ test('shows the learner home with a greeting and a sign-out button', async () =>
     .setup()
     .click(screen.getByRole('button', { name: 'Đăng xuất' }))
   expect(signOut).toHaveBeenCalledTimes(1)
+})
+
+test('the sign-out button is disabled while signing out', () => {
+  mockSignOut(true)
+  mockSession({ user: { name: 'Lan' }, isPending: false })
+  renderRoot()
+  expect(screen.getByRole('button', { name: 'Đang đăng xuất…' })).toBeDisabled()
 })
 
 test('shows the landing page to visitors', () => {

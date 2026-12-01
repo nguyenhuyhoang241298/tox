@@ -18,7 +18,12 @@ export function HomePage() {
   const signOut = useSignOut()
 
   async function onSignOut() {
-    await signOut()
+    try {
+      await signOut.mutateAsync()
+    } catch {
+      // Lỗi mạng: vẫn đăng nhập, người dùng bấm lại được (nút mở khóa khi mutation kết thúc)
+      return
+    }
     // Better Auth tự cập nhật session sau signOut; refetch để chắc chắn "/" chuyển sang landing
     await refetch()
   }
@@ -67,8 +72,12 @@ export function HomePage() {
               <ArrowRight strokeWidth={1.75} aria-hidden />
             </Link>
           </Button>
-          <Button variant="ghost" onClick={onSignOut}>
-            Đăng xuất
+          <Button
+            variant="ghost"
+            onClick={onSignOut}
+            disabled={signOut.isPending}
+          >
+            {signOut.isPending ? 'Đang đăng xuất…' : 'Đăng xuất'}
           </Button>
         </CardFooter>
       </Card>
