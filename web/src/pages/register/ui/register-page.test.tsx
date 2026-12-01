@@ -11,7 +11,7 @@ vi.mock('@/shared/api', () => ({
     sendVerificationEmail: vi.fn(),
   },
 }))
-vi.mock('@/features/sign-up/lib/password-strength', () => ({
+vi.mock('@/shared/lib/password-strength', () => ({
   estimatePasswordStrength: vi.fn(async () => ({
     score: 3,
     label: 'Khá mạnh',
@@ -48,6 +48,8 @@ test('after success there is one h1 and it has focus', async () => {
   await user.type(screen.getByLabelText('Họ và tên'), 'Lan Nguyễn')
   await user.type(screen.getByLabelText('Email'), 'lan@example.com')
   await user.type(screen.getByLabelText('Mật khẩu'), 'mật khẩu của tôi dài')
+  // Chứng tỏ mock thanh đo độ mạnh có hiệu lực (không chạy zxcvbn thật)
+  expect(await screen.findByText('Độ mạnh: Khá mạnh')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
 
   await screen.findByText(/Đã gửi link kích hoạt tới/)

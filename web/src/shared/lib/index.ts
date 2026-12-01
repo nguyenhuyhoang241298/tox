@@ -1,5 +1,7 @@
 export {
+  isRateLimited,
   RATE_LIMITED_MESSAGE,
+  toAuthErrorMessage,
   throwIfAuthError,
   toResendErrorMessage,
   useResendVerificationEmail,

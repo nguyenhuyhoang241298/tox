@@ -30,10 +30,17 @@ export function useResendVerificationEmail() {
   })
 }
 
+/** Lỗi do chạm giới hạn tần suất (HTTP 429). */
+export function isRateLimited(err: unknown): boolean {
+  return ((err ?? {}) as Partial<AuthApiError>).status === 429
+}
+
+/** Câu báo lỗi chung: 429 dùng RATE_LIMITED_MESSAGE, còn lại dùng `fallback`. */
+export function toAuthErrorMessage(err: unknown, fallback: string): string {
+  return isRateLimited(err) ? RATE_LIMITED_MESSAGE : fallback
+}
+
 /** Câu báo lỗi khi gửi lại link xác minh thất bại. */
 export function toResendErrorMessage(err: unknown): string {
-  const { status } = (err ?? {}) as Partial<AuthApiError>
-  return status === 429
-    ? RATE_LIMITED_MESSAGE
-    : 'Không gửi lại được. Vui lòng thử lại.'
+  return toAuthErrorMessage(err, 'Không gửi lại được. Vui lòng thử lại.')
 }

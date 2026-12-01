@@ -1,4 +1,4 @@
-import { RATE_LIMITED_MESSAGE, type AuthApiError } from '@/shared/lib'
+import { toAuthErrorMessage, type AuthApiError } from '@/shared/lib'
 
 export type VerifyFailure =
   | { kind: 'invalid-password'; message: string }
@@ -7,7 +7,7 @@ export type VerifyFailure =
 
 /** Maps a failed verify request to what the panel should do about it. */
 export function toVerifyFailure(err: unknown): VerifyFailure {
-  const { code, status } = (err ?? {}) as Partial<AuthApiError>
+  const { code } = (err ?? {}) as Partial<AuthApiError>
   if (code === 'INVALID_PASSWORD')
     return {
       kind: 'invalid-password',
@@ -16,9 +16,11 @@ export function toVerifyFailure(err: unknown): VerifyFailure {
     }
   if (code === 'TOKEN_EXPIRED' || code === 'INVALID_TOKEN')
     return { kind: 'token', message: 'Link đã hết hạn hoặc không hợp lệ.' }
-  if (status === 429) return { kind: 'general', message: RATE_LIMITED_MESSAGE }
   return {
     kind: 'general',
-    message: 'Không kích hoạt được tài khoản. Vui lòng thử lại.',
+    message: toAuthErrorMessage(
+      err,
+      'Không kích hoạt được tài khoản. Vui lòng thử lại.',
+    ),
   }
 }

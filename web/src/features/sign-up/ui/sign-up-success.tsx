@@ -1,7 +1,7 @@
 import { MailCheck } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toResendErrorMessage, useResendVerificationEmail } from '@/shared/lib'
-import { Button } from '@/shared/ui'
+import { Button, StatusPanel } from '@/shared/ui'
 
 const COOLDOWN_SECONDS = 60
 
@@ -15,12 +15,6 @@ export function SignUpSuccess({ email, onChangeEmail }: SignUpSuccessProps) {
   const [sent, setSent] = useState(false)
   const resendEmail = useResendVerificationEmail()
   const [error, setError] = useState<string | null>(null)
-  const headingRef = useRef<HTMLHeadingElement>(null)
-
-  // Màn hình thay cho form: đưa focus tới tiêu đề để trình đọc màn hình đọc trạng thái mới
-  useEffect(() => {
-    headingRef.current?.focus()
-  }, [])
 
   useEffect(() => {
     if (cooldown <= 0) return
@@ -41,13 +35,10 @@ export function SignUpSuccess({ email, onChangeEmail }: SignUpSuccessProps) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <span className="bg-success-soft text-success flex size-11 items-center justify-center rounded-md">
-        <MailCheck aria-hidden strokeWidth={1.75} className="size-6" />
-      </span>
-      <h1 ref={headingRef} tabIndex={-1} className="text-h1 outline-none">
-        Kiểm tra email của bạn
-      </h1>
+    <StatusPanel
+      icon={<MailCheck aria-hidden strokeWidth={1.75} className="size-6" />}
+      title="Kiểm tra email của bạn"
+    >
       <p className="text-body" role="status">
         Đã gửi link kích hoạt tới <strong className="break-all">{email}</strong>
         . Link có hiệu lực 24 giờ.
@@ -74,6 +65,6 @@ export function SignUpSuccess({ email, onChangeEmail }: SignUpSuccessProps) {
           {error}
         </p>
       )}
-    </div>
+    </StatusPanel>
   )
 }

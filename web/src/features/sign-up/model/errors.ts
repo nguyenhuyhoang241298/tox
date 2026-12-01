@@ -1,5 +1,6 @@
 import {
   PASSWORD_ERROR_MESSAGES,
+  isRateLimited,
   RATE_LIMITED_MESSAGE,
   type AuthApiError,
 } from '@/shared/lib'
@@ -31,9 +32,9 @@ const GENERIC: SignUpErrorMessage = {
 
 /** Maps a server (or network) failure to a Vietnamese message and the field it belongs to. */
 export function toSignUpErrorMessage(err: unknown): SignUpErrorMessage {
-  const { code, status } = (err ?? {}) as Partial<AuthApiError>
+  const { code } = (err ?? {}) as Partial<AuthApiError>
   const byCode = code ? BY_CODE[code] : undefined
   if (byCode) return byCode
-  if (status === 429) return RATE_LIMITED
+  if (isRateLimited(err)) return RATE_LIMITED
   return GENERIC
 }

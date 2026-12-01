@@ -1,10 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { MailCheck } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { ROUTES } from '@/shared/config'
-import { RATE_LIMITED_MESSAGE } from '@/shared/lib'
 import {
   Button,
   CardDescription,
@@ -12,7 +11,9 @@ import {
   FormAlert,
   FormField,
   Input,
+  StatusPanel,
 } from '@/shared/ui'
+import { toForgotPasswordError } from '../model/errors'
 import {
   forgotPasswordSchema,
   type ForgotPasswordValues,
@@ -35,12 +36,6 @@ export function ForgotPasswordForm() {
   const busy = isSubmitting || requestReset.isPending
   const [formError, setFormError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
-  const headingRef = useRef<HTMLHeadingElement>(null)
-
-  // Màn hình thay cho form: đưa focus tới tiêu đề để trình đọc màn hình đọc trạng thái mới
-  useEffect(() => {
-    if (sent) headingRef.current?.focus()
-  }, [sent])
 
   const onSubmit = handleSubmit(async ({ email }) => {
     setFormError(null)
@@ -48,24 +43,16 @@ export function ForgotPasswordForm() {
       await requestReset.mutateAsync(email)
       setSent(true)
     } catch (err) {
-      const status = (err as { status?: number } | null)?.status
-      setFormError(
-        status === 429
-          ? RATE_LIMITED_MESSAGE
-          : 'Không gửi được link đặt lại. Vui lòng thử lại.',
-      )
+      setFormError(toForgotPasswordError(err))
     }
   })
 
   if (sent) {
     return (
-      <div className="flex flex-col gap-4">
-        <span className="bg-success-soft text-success flex size-11 items-center justify-center rounded-md">
-          <MailCheck aria-hidden strokeWidth={1.75} className="size-6" />
-        </span>
-        <h1 ref={headingRef} tabIndex={-1} className="text-h1 outline-none">
-          Kiểm tra email của bạn
-        </h1>
+      <StatusPanel
+        icon={<MailCheck aria-hidden strokeWidth={1.75} className="size-6" />}
+        title="Kiểm tra email của bạn"
+      >
         <p className="text-body" role="status">
           Nếu email này có tài khoản TOX, chúng tôi đã gửi link đặt lại mật
           khẩu. Link hết hạn sau 30 phút.
@@ -73,7 +60,7 @@ export function ForgotPasswordForm() {
         <Button asChild variant="link" className="h-auto self-start p-0">
           <Link to={ROUTES.login}>Quay lại đăng nhập</Link>
         </Button>
-      </div>
+      </StatusPanel>
     )
   }
 
