@@ -16,11 +16,18 @@ export function createMailer(nodeEnv: "development" | "production" | "test"): Ma
 
 export const mailer: Mailer = createMailer(env.NODE_ENV);
 
-// Gửi thư không chặn request. Không ném lỗi; log lỗi chỉ gồm to và subject, không có nội dung thư (chứa link/token).
-export function sendInBackground(message: MailMessage): void {
-	void Promise.resolve()
-		.then(() => mailer.send(message))
-		.catch(() => {
-			logger.error({ to: message.to, subject: message.subject }, "Gửi thư thất bại");
-		});
+// Gửi thư không chặn request; nhận cả Promise (thư dựng bằng React Email là async). Không ném lỗi;
+// log lỗi chỉ gồm to và subject, không có nội dung thư (chứa link/token).
+export function sendInBackground(message: MailMessage | Promise<MailMessage>): void {
+	void Promise.resolve(message).then(
+		(m) =>
+			Promise.resolve()
+				.then(() => mailer.send(m))
+				.catch(() => {
+					logger.error({ to: m.to, subject: m.subject }, "Gửi thư thất bại");
+				}),
+		() => {
+			logger.error("Dựng thư thất bại");
+		},
+	);
 }
