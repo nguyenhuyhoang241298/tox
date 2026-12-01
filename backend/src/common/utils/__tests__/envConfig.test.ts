@@ -6,9 +6,22 @@ const base = {
 	BETTER_AUTH_URL: "http://localhost:8080",
 };
 
+const prod = {
+	...base,
+	NODE_ENV: "production",
+	CORS_ORIGIN: "https://tox.example",
+	RESEND_API_KEY: "re_test",
+	MAIL_FROM: "TOX <no-reply@mail.tox.io.vn>",
+};
+
+function issuePaths(input: Record<string, unknown>) {
+	const r = envSchema.safeParse(input);
+	return r.success ? [] : r.error.issues.map((i) => i.path.join("."));
+}
+
 describe("envSchema CORS_ORIGIN", () => {
 	it("strips trailing slashes", () => {
-		const parsed = envSchema.parse({ ...base, NODE_ENV: "production", CORS_ORIGIN: "https://tox.example/" });
+		const parsed = envSchema.parse({ ...prod, CORS_ORIGIN: "https://tox.example/" });
 		expect(parsed.CORS_ORIGIN).toBe("https://tox.example");
 	});
 
@@ -22,5 +35,33 @@ describe("envSchema CORS_ORIGIN", () => {
 	it("defaults to localhost outside production", () => {
 		expect(envSchema.parse({ ...base, NODE_ENV: "development" }).CORS_ORIGIN).toBe("http://localhost:5173");
 		expect(envSchema.parse({ ...base, NODE_ENV: "test" }).CORS_ORIGIN).toBe("http://localhost:5173");
+	});
+});
+
+describe("envSchema email", () => {
+	it("production đủ biến thì hợp lệ", () => {
+		expect(issuePaths(prod)).toEqual([]);
+	});
+
+	it("production thiếu RESEND_API_KEY hoặc MAIL_FROM thì lỗi đúng biến", () => {
+		const { RESEND_API_KEY: _k, ...noKey } = prod;
+		const { MAIL_FROM: _f, ...noFrom } = prod;
+		expect(issuePaths(noKey)).toContain("RESEND_API_KEY");
+		expect(issuePaths(noFrom)).toContain("MAIL_FROM");
+	});
+
+	it("MAIL_FROM sai định dạng thì lỗi", () => {
+		expect(issuePaths({ ...prod, MAIL_FROM: "TOX no-reply" })).toContain("MAIL_FROM");
+		expect(issuePaths({ ...prod, MAIL_FROM: "TOX <no-reply>" })).toContain("MAIL_FROM");
+		expect(issuePaths({ ...prod, MAIL_FROM: "no-reply@mail.tox.io.vn" })).toEqual([]);
+	});
+
+	it("ngoài production MAIL_FROM có mặc định", () => {
+		expect(envSchema.parse({ ...base, NODE_ENV: "development" }).MAIL_FROM).toBe("TOX <no-reply@localhost>");
+	});
+
+	it("SMTP_URL phải là smtp:// hoặc smtps://", () => {
+		expect(issuePaths({ ...base, NODE_ENV: "development", SMTP_URL: "http://localhost:1025" })).toContain("SMTP_URL");
+		expect(issuePaths({ ...base, NODE_ENV: "development", SMTP_URL: "smtp://localhost:1025" })).toEqual([]);
 	});
 });

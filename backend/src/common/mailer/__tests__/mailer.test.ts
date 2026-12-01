@@ -5,7 +5,10 @@ const { info, error } = vi.hoisted(() => ({ info: vi.fn(), error: vi.fn() }));
 vi.mock("pino", () => ({ pino: () => ({ info, error }) }));
 
 import { createMailer, mailer, sendInBackground } from "@/common/mailer";
+import { ConsoleMailer } from "@/common/mailer/consoleMailer";
 import { MailSendError } from "@/common/mailer/errors";
+import { ResendMailer } from "@/common/mailer/resendMailer";
+import { SmtpMailer } from "@/common/mailer/smtpMailer";
 
 const msg = {
 	to: "a@example.com",
@@ -15,12 +18,27 @@ const msg = {
 };
 
 describe("createMailer", () => {
-	it("production ném lỗi vì chưa cấu hình", () => {
-		expect(() => createMailer("production")).toThrow("Chưa cấu hình Mailer cho production (AUTH-08)");
+	const MAIL_FROM = "TOX <no-reply@mail.tox.io.vn>";
+
+	it("production dùng Resend", () => {
+		expect(createMailer({ NODE_ENV: "production", RESEND_API_KEY: "re_x", MAIL_FROM })).toBeInstanceOf(ResendMailer);
+	});
+
+	it("development có SMTP_URL dùng SMTP, không có thì in log", () => {
+		expect(createMailer({ NODE_ENV: "development", MAIL_FROM, SMTP_URL: "smtp://localhost:1025" })).toBeInstanceOf(
+			SmtpMailer,
+		);
+		expect(createMailer({ NODE_ENV: "development", MAIL_FROM })).toBeInstanceOf(ConsoleMailer);
+	});
+
+	it("test luôn in log, kể cả có SMTP_URL", () => {
+		expect(createMailer({ NODE_ENV: "test", MAIL_FROM, SMTP_URL: "smtp://localhost:1025" })).toBeInstanceOf(
+			ConsoleMailer,
+		);
 	});
 
 	it("development ghi log info có chứa nội dung thư", async () => {
-		await createMailer("development").send(msg);
+		await createMailer({ NODE_ENV: "development", MAIL_FROM }).send(msg);
 		expect(info).toHaveBeenCalledWith(expect.objectContaining({ text: msg.text }), expect.any(String));
 	});
 });
