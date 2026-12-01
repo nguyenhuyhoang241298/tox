@@ -229,6 +229,34 @@ describe("đặt lại mật khẩu", () => {
 		expect(fresh.status).toBe(200);
 	});
 
+	it('mật khẩu mới chứa "tox" trả PASSWORD_CONTAINS_BLOCKED_WORD và token vẫn dùng được', async () => {
+		const ip = "203.0.113.60";
+		const email = "r-policy@example.com";
+		await verifiedUser(ip, email);
+		await requestReset(ip, email);
+		const token = await latestResetToken(send, email);
+
+		const blocked = await resetPassword(ip, { token, newPassword: "mat khau tox rat dai" });
+		const ok = await resetPassword(ip, { token, newPassword: NEW_PASSWORD });
+
+		expect(blocked.status).toBe(400);
+		expect(blocked.body.code).toBe("PASSWORD_CONTAINS_BLOCKED_WORD");
+		expect(ok.status).toBe(200);
+	});
+
+	it("mật khẩu mới trùng email trả PASSWORD_MATCHES_EMAIL", async () => {
+		const ip = "203.0.113.61";
+		const email = "r-matches@example.com";
+		await verifiedUser(ip, email);
+		await requestReset(ip, email);
+		const token = await latestResetToken(send, email);
+
+		const res = await resetPassword(ip, { token, newPassword: email });
+
+		expect(res.status).toBe(400);
+		expect(res.body.code).toBe("PASSWORD_MATCHES_EMAIL");
+	});
+
 	function mailsToText(email: string): string {
 		return send.mock.calls
 			.map(([m]) => m)

@@ -14,6 +14,21 @@ export const RESET_PASSWORD_PREFIX = "reset-password:";
 /** Link đặt lại mật khẩu hết hạn sau 30 phút. */
 export const RESET_PASSWORD_EXPIRES_IN = 1800;
 
+/**
+ * Mật khẩu mới đã qua chính sách, chuyển từ before hook sang `onPasswordReset` của cùng một request.
+ * Khóa là `ctx.request`: Better Auth truyền nguyên tham chiếu `input.request` cho before hook, endpoint
+ * và `onPasswordReset({ user }, ctx.request)`. Không có request (gọi nội bộ) thì không lưu.
+ */
+export const pendingResetPasswords = new WeakMap<Request, string>();
+
+/** Lấy và xóa mật khẩu mới đã ghi nhớ của request (dùng một lần). */
+export function takePendingResetPassword(request: Request | undefined): string | undefined {
+	if (!request) return undefined;
+	const password = pendingResetPasswords.get(request);
+	pendingResetPasswords.delete(request);
+	return password;
+}
+
 /** Mỗi email xin tối đa 3 link / giờ; vượt thì before hook trả 200 giả, không tạo token, không gửi thư. */
 export const resetRequestLimiter = createEmailLimiter({ max: 3, windowMs: 3_600_000 });
 
