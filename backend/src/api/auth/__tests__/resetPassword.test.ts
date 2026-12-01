@@ -1,0 +1,175 @@
+import { like } from "drizzle-orm";
+import request from "supertest";
+import type { MockInstance } from "vitest";
+import {
+	latestResetToken,
+	markVerified,
+	RESET_LINK,
+	requestReset,
+	resetPassword,
+	sessionCookie,
+	signIn,
+	signUp,
+	WARM_UP_TIMEOUT_MS,
+	warmUpServer,
+} from "@/api/auth/__tests__/helpers";
+import { type Mailer, mailer } from "@/common/mailer";
+
+vi.mock("@/db", () => import("@/test/testDb").then((m) => m.createTestDbModule()));
+
+beforeAll(warmUpServer, WARM_UP_TIMEOUT_MS);
+
+const GET_SESSION = "/api/v1/auth/get-session";
+const OLD_PASSWORD = "mat khau cu rat dai";
+const NEW_PASSWORD = "mat khau moi rat dai";
+
+let send: MockInstance<Mailer["send"]>;
+
+beforeEach(() => {
+	send = vi.spyOn(mailer, "send").mockResolvedValue(undefined);
+});
+
+afterAll(async () => {
+	const { closeDatabase } = await import("@/db");
+	await closeDatabase();
+});
+
+async function verifiedUser(ip: string, email: string) {
+	await signUp(ip, { name: "An", email, password: OLD_PASSWORD });
+	await markVerified(email);
+}
+
+describe("đặt lại mật khẩu", () => {
+	it("email có và không có tài khoản trả cùng status và body", async () => {
+		const ip = "203.0.113.41";
+		await verifiedUser(ip, "r-same@example.com");
+
+		const known = await requestReset(ip, "r-same@example.com");
+		const unknown = await requestReset(ip, "r-same-khong-co@example.com");
+
+		expect(known.status).toBe(200);
+		expect(unknown.status).toBe(200);
+		expect(known.body).toEqual(unknown.body);
+	});
+
+	it("link trong thư đúng dạng và token không lưu rõ trong DB", async () => {
+		const ip = "203.0.113.42";
+		const email = "r-link@example.com";
+		await verifiedUser(ip, email);
+		await requestReset(ip, email);
+
+		const token = await latestResetToken(send, email);
+
+		expect(mailsToText(email)).toMatch(RESET_LINK);
+		const { db } = await import("@/db");
+		const { verification } = await import("@/db/schema");
+		const { auth } = await import("@/api/auth/auth");
+		const found = await (await auth.$context).internalAdapter.findUserByEmail(email);
+		// Các test khác trong file dùng chung DB, nên chỉ xét dòng của user này (value = id user)
+		const rows = (await db.select().from(verification)).filter((r) => r.value === found?.user.id);
+		expect(rows.filter((r) => r.identifier.includes(token))).toHaveLength(0);
+		expect(rows.filter((r) => r.identifier.startsWith("reset-password:"))).toHaveLength(1);
+	});
+
+	it("đặt lại xong đăng nhập bằng mật khẩu mới, không bằng mật khẩu cũ, không có cookie session", async () => {
+		const ip = "203.0.113.43";
+		const email = "r-ok@example.com";
+		await verifiedUser(ip, email);
+		await requestReset(ip, email);
+		const token = await latestResetToken(send, email);
+
+		const res = await resetPassword(ip, { token, newPassword: NEW_PASSWORD });
+
+		expect(res.status).toBe(200);
+		expect(String(res.headers["set-cookie"] ?? "")).not.toContain("session_token=");
+		expect((await signIn(ip, { email, password: NEW_PASSWORD })).status).toBe(200);
+		expect((await signIn(ip, { email, password: OLD_PASSWORD })).status).toBe(401);
+	});
+
+	it("đặt lại thu hồi mọi phiên cũ", async () => {
+		const ip = "203.0.113.44";
+		const email = "r-revoke@example.com";
+		await verifiedUser(ip, email);
+		const cookie = sessionCookie(await signIn(ip, { email, password: OLD_PASSWORD }));
+		const { app } = await import("@/server");
+		const before = await request(app).get(GET_SESSION).set("Cookie", cookie);
+		expect(before.body?.user?.email).toBe(email);
+		await requestReset(ip, email);
+		const token = await latestResetToken(send, email);
+
+		await resetPassword(ip, { token, newPassword: NEW_PASSWORD });
+
+		const after = await request(app).get(GET_SESSION).set("Cookie", cookie);
+		expect(after.body).toBeNull();
+	});
+
+	it("token dùng lần hai trả INVALID_TOKEN", async () => {
+		const ip = "203.0.113.45";
+		const email = "r-twice@example.com";
+		await verifiedUser(ip, email);
+		await requestReset(ip, email);
+		const token = await latestResetToken(send, email);
+		expect((await resetPassword(ip, { token, newPassword: NEW_PASSWORD })).status).toBe(200);
+
+		const again = await resetPassword(ip, { token, newPassword: "mat khau moi thu hai" });
+
+		expect(again.status).toBe(400);
+		expect(again.body.code).toBe("INVALID_TOKEN");
+	});
+
+	it("token hết hạn trả INVALID_TOKEN", async () => {
+		const ip = "203.0.113.46";
+		const email = "r-expired@example.com";
+		await verifiedUser(ip, email);
+		await requestReset(ip, email);
+		const token = await latestResetToken(send, email);
+		const { db } = await import("@/db");
+		const { verification } = await import("@/db/schema");
+		await db
+			.update(verification)
+			.set({ expiresAt: new Date(Date.now() - 1000) })
+			.where(like(verification.identifier, "reset-password:%"));
+
+		const res = await resetPassword(ip, { token, newPassword: NEW_PASSWORD });
+
+		expect(res.status).toBe(400);
+		expect(res.body.code).toBe("INVALID_TOKEN");
+	});
+
+	it("tài khoản chưa có mật khẩu đặt được mật khẩu lần đầu", async () => {
+		const ip = "203.0.113.47";
+		const email = "r-nopass@example.com";
+		const { auth } = await import("@/api/auth/auth");
+		const { internalAdapter } = await auth.$context;
+		await internalAdapter.createUser({ name: "Binh", email, emailVerified: true }, { method: "email-password" });
+		await requestReset(ip, email);
+		const token = await latestResetToken(send, email);
+
+		const res = await resetPassword(ip, { token, newPassword: NEW_PASSWORD });
+
+		expect(res.status).toBe(200);
+		expect((await signIn(ip, { email, password: NEW_PASSWORD })).status).toBe(200);
+	});
+
+	it("GET reset-password/:token trả 404", async () => {
+		const { app } = await import("@/server");
+		const res = await request(app).get("/api/v1/auth/reset-password/abc?callbackURL=/");
+		expect(res.status).toBe(404);
+	});
+
+	it("IP xin link lần thứ 11 trong giờ bị 429", async () => {
+		const ip = "198.51.100.41";
+		for (let i = 0; i < 10; i++) {
+			expect((await requestReset(ip, `r-limit-${i}@example.com`)).status).toBe(200);
+		}
+		expect((await requestReset(ip, "r-limit-10@example.com")).status).toBe(429);
+	});
+
+	function mailsToText(email: string): string {
+		return send.mock.calls
+			.map(([m]) => m)
+			.filter((m) => m.to === email)
+			.map((m) => m.text)
+			.join("\n");
+	}
+});

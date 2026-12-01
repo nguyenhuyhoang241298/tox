@@ -9,6 +9,9 @@ import { account, user } from "@/db/schema";
 export const ORIGIN = "http://localhost:5173";
 export const SIGN_UP = "/api/v1/auth/sign-up/email";
 export const SIGN_IN = "/api/v1/auth/sign-in/email";
+export const REQUEST_RESET = "/api/v1/auth/request-password-reset";
+export const RESET = "/api/v1/auth/reset-password";
+export const RESET_LINK = /http:\/\/localhost:5173\/reset-password#token=([\w-]+)/;
 export const VERIFY_LINK = /http:\/\/localhost:5173\/verify-email#token=[\w.-]+/;
 
 // Lần import đầu của server (Better Auth, React Email, PGlite + migration) mất vài giây trên runner CI.
@@ -74,4 +77,25 @@ export async function userRow(email: string) {
 	const row = rows[0];
 	if (!row) throw new Error(`Không có user ${email}`);
 	return row;
+}
+
+export async function requestReset(ip: string, email: string) {
+	const { app } = await import("@/server");
+	return request(app).post(REQUEST_RESET).set("Origin", ORIGIN).set("X-Forwarded-For", ip).send({ email });
+}
+
+export async function resetPassword(ip: string, body: { token: string; newPassword: string }) {
+	const { app } = await import("@/server");
+	return request(app).post(RESET).set("Origin", ORIGIN).set("X-Forwarded-For", ip).send(body);
+}
+
+/** Đợi đủ `count` thư đặt lại mật khẩu gửi tới `email` rồi trả token của thư mới nhất. */
+export async function latestResetToken(send: MockInstance<Mailer["send"]>, email: string, count = 1): Promise<string> {
+	const resetMails = () => mailsTo(send, email).filter((m) => RESET_LINK.test(m.text));
+	await vi.waitFor(() => {
+		expect(resetMails()).toHaveLength(count);
+	});
+	const token = resetMails().at(-1)?.text.match(RESET_LINK)?.[1];
+	if (!token) throw new Error(`Không có token đặt lại cho ${email}`);
+	return token;
 }

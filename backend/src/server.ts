@@ -27,6 +27,11 @@ app.use(clientIp);
 
 // Better Auth tự đọc body, nên phải mount trước express.json()
 // Route auth vì vậy chạy trước requestLogger và express-rate-limit: Better Auth có rate limiter riêng (auth.ts)
+// Chặn GET chuyển hướng của Better Auth: nó so `disabledPaths` theo nguyên chuỗi nên không tắt được đường có
+// tham số. Link trong thư của TOX trỏ thẳng về web, không đi qua route này.
+app.get("/api/v1/auth/reset-password/:token", (_req, res) => {
+	res.sendStatus(404);
+});
 app.all("/api/v1/auth/*splat", toNodeHandler(auth));
 
 app.use(express.json());
