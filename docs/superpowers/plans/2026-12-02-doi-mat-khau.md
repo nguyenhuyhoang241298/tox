@@ -151,7 +151,7 @@ chặn theo user ở hooks.ts.
 
 **Files:**
 - Create: `web/src/shared/ui/sidebar.tsx`, `sheet.tsx`, `tooltip.tsx`, `separator.tsx`, `skeleton.tsx`
-- Create: `web/src/shared/lib/use-mobile.ts`
+- Create (do CLI): `web/src/shared/lib/hooks/use-mobile.ts`
 - Modify: `web/src/shared/ui/index.ts`, `web/src/shared/lib/index.ts`, `web/src/app/styles/index.css`,
   `web/src/shared/config/test-setup.ts`, `web/package.json`
 - Test: `web/src/shared/ui/sidebar.test.tsx`
@@ -162,15 +162,17 @@ chặn theo user ở hooks.ts.
   `SidebarMenuItem`, `SidebarMenuButton`, `SidebarSeparator`, `SidebarRail`, `useSidebar`, `Sheet*`, `Tooltip*`,
   `Separator`, `Skeleton` (đúng tên như shadcn). `useIsMobile(): boolean` từ `@/shared/lib`.
 
-Cách lấy mã: ui.shadcn.com bị proxy chặn, CLI không chạy được. Lấy mã nguồn từ GitHub:
-`git clone --depth 1 --filter=blob:none --sparse https://github.com/shadcn-ui/ui` vào thư mục tạm (scratchpad), rồi
-`git sparse-checkout set apps/v4/registry/new-york-v4`; chép `ui/sidebar.tsx`, `sheet.tsx`, `tooltip.tsx`,
-`separator.tsx`, `skeleton.tsx`, `hooks/use-mobile.ts`. Không chép `button.tsx`/`input.tsx` (giữ bản của dự án).
-Chỉnh khi chép:
-- Import `radix-ui` gộp → gói riêng: `@radix-ui/react-dialog`, `@radix-ui/react-tooltip`, `@radix-ui/react-separator`
-  (thêm bằng `pnpm add`, phiên bản ổn định mới nhất; `@radix-ui/react-slot` đã có). Alias `@/components/ui/*` →
-  `@/shared/ui/...` (import tương đối trong `shared/ui`), `@/lib/utils` → `@/shared/lib/utils`,
-  `@/hooks/use-mobile` → `@/shared/lib/use-mobile`.
+Cách lấy mã: CLI shadcn (ui.shadcn.com đã được mở trong network của môi trường):
+`cd web && pnpm dlx shadcn@latest add sidebar`. CLI đọc `components.json` nên file vào `src/shared/ui`, hook vào
+`src/shared/lib/hooks/use-mobile.ts` (alias `hooks`; giữ đường dẫn này, export từ `@/shared/lib`). **Không ghi đè**
+`button.tsx`, `input.tsx` của dự án: trả lời "no" khi CLI hỏi (không dùng `--overwrite`); nếu CLI vẫn sửa chúng thì
+`git checkout -- src/shared/ui/button.tsx src/shared/ui/input.tsx`. CLI thêm gói `radix-ui` (gói gộp): giữ, pin phiên
+bản như các gói khác trong `package.json`. CLI chèn biến `--sidebar-*` bằng `oklch(...)` vào `index.css` (cả `:root`,
+`.dark` và `@theme inline`): xóa các giá trị đó, thay bằng phần map token bên dưới. Sau đó xem `git diff` toàn bộ để
+không còn thay đổi ngoài ý muốn.
+Chỉnh sau khi CLI tạo file:
+- Import trong `shared/ui` để tương đối hoặc `@/shared/...` theo kiểu các file có sẵn; kiểm tra `pnpm arch` không báo
+  import sai tầng.
 - `Button` của dự án không có `size="icon-sm"` hay variant shadcn khác: `SidebarTrigger` dùng `variant="ghost"`
   `size="icon"` (44×44). `Input` của sidebar (`SidebarInput`) bỏ đi nếu không dùng.
 - Thay `text-sm`/`text-xs` bằng `text-label`/`text-caption`; `SidebarMenuButton` size default `min-h-11` (44px);
