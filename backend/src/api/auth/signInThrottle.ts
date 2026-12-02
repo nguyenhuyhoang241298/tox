@@ -32,7 +32,8 @@ const LOCK_FAILURES = 10;
  * nên một loạt request song song trên email mới lọt tối đa 5 lần.
  */
 export function createSignInThrottle({
-	now = Date.now,
+	// Đọc Date.now lúc gọi (không giữ tham chiếu lúc import) để test giả được đồng hồ của singleton
+	now = () => Date.now(),
 	maxEntries = 100_000,
 	inFlightTtlMs = 30_000,
 }: {

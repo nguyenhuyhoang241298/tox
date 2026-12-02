@@ -10,7 +10,7 @@ import { account, user } from "@/db/schema";
 
 const MAX_PASSWORD_LENGTH = 128;
 
-// Token xác minh do Better Auth/signUpAfterHook ký: luôn có email và userId.
+// Token xác minh do Better Auth/authAfterHook ký: luôn có email và userId.
 // Token đổi email (có updateTo/requestType) không dùng được ở đây.
 const tokenPayloadSchema = z.object({
 	email: z.string().min(1),

@@ -4,6 +4,7 @@ import pino from "pino";
 import { createEmailLimiter } from "@/api/auth/emailLimiter";
 import { buildResetPasswordUrl, passwordChangedMessage, resetPasswordMessage } from "@/api/auth/emails";
 import { verifyPassword } from "@/api/auth/password";
+import { signInThrottle } from "@/api/auth/signInThrottle";
 import { sendInBackground } from "@/common/mailer";
 import { db } from "@/db";
 import { account, user, verification } from "@/db/schema";
@@ -80,7 +81,7 @@ export async function deleteOlderResetTokens(userId: string, currentIdentifier: 
 /**
  * Đặt lại mật khẩu xong thì coi email là đã xác minh (bấm được link trong hộp thư = sở hữu email).
  * Chạy sau transaction đổi mật khẩu của Better Auth, nên giữa hai bước một request đăng ký lại
- * (signUpAfterHook) có thể đã thay mật khẩu của tài khoản chưa xác minh. Khóa dòng user (FOR UPDATE,
+ * (authAfterHook) có thể đã thay mật khẩu của tài khoản chưa xác minh. Khóa dòng user (FOR UPDATE,
  * giống `replacePasswordIfUnverified`) rồi so mật khẩu đang lưu với mật khẩu vừa đặt: chỉ đánh dấu khi
  * vẫn khớp, để kẻ đăng ký lại không nhận được tài khoản đã xác minh.
  */
@@ -122,6 +123,8 @@ export async function onPasswordReset(
 	{ user: resetUser }: { user: { id: string; email: string; name: string; emailVerified: boolean } },
 	request: Request | undefined,
 ): Promise<void> {
+	// Chủ hộp thư vừa chứng minh sở hữu email: mở khóa đăng nhập ngay
+	signInThrottle.clear(resetUser.email);
 	// Lấy luôn (và xóa khỏi WeakMap) dù đã xác minh hay chưa: mật khẩu rõ không nằm lại trong bộ nhớ
 	const newPassword = takePendingResetPassword(request);
 	sendInBackground(passwordChangedMessage(resetUser));

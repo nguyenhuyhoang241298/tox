@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { CLIENT_IP_HEADER } from "@/api/auth/clientIp";
 import { buildVerifyUrl, signupAttemptMessage, verifyEmailMessage } from "@/api/auth/emails";
-import { authBeforeHook, signUpAfterHook, VERIFY_EMAIL_EXPIRES_IN } from "@/api/auth/hooks";
+import { authAfterHook, authBeforeHook, VERIFY_EMAIL_EXPIRES_IN } from "@/api/auth/hooks";
 import { hashPassword, verifyPassword } from "@/api/auth/password";
 import {
 	hashResetIdentifier,
@@ -45,7 +45,7 @@ export const auth = betterAuth({
 		sendResetPassword: ({ user, token }) => sendResetPasswordEmail({ user, token }),
 		// Gửi thư "mật khẩu đã thay đổi"; email chưa xác minh thì đánh dấu đã xác minh (khóa dòng, so mật khẩu)
 		onPasswordReset,
-		// Email đã xác minh: báo cho chủ hộp thư. Email chưa xác minh do signUpAfterHook xử lý
+		// Email đã xác minh: báo cho chủ hộp thư. Email chưa xác minh do after hook (hooks.ts) xử lý
 		// (thay mật khẩu rồi mới gửi link mới, chỉ khi request đã qua mọi bước kiểm tra).
 		onExistingUserSignUp: async ({ user }) => {
 			if (user.emailVerified) {
@@ -75,7 +75,7 @@ export const auth = betterAuth({
 		customRules: {
 			"/sign-up/email": { window: 3600, max: 20 },
 			// Thay mặc định của Better Auth (3 lần/10 giây): gõ sai vài lần liền là bị chặn, lớp học dùng chung IP.
-			// Chặn theo tài khoản (khóa tạm) để cho AUTH-16.
+			// Chặn theo tài khoản (chờ tăng dần, khóa tạm) nằm ở before hook (hooks.ts, signInThrottle.ts).
 			"/sign-in/email": { window: 60, max: 20 },
 			"/send-verification-email": { window: 3600, max: 3 },
 			"/verify-email-with-password": { window: 900, max: 10 },
@@ -83,7 +83,7 @@ export const auth = betterAuth({
 			"/reset-password": { window: 900, max: 10 },
 		},
 	},
-	hooks: { before: authBeforeHook, after: signUpAfterHook },
+	hooks: { before: authBeforeHook, after: authAfterHook },
 	// Xác minh email phải nhập lại mật khẩu (chống chiếm trước tài khoản), nên tắt GET mặc định
 	disabledPaths: ["/verify-email"],
 	plugins: [verifyEmailWithPassword()],

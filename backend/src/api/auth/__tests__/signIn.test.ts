@@ -100,13 +100,14 @@ describe("đăng nhập bằng email", () => {
 
 	test("21st sign-in in a minute from one IP gets 429", async () => {
 		const ip = "10.20.0.5";
-		const body = { email: "in-flood@example.com", password: "sai mật khẩu rồi nhé" };
+		// Mỗi request một email để chỉ đụng giới hạn theo IP, không đụng bộ đếm sai theo email (AUTH-16)
+		const body = (i: number) => ({ email: `in-flood-${i}@example.com`, password: "sai mật khẩu rồi nhé" });
 		for (let i = 0; i < 20; i++) {
-			const res = await signIn(ip, body);
+			const res = await signIn(ip, body(i));
 			expect(res.status).not.toBe(429);
 		}
 
-		const res = await signIn(ip, body);
+		const res = await signIn(ip, body(20));
 
 		expect(res.status).toBe(429);
 	});
