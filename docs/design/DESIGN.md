@@ -49,8 +49,9 @@ transcripts use the **Editorial reading mode** (paper background, Literata serif
 11. Respect `prefers-reduced-motion` (global override in `index.css`) and `prefers-color-scheme`;
     animations ≤ 200ms, no autoplay loops.
 12. Text left-aligned, never justified; no ALL CAPS sentences; no italics for long passages.
-13. PWA: `viewport-fit=cover`, pad fixed bars with `env(safe-area-inset-*)`; bottom tab bar on
-    mobile (< 768px), sidebar on desktop; `theme-color` = `--background`.
+13. PWA: `viewport-fit=cover`, pad fixed bars with `env(safe-area-inset-*)`; `theme-color` =
+    `--background`. Navigation: the shadcn sidebar (`AppShell`) at every size — on desktop it collapses
+    to icons; on mobile (< 768px) it opens as a drawer from the ☰ button in the top bar.
 14. Screen readers: question results announced via `aria-live="polite"`; the timer has an
     `aria-label` and announces only at 5 min / 1 min left.
 
@@ -74,6 +75,7 @@ transcripts use the **Editorial reading mode** (paper background, Literata serif
 | `info` | `#0369A1` | `#7DD3FC` | Informational text |
 | `paper`, `paper-foreground`, `paper-muted`, `paper-border`, `paper-accent` | `#FBF8F1`, `#1F2328`, `#57534E`, `#E7E1D3`, `#0E5A6B` | `#161616`, `#DADADA`, `#A8A29E`, `#2E2E2E`, `#7CC4D4` | Reading mode |
 | `highlight` | `#FDE68A` @ 60% | `#FDE68A` @ 25% | Vocabulary highlight (underline style) |
+| `sidebar`, `sidebar-foreground`, `sidebar-primary(-foreground)`, `sidebar-accent(-foreground)`, `sidebar-border`, `sidebar-ring` | = `card`, `foreground`, `primary(-foreground)`, `muted` / `foreground`, `border`, `ring` | same | shadcn Sidebar. Aliases of existing tokens, no colors of their own |
 
 Each status color also has a `*-foreground` for text on a filled status background.
 
@@ -122,12 +124,14 @@ Do not use Tailwind's raw `text-sm`, `text-xl`, … in new code; use the scale a
 | `ProgressBar` | h-2, radius full, `muted` track, `primary` fill, always shows "12/50" text; `role="progressbar"`. |
 | `AnswerOption` | Full-width row, min-h 56px, 1.5px `input` border, radius md, gap 12, 32px letter circle. States: `default` → hover `muted` → `selected` (2px primary + primary-soft) → `correct` (success + check icon + "Đáp án đúng") → `wrong` (danger + x icon + "Bạn chọn"); `disabled` after submit. Use inside `role="radiogroup"`. |
 | `Logo` | Variants `full` (mark + wordmark, header), `mark` (square icon), `wordmark`. Token colors, so light/dark switch automatically. Size with a height class (`h-8` default). See [Logo](#logo). |
+| `FormAlert` | Form-level message: `error` (default, `danger-soft`, `role="alert"`) or `success` (`success-soft`, check icon, `role="status"`); optional `action` (e.g. a link) inside. |
+| `Sidebar` (shadcn, + `Sheet`, `Tooltip`, `Separator`, `Skeleton`) | Added with the shadcn CLI and adapted: menu buttons min-h 44px (`text-body`, icons 20px), collapsed width 60px, active = `sidebar-accent` bg + `primary` text + semibold, `SidebarInset` is a `div` (pages own their `<main>`), Vietnamese labels ("Mở/đóng thanh bên", "Menu", "Đóng"). Don't let the CLI overwrite `Button`/`Input`. |
+| `AppShell` (`widgets/app-shell`) | Signed-in frame: sidebar (logo, "Học tập" menu from `MAIN_NAV`, Cài đặt, user name/email, Đăng xuất) + top bar with the ☰ trigger. Rendered by the `AppLayout` route only when signed in. |
 | `ReadingPassage` | Reading mode: `paper` background, radius lg, padding 24, Literata `text-passage`, max 62ch, paragraph spacing 0.9em, optional meta line ("Part 7 · Questions 147–149 · Email"). |
 
 ### Planned (build once, reuse everywhere — follow the same tokens)
 
-AppShell, BottomTabBar (Học, Luyện thi, Từ vựng, Tiến độ, Tôi; h-16 + safe area, icon 24 + label
-12/500, active = primary), PageHeader, QuestionCard ("Câu 12/100" chip, stem `text-body-lg`,
+PageHeader, QuestionCard ("Câu 12/100" chip, stem `text-body-lg`,
 options gap-3), AudioPlayer (sticky bottom card, 48px round primary play button, −5s/+5s, speed
 0.75/1/1.25, scrubber with 24px thumb; in exam mode hide scrubber and speed), ExamTimer (top-right
 pill, tabular nums, warning < 5:00, danger < 1:00 + icon), QuestionNavigator (40px squares:

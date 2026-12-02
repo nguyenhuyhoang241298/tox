@@ -83,6 +83,8 @@ export const auth = betterAuth({
 			"/verify-email-with-password": { window: 900, max: 10 },
 			"/request-password-reset": { window: 3600, max: 10 },
 			"/reset-password": { window: 900, max: 10 },
+			// Thay mặc định 3 lần/10 giây của Better Auth; chặn theo user (nhập sai mật khẩu hiện tại) ở hooks.ts
+			"/change-password": { window: 900, max: 10 },
 		},
 	},
 	hooks: { before: authBeforeHook, after: authAfterHook },

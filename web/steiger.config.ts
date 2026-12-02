@@ -6,12 +6,14 @@ export default defineConfig([
   {
     // Spec chủ đích đặt các luồng xác thực trong features/ để tái sử dụng sau này
     // (đăng nhập, đặt lại mật khẩu), dù hiện mỗi luồng chỉ có một trang dùng.
+    // change-password: một khối của Cài đặt › Bảo mật; các khối khác (phiên, passkey) cũng là feature riêng.
     files: [
       './src/features/sign-in/**',
       './src/features/sign-up/**',
       './src/features/forgot-password/**',
       './src/features/reset-password/**',
       './src/features/verify-email/**',
+      './src/features/change-password/**',
     ],
     rules: { 'fsd/insignificant-slice': 'off' },
   },
