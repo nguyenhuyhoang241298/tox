@@ -25,3 +25,16 @@ if (!window.matchMedia) {
     }),
   })
 }
+
+// jsdom không có ResizeObserver; Radix (Sheet, Tooltip) cần nó
+if (!('ResizeObserver' in window)) {
+  class ResizeObserverStub {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  Object.defineProperty(window, 'ResizeObserver', {
+    writable: true,
+    value: ResizeObserverStub,
+  })
+}

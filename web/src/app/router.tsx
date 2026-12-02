@@ -6,6 +6,7 @@ import { RegisterPage } from '@/pages/register'
 import { ResetPasswordPage } from '@/pages/reset-password'
 import { VerifyEmailPage } from '@/pages/verify-email'
 import { ROUTES } from '@/shared/config'
+import { AppLayout } from './app-layout'
 import { GuestOnly } from './guest-only'
 import { RootPage } from './root-page'
 
@@ -66,7 +67,17 @@ const COMING_SOON: {
 ]
 
 const routes: RouteObject[] = [
-  { path: ROUTES.home, element: <RootPage /> },
+  {
+    // Khung có sidebar khi đã đăng nhập; khách thấy trang trơn (landing, trang "sắp ra mắt")
+    element: <AppLayout />,
+    children: [
+      { path: ROUTES.home, element: <RootPage /> },
+      ...COMING_SOON.map(({ path, ...props }) => ({
+        path,
+        element: <ComingSoonPage {...props} />,
+      })),
+    ],
+  },
   {
     path: ROUTES.register,
     element: (
@@ -94,10 +105,6 @@ const routes: RouteObject[] = [
   // Không bọc GuestOnly: người đang đăng nhập vẫn mở được link trong email
   { path: ROUTES.resetPassword, element: <ResetPasswordPage /> },
   { path: ROUTES.verifyEmail, element: <VerifyEmailPage /> },
-  ...COMING_SOON.map(({ path, ...props }) => ({
-    path,
-    element: <ComingSoonPage {...props} />,
-  })),
 ]
 
 if (import.meta.env.DEV) {

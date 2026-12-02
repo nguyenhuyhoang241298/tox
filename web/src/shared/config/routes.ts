@@ -17,6 +17,8 @@ export const ROUTES = {
   contact: '/contact',
   terms: '/terms',
   privacy: '/privacy',
+  settings: '/settings',
+  settingsSecurity: '/settings/security',
 } as const
 
 export type AppRoute = (typeof ROUTES)[keyof typeof ROUTES]

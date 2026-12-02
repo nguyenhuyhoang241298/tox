@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/utils'
 import { PanelLeftIcon } from 'lucide-react'
 import { Slot } from 'radix-ui'
 
-import { useIsMobile } from '@/shared/lib/hooks/use-mobile'
+import { useIsMobile } from '@/shared/lib'
 import { Button } from '@/shared/ui/button'
 import { Separator } from '@/shared/ui/separator'
 import {
@@ -283,7 +283,8 @@ function SidebarRail({ className, ...props }: React.ComponentProps<'button'>) {
     <button
       data-sidebar="rail"
       data-slot="sidebar-rail"
-      aria-label="Mở/đóng thanh bên"
+      // Rail chỉ cho chuột (không nhận focus); ẩn khỏi trình đọc màn hình để không trùng với SidebarTrigger
+      aria-hidden
       tabIndex={-1}
       onClick={toggleSidebar}
       title="Mở/đóng thanh bên"

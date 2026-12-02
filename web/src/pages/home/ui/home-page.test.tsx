@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { useSession, useSignOut } from '@/entities/session'
+import { useSession } from '@/entities/session'
 import { HomePage } from '../index'
 
 vi.mock('@/entities/session')
@@ -11,10 +11,6 @@ test('greets the learner and links to the test library', () => {
     isPending: false,
     refetch: vi.fn(),
   })
-  vi.mocked(useSignOut).mockReturnValue({
-    mutateAsync: vi.fn(),
-    isPending: false,
-  } as never)
   render(
     <MemoryRouter>
       <HomePage />
