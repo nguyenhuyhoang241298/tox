@@ -1,4 +1,9 @@
 import {
+  CAPTCHA_FAILED_MESSAGE,
+  CAPTCHA_UNAVAILABLE_MESSAGE,
+  captchaHeaders,
+  toAuthErrorMessage,
+  toCaptchaErrorMessage,
   RATE_LIMITED_MESSAGE,
   throwIfAuthError,
   toResendErrorMessage,
@@ -39,3 +44,33 @@ test.each(['abc', undefined, null])(
     expect(thrown).not.toHaveProperty('retryAfter')
   },
 )
+
+test('captcha messages are the agreed Vietnamese copy', () => {
+  expect(CAPTCHA_FAILED_MESSAGE).toBe(
+    'Không xác minh được bạn không phải robot. Vui lòng thử lại.',
+  )
+  expect(CAPTCHA_UNAVAILABLE_MESSAGE).toBe(
+    'Không kiểm tra bảo mật được lúc này. Vui lòng thử lại sau.',
+  )
+})
+
+test.each([
+  [{ status: 400, code: 'MISSING_RESPONSE' }, CAPTCHA_FAILED_MESSAGE],
+  [{ status: 403, code: 'VERIFICATION_FAILED' }, CAPTCHA_FAILED_MESSAGE],
+  [{ status: 500, code: 'UNKNOWN_ERROR' }, CAPTCHA_UNAVAILABLE_MESSAGE],
+  [{ status: 500, code: 'INTERNAL_SERVER_ERROR' }, null],
+  [{ status: 429 }, null],
+  [undefined, null],
+])('toCaptchaErrorMessage(%o) is %s', (err, message) => {
+  expect(toCaptchaErrorMessage(err)).toBe(message)
+})
+
+test('toAuthErrorMessage prefers the captcha message over the fallback', () => {
+  expect(
+    toAuthErrorMessage({ status: 403, code: 'VERIFICATION_FAILED' }, 'khác'),
+  ).toBe(CAPTCHA_FAILED_MESSAGE)
+})
+
+test('captchaHeaders puts the token in x-captcha-response', () => {
+  expect(captchaHeaders('tok')).toEqual({ 'x-captcha-response': 'tok' })
+})
