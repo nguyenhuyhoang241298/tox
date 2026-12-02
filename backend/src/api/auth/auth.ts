@@ -4,6 +4,7 @@ import { captcha } from "better-auth/plugins/captcha";
 import { captchaOptions } from "@/api/auth/captcha";
 import { CLIENT_IP_HEADER } from "@/api/auth/clientIp";
 import { buildVerifyUrl, signupAttemptMessage, verifyEmailMessage } from "@/api/auth/emails";
+import { validateUserInfo } from "@/api/auth/googleLinking";
 import { authAfterHook, authBeforeHook, VERIFY_EMAIL_EXPIRES_IN } from "@/api/auth/hooks";
 import { hashPassword, verifyPassword } from "@/api/auth/password";
 import {
@@ -63,6 +64,27 @@ export const auth = betterAuth({
 			sendInBackground(verifyEmailMessage(user, buildVerifyUrl(token)));
 		},
 	},
+	// Đăng nhập Google (AUTH-31): chỉ bật khi có đủ GOOGLE_CLIENT_ID và GOOGLE_CLIENT_SECRET (AUTH-30).
+	// Scope mặc định openid email profile; select_account để máy dùng chung không tự vào nhầm tài khoản Google.
+	socialProviders: env.googleEnabled
+		? {
+				google: {
+					clientId: env.GOOGLE_CLIENT_ID as string,
+					clientSecret: env.GOOGLE_CLIENT_SECRET as string,
+					prompt: "select_account",
+				},
+			}
+		: {},
+	account: {
+		// Token Google không dùng tới nhưng Better Auth vẫn lưu: mã hóa để không nằm dạng rõ trong DB
+		encryptOAuthTokens: true,
+		// KHÔNG đặt trustedProviders: khi đó Better Auth bỏ qua email_verified lúc tự gộp (AUTH-32).
+		// Quy tắc @gmail.com / hd nằm ở validateUserInfo (googleLinking.ts).
+		accountLinking: { enabled: true, requireLocalEmailVerified: true, allowDifferentEmails: false },
+	},
+	user: { validateUserInfo },
+	// Lỗi OAuth trước khi có state (không có errorCallbackURL) cũng về trang đăng nhập của web
+	onAPIError: { errorURL: `${env.CORS_ORIGIN}/login` },
 	// Chỉ token đặt lại mật khẩu được băm khi lưu; token xác minh email là JWT nên giữ nguyên
 	verification: {
 		storeIdentifier: {
@@ -85,6 +107,7 @@ export const auth = betterAuth({
 			"/reset-password": { window: 900, max: 10 },
 			// Thay mặc định 3 lần/10 giây của Better Auth; chặn theo user (nhập sai mật khẩu hiện tại) ở hooks.ts
 			"/change-password": { window: 900, max: 10 },
+			"/sign-in/social": { window: 60, max: 20 },
 		},
 	},
 	hooks: { before: authBeforeHook, after: authAfterHook },

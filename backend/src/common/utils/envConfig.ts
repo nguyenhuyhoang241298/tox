@@ -8,6 +8,8 @@ export const TURNSTILE_TEST_SECRET_PASS = "1x0000000000000000000000000000000AA";
 
 const MAIL_FROM_PATTERN = /^(?:[^<>@\s]+@[^<>@\s]+|.+ <[^<>@\s]+@[^<>@\s]+>)$/;
 
+const emptyAsUnset = <T extends z.ZodTypeAny>(schema: T) => z.preprocess((v) => (v === "" ? undefined : v), schema);
+
 export const envSchema = z
 	.object({
 		NODE_ENV: z.enum(["development", "production", "test"]).default("production"),
@@ -71,6 +73,11 @@ export const envSchema = z
 		// Secret của Cloudflare Turnstile (CAPTCHA). Bắt buộc khi NODE_ENV=production;
 		// dev/test mặc định là secret test luôn pass của Cloudflare
 		TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
+
+		// OAuth client của Google (AUTH-30). Có đủ cả hai thì bật đăng nhập Google, thiếu thì tắt.
+		// Chuỗi rỗng coi như chưa đặt (biến trống trong file env).
+		GOOGLE_CLIENT_ID: emptyAsUnset(z.string().min(1).optional()),
+		GOOGLE_CLIENT_SECRET: emptyAsUnset(z.string().min(1).optional()),
 	})
 	.superRefine((e, ctx) => {
 		if (e.NODE_ENV === "production" && !e.CORS_ORIGIN) {
@@ -97,6 +104,7 @@ export const envSchema = z
 		CORS_ORIGIN: e.CORS_ORIGIN ?? "http://localhost:5173",
 		MAIL_FROM: e.MAIL_FROM ?? "TOX <no-reply@localhost>",
 		TURNSTILE_SECRET_KEY: e.TURNSTILE_SECRET_KEY ?? TURNSTILE_TEST_SECRET_PASS,
+		googleEnabled: Boolean(e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET),
 	}));
 
 const parsedEnv = envSchema.safeParse(process.env);
