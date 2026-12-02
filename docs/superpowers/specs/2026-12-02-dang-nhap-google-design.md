@@ -48,7 +48,7 @@ phương án chặt đã chốt ở AUTH-01.
   `email_verified` khi tự gộp (`!isTrustedProvider && !emailVerified`). Vì vậy **không** đặt `trustedProviders`.
   Khi không đặt, Better Auth tự yêu cầu `email_verified = true` cho việc gộp, và hàm kiểm tra của TOX chặn thêm.
 - Better Auth không có sẵn quy tắc `@gmail.com`/`hd`. Hook `user.validateUserInfo` được gọi trước khi tạo user
-  (`action: "sign-up"`) và trước khi gộp (`action: "link-account"`), nhận `source.oauth.profile` là payload ID token
+  (`action: "create-user"`) và trước khi gộp (`action: "link-account"`), nhận `source.oauth.profile` là payload ID token
   của Google (có `email_verified`, `hd`). Hook lỗi thì Better Auth từ chối (fail-closed) và chuyển về `errorCallbackURL`
   với `error=<mã lỗi>`.
 - Liên kết thủ công (`linkSocial`, AUTH-33) cũng gọi `validateUserInfo` với `action: "link-account"`. Phân biệt bằng
@@ -76,7 +76,7 @@ phương án chặt đã chốt ở AUTH-01.
   không có `trustedProviders`.
 - **`user.validateUserInfo`** (module riêng `backend/src/api/auth/googleLinking.ts`, hàm thuần dễ test):
   - Chỉ xét `source.method === "oauth"` và `providerId === "google"`; nguồn khác cho qua.
-  - `action === "sign-up"`: từ chối nếu `profile.email_verified !== true` (mã `google_email_not_verified`).
+  - `action === "create-user"`: từ chối nếu `profile.email_verified !== true` (mã `google_email_not_verified`).
   - `action === "link-account"` và không phải liên kết thủ công (`getOAuthState()?.link` trống): từ chối nếu
     `email_verified !== true` hoặc email không đuôi `@gmail.com` mà không có `hd` (mã `account_not_linked`).
   - Liên kết thủ công: cho qua (Better Auth vẫn bắt email trùng và `email_verified` vì không có `trustedProviders`).
@@ -106,7 +106,7 @@ phương án chặt đã chốt ở AUTH-01.
 
 ### 5.3 Kiểm thử
 
-- Backend: test đơn vị `googleLinking.ts` (sign-up có/không `email_verified`; tự gộp với gmail, `hd`, đuôi khác,
+- Backend: test đơn vị `googleLinking.ts` (create-user có/không `email_verified`; tự gộp với gmail, `hd`, đuôi khác,
   `email_verified=false`; liên kết thủ công đuôi khác cho qua; nguồn không phải Google cho qua). Test cấu hình: không
   có biến Google thì `/sign-in/social` với `google` báo lỗi provider; có biến thì trả URL tới `accounts.google.com`
   với `code_challenge_method=S256`, scope đúng.
