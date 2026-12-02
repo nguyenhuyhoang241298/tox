@@ -181,7 +181,7 @@ sequenceDiagram
     BA->>BA: Rate limit theo IP (captcha chưa làm, AUTH-12)
     BA->>BA: Kiểm tra bộ đếm theo email (before hook, trong bộ nhớ)
     alt Đang chờ hoặc đang khóa
-        BA-->>FE: 429 SIGN_IN_THROTTLED / ACCOUNT_LOCKED + Retry-After (không băm mật khẩu, không truy vấn DB)
+        BA-->>FE: 429 {code: SIGN_IN_THROTTLED / ACCOUNT_LOCKED, message, retryAfter} + Retry-After (không băm mật khẩu, không truy vấn DB)
     else Được thử
         BA->>DB: Tìm account 'credential' theo email (đã trim, lowercase)
     end
@@ -215,7 +215,7 @@ OWASP không đưa ngưỡng cố định. Đề xuất ban đầu, tinh chỉnh
 
 | Đối tượng | Ngưỡng |
 | --- | --- |
-| Theo tài khoản | Sai 5 lần trong 15 phút: bắt đầu trễ tăng dần (1s, 2s, 4s…) và bắt CAPTCHA. Sai 10 lần: khóa tạm 15 phút. Không khóa vĩnh viễn (tránh bị lợi dụng để khóa tài khoản người khác); người dùng mở khóa được bằng luồng quên mật khẩu. **Đã triển khai (AUTH-16), trừ CAPTCHA:** xem bên dưới bảng. |
+| Theo tài khoản | Đã triển khai (AUTH-16): đề xuất ban đầu và cách làm thực tế ở bảng **Khóa theo tài khoản** bên dưới. Không khóa vĩnh viễn (tránh bị lợi dụng để khóa tài khoản người khác) |
 | `/sign-in/*` theo IP | 20 request/phút (đã triển khai cho `/sign-in/email`, thay mặc định 3 request/10 giây của Better Auth) |
 | `/sign-up/email` theo IP | 20 request/giờ (đã triển khai; lớp học dùng chung IP nên không đặt ~5; siết lại khi có Turnstile) |
 | `/send-verification-email` | 3 request/giờ (đã triển khai) |
@@ -227,15 +227,22 @@ OWASP không đưa ngưỡng cố định. Đề xuất ban đầu, tinh chỉnh
 
 | Đề xuất | Thực tế | Ghi chú |
 | --- | --- | --- |
-| Bộ đếm theo tài khoản | Theo email đăng nhập (trim + lowercase), kể cả email không có tài khoản | Email viết hoa dùng chung bộ đếm. Email có khoảng trắng hai đầu bị Better Auth trả 400 trước khi tới hook nên không được đếm |
+| Bộ đếm theo tài khoản | Theo email đăng nhập (trim + lowercase), kể cả email không có tài khoản | Email viết hoa dùng chung bộ đếm. Email có khoảng trắng hai đầu vẫn tới hook và đi qua bộ đếm (đang khóa thì bị 429 `ACCOUNT_LOCKED` như email gốc), nhưng Better Auth trả 400 ở bước kiểm tra body nên không bị tính là lần sai |
 | Từ lần sai thứ 5: trễ 1s, 2s, 4s… | Lần sai 5…9 phải chờ 1, 2, 4, 8, 16 giây tính từ lần sai gần nhất; thử sớm bị 429 `SIGN_IN_THROTTLED` ngay, không băm mật khẩu | Từ chối sớm, không giữ kết nối |
-| Sai 10 lần: khóa 15 phút | Khóa 15 phút, mọi lần thử trong lúc khóa bị 429 `ACCOUNT_LOCKED` (kể cả đúng mật khẩu); hết khóa thì đếm lại từ 0 | Có header `Retry-After` |
+| Sai 10 lần: khóa 15 phút | Khóa 15 phút, mọi lần thử trong lúc khóa bị 429 `ACCOUNT_LOCKED` (kể cả đúng mật khẩu); hết khóa thì đếm lại từ 0 | Xem dạng phản hồi 429 bên dưới bảng |
 | Bắt CAPTCHA từ lần sai thứ 5 | **Chưa làm**, chỉ dùng chờ tăng dần | Chưa có CAPTCHA (AUTH-12) |
 | Mở khóa bằng quên mật khẩu | Đặt lại mật khẩu thành công thì xóa bộ đếm (`onPasswordReset` trong `resetPassword.ts`) | Đăng nhập đúng cũng xóa bộ đếm |
-| (không nêu) Lưu bộ đếm | **Trong bộ nhớ** sau một interface; restart/deploy thì bộ đếm về 0 | Chuyển Redis ở AUTH-52. Trần 100 000 entry, lần thử bị kẹt tự hết sau 30 giây |
+| (không nêu) Lưu bộ đếm | **Trong bộ nhớ** sau một interface; restart/deploy thì bộ đếm về 0 | Chuyển Redis ở AUTH-52. Trần 100 000 entry, lần thử bị kẹt tự hết sau 30 giây (xem giới hạn đã biết bên dưới) |
 | (không nêu) Đoán song song | Từ lần thử thứ 5 chỉ một lần chạy tại một thời điểm; một loạt request song song trên một email lọt tối đa 5 lần đoán | |
 
-Bộ đếm lần sai phải gắn với **tài khoản**, không chỉ theo IP (tấn công credential stuffing dùng nhiều IP). Rate limit hiện lưu trong bộ nhớ (`storage: memory`, đủ cho 1 instance); dự định lưu DB ở MVP; khi chạy từ 2 instance trở lên thì chuyển sang Redis.
+**Phản hồi 429 (hợp đồng với web):** body `{ code, message, retryAfter }`, trong đó `code` là `SIGN_IN_THROTTLED` hoặc `ACCOUNT_LOCKED` và `retryAfter` là số giây phải chờ; kèm header `Retry-After` cùng giá trị. Web đọc `retryAfter` **từ body**, vì CORS không cho trình duyệt đọc header `Retry-After`. 429 của rate limit theo IP (Better Auth) không có `code` và web báo câu chung.
+
+**Giới hạn đã biết (xem lại ở AUTH-52):**
+
+- Khi Map trong bộ nhớ đầy (100 000 entry), entry cũ nhất không bị khóa bị bỏ. Một loạt khoảng 100 000 email khác nhau vì vậy có thể xóa số lần sai đã đếm của nạn nhân (chưa bị khóa) và cho thêm lượt đoán.
+- Mỗi lần thử đang chạy tự hết hạn sau 30 giây. Nếu server quá tải tới mức đăng nhập kéo dài quá 30 giây thì các mốc này hết hạn trước khi có kết quả, và hơn 5 lần đoán song song có thể lọt.
+
+Bộ đếm lần sai phải gắn với **tài khoản**, không chỉ theo IP (tấn công credential stuffing dùng nhiều IP). Rate limit theo IP (`storage: memory` của Better Auth) và bộ đếm theo email hiện đều lưu trong bộ nhớ, đủ cho 1 instance; chuyển sang Redis ở AUTH-52, trước khi chạy từ 2 instance trở lên.
 
 ## 4. Đăng nhập bằng Google
 
