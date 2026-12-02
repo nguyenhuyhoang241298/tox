@@ -19,3 +19,6 @@
   `const busy = isSubmitting || mutation.isPending` (`isSubmitting` covers async validation
   before the mutation starts). Show a pending label (e.g. "Đang đăng nhập…") and add a test that
   two synchronous `fireEvent.click` calls send one request.
+- Plugin Claude Code `superpowers` (obra/superpowers) được khai báo trong `.claude/settings.json`, tự
+  cài khi mở project. Spec và plan của từng tính năng lưu ở `docs/superpowers/specs` và
+  `docs/superpowers/plans`.
