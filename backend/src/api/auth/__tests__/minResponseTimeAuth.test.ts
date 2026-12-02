@@ -8,10 +8,12 @@ import {
 	requestReset,
 	SIGN_UP,
 	signUp,
+	TEST_CAPTCHA_TOKEN,
 	WARM_UP_TIMEOUT_MS,
 	warmUpServer,
 } from "@/api/auth/__tests__/helpers";
 import { auth } from "@/api/auth/auth";
+import { CAPTCHA_HEADER } from "@/api/auth/captcha";
 import { clientIp } from "@/api/auth/clientIp";
 import { minResponseTime } from "@/api/auth/minResponseTime";
 import { mailer } from "@/common/mailer";
@@ -45,7 +47,12 @@ function flooredApp() {
 
 async function timedPost(path: string, ip: string, body: object) {
 	const t0 = performance.now();
-	const res = await request(flooredApp()).post(path).set("Origin", ORIGIN).set("X-Forwarded-For", ip).send(body);
+	const res = await request(flooredApp())
+		.post(path)
+		.set(CAPTCHA_HEADER, TEST_CAPTCHA_TOKEN)
+		.set("Origin", ORIGIN)
+		.set("X-Forwarded-For", ip)
+		.send(body);
 	return { res, ms: performance.now() - t0 };
 }
 

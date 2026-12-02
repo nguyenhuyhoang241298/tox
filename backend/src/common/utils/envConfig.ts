@@ -3,6 +3,9 @@ import { z } from "zod";
 
 dotenv.config();
 
+/** Secret test của Cloudflare Turnstile: mọi token đều hợp lệ. */
+export const TURNSTILE_TEST_SECRET_PASS = "1x0000000000000000000000000000000AA";
+
 const MAIL_FROM_PATTERN = /^(?:[^<>@\s]+@[^<>@\s]+|.+ <[^<>@\s]+@[^<>@\s]+>)$/;
 
 export const envSchema = z
@@ -64,6 +67,10 @@ export const envSchema = z
 			.url()
 			.refine((url) => /^smtps?:\/\//.test(url), "SMTP_URL phải bắt đầu bằng smtp:// hoặc smtps://")
 			.optional(),
+
+		// Secret của Cloudflare Turnstile (CAPTCHA). Bắt buộc khi NODE_ENV=production;
+		// dev/test mặc định là secret test luôn pass của Cloudflare
+		TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
 	})
 	.superRefine((e, ctx) => {
 		if (e.NODE_ENV === "production" && !e.CORS_ORIGIN) {
@@ -74,7 +81,7 @@ export const envSchema = z
 			});
 		}
 		if (e.NODE_ENV === "production") {
-			for (const key of ["RESEND_API_KEY", "MAIL_FROM"] as const) {
+			for (const key of ["RESEND_API_KEY", "MAIL_FROM", "TURNSTILE_SECRET_KEY"] as const) {
 				if (!e[key]) {
 					ctx.addIssue({
 						code: z.ZodIssueCode.custom,
@@ -89,6 +96,7 @@ export const envSchema = z
 		...e,
 		CORS_ORIGIN: e.CORS_ORIGIN ?? "http://localhost:5173",
 		MAIL_FROM: e.MAIL_FROM ?? "TOX <no-reply@localhost>",
+		TURNSTILE_SECRET_KEY: e.TURNSTILE_SECRET_KEY ?? TURNSTILE_TEST_SECRET_PASS,
 	}));
 
 const parsedEnv = envSchema.safeParse(process.env);
