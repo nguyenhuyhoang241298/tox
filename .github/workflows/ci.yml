@@ -143,6 +143,7 @@ jobs:
           # Chỉ web dùng; Vite nhúng vào bundle lúc build
           build-args: |
             VITE_API_URL=${{ env.PUBLIC_URL }}
+            VITE_TURNSTILE_SITE_KEY=${{ vars.TURNSTILE_SITE_KEY }}
           cache-from: type=gha,scope=${{ matrix.app }}-docker
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}-docker
 

@@ -162,8 +162,8 @@ Tên tùy chọn có thể khác giữa các phiên bản. Đối chiếu với 
 | `CORS_ORIGIN` | backend | Địa chỉ web, dùng cho CORS, `trustedOrigins` và link trong email. **Bắt buộc** khi `NODE_ENV=production` (dev/test mặc định `http://localhost:5173`); dấu `/` ở cuối bị bỏ |
 | `HIBP_ENABLED` | backend | Bật kiểm tra mật khẩu đã lộ qua HIBP; mặc định bật, chỉ chuỗi `"false"` mới tắt (test đặt `false`) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | backend | Từ Google Cloud Console |
-| `TURNSTILE_SECRET_KEY` | backend | Local/test dùng secret test của Cloudflare |
-| `VITE_TURNSTILE_SITE_KEY` | web | Site key công khai |
+| `TURNSTILE_SECRET_KEY` | backend | **Bắt buộc** khi `NODE_ENV=production`; dev/test mặc định secret test luôn pass `1x0000000000000000000000000000000AA` |
+| `VITE_TURNSTILE_SITE_KEY` | web | Site key công khai, nhúng lúc build (biến repo `TURNSTILE_SITE_KEY`); mặc định site key test luôn pass `1x00000000000000000000AA` |
 | `RESEND_API_KEY`, `MAIL_FROM` | backend | **Bắt buộc** khi `NODE_ENV=production` (thiếu thì không khởi động). `MAIL_FROM` dạng `TOX <no-reply@mail.tox.io.vn>`; dev/test mặc định `TOX <no-reply@localhost>`. Key Resend chỉ cần quyền gửi |
 | `SMTP_URL` | backend | Chỉ đọc ở development: gửi thư tới Mailpit (`smtp://localhost:1025`, chạy bằng `backend/compose.dev.yaml`). Không đặt thì thư in ra log |
 | `PASSKEY_RP_ID` | backend | `tox.vn` ở production, `localhost` ở local. Không đổi sau khi chạy thật, đổi là mất toàn bộ passkey. |
@@ -178,7 +178,8 @@ sequenceDiagram
     participant BA as Better Auth
     participant DB as PostgreSQL
     FE->>BA: POST /sign-in/email {email, password} + x-captcha-response
-    BA->>BA: Rate limit theo IP (captcha chưa làm, AUTH-12)
+    BA->>BA: Rate limit theo IP
+    BA->>BA: Kiểm tra token Turnstile (plugin captcha, mục 6.2); sai thì 400/403, không tính là lần sai
     BA->>BA: Kiểm tra bộ đếm theo email (before hook, trong bộ nhớ)
     alt Đang chờ hoặc đang khóa
         BA-->>FE: 429 {code: SIGN_IN_THROTTLED / ACCOUNT_LOCKED, message, retryAfter} + Retry-After (không băm mật khẩu, không truy vấn DB)
@@ -217,7 +218,7 @@ OWASP không đưa ngưỡng cố định. Đề xuất ban đầu, tinh chỉnh
 | --- | --- |
 | Theo tài khoản | Đã triển khai (AUTH-16): đề xuất ban đầu và cách làm thực tế ở bảng **Khóa theo tài khoản** bên dưới. Không khóa vĩnh viễn (tránh bị lợi dụng để khóa tài khoản người khác) |
 | `/sign-in/*` theo IP | 20 request/phút (đã triển khai cho `/sign-in/email`, thay mặc định 3 request/10 giây của Better Auth) |
-| `/sign-up/email` theo IP | 20 request/giờ (đã triển khai; lớp học dùng chung IP nên không đặt ~5; siết lại khi có Turnstile) |
+| `/sign-up/email` theo IP | 20 request/giờ (đã triển khai; lớp học dùng chung IP nên không đặt ~5). Giữ nguyên sau AUTH-12: chặn bot do Turnstile lo, lớp học vẫn cần chỗ |
 | `/send-verification-email` | 3 request/giờ (đã triển khai) |
 | `/verify-email-with-password` | 10 request/15 phút (đã triển khai) |
 | `/request-password-reset` | Đã triển khai: 10 request/IP/giờ và 3 request/email/giờ (vượt giới hạn theo email vẫn trả 200 cùng body, không tạo token, không gửi thư) |
@@ -230,7 +231,7 @@ OWASP không đưa ngưỡng cố định. Đề xuất ban đầu, tinh chỉnh
 | Bộ đếm theo tài khoản | Theo email đăng nhập (trim + lowercase), kể cả email không có tài khoản | Email viết hoa dùng chung bộ đếm. Email có khoảng trắng hai đầu vẫn tới hook và đi qua bộ đếm (đang khóa thì bị 429 `ACCOUNT_LOCKED` như email gốc), nhưng Better Auth trả 400 ở bước kiểm tra body nên không bị tính là lần sai |
 | Từ lần sai thứ 5: trễ 1s, 2s, 4s… | Lần sai 5…9 phải chờ 1, 2, 4, 8, 16 giây tính từ lần sai gần nhất; thử sớm bị 429 `SIGN_IN_THROTTLED` ngay, không băm mật khẩu | Từ chối sớm, không giữ kết nối |
 | Sai 10 lần: khóa 15 phút | Khóa 15 phút, mọi lần thử trong lúc khóa bị 429 `ACCOUNT_LOCKED` (kể cả đúng mật khẩu); hết khóa thì đếm lại từ 0 | Xem dạng phản hồi 429 bên dưới bảng |
-| Bắt CAPTCHA từ lần sai thứ 5 | **Chưa làm**, chỉ dùng chờ tăng dần | Chưa có CAPTCHA (AUTH-12) |
+| Bắt CAPTCHA từ lần sai thứ 5 | Bắt CAPTCHA **mọi lần** đăng nhập (AUTH-12, plugin `captcha` nguyên bản) | Turnstile thường không hiện gì với người dùng thật; không phải tự viết nhánh "từ lần thứ 5". CAPTCHA sai bị chặn trước before hook nên không tăng bộ đếm |
 | Mở khóa bằng quên mật khẩu | Đặt lại mật khẩu thành công thì xóa bộ đếm (`onPasswordReset` trong `resetPassword.ts`) | Đăng nhập đúng cũng xóa bộ đếm |
 | (không nêu) Lưu bộ đếm | **Trong bộ nhớ** sau một interface; restart/deploy thì bộ đếm về 0 | Chuyển Redis ở AUTH-52. Trần 100 000 entry, lần thử bị kẹt tự hết sau 30 giây (xem giới hạn đã biết bên dưới) |
 | (không nêu) Đoán song song | Từ lần thử thứ 5 chỉ một lần chạy tại một thời điểm; một loạt request song song trên một email lọt tối đa 5 lần đoán | |
@@ -354,12 +355,14 @@ sequenceDiagram
 
 ### 6.2 CAPTCHA (Cloudflare Turnstile)
 
-- Web dùng `@marsidev/react-turnstile`, gửi token qua header `x-captcha-response`.
-- Server (plugin `captcha`) gọi `https://challenges.cloudflare.com/turnstile/v0/siteverify`, kiểm tra `success` và `hostname`.
-- Token chỉ dùng được một lần: mỗi lần gửi lại form phải reset widget.
-- Áp dụng cho `/sign-up/email`, `/sign-in/email`, `/request-password-reset`.
-- Local và CI dùng key test của Cloudflare (luôn pass / luôn fail) để test cả hai nhánh.
-- Thêm `https://challenges.cloudflare.com` vào CSP (`script-src`, `frame-src`).
+Đã triển khai (AUTH-12). Thiết kế chi tiết: [docs/superpowers/specs/2026-12-02-auth-12-turnstile-design.md](../superpowers/specs/2026-12-02-auth-12-turnstile-design.md).
+
+- Áp dụng cho `/sign-up/email`, `/sign-in/email`, `/request-password-reset` (endpoint mặc định của plugin), **mọi lần**, kể cả đăng nhập.
+- **Server:** plugin `captcha` của Better Auth (`backend/src/api/auth/captcha.ts`), chạy ở `onRequest`: sau rate limit theo IP, trước before hook. Gửi `remoteip` là IP tin cậy (`x-tox-client-ip`). Production chỉ nhận token phát cho hostname của `CORS_ORIGIN`; dev/test không kiểm tra hostname (key test không trả hostname của TOX).
+- **Fail-closed:** Cloudflare lỗi hoặc quá 10 giây thì từ chối. Mã lỗi: 400 `MISSING_RESPONSE` (thiếu header), 403 `VERIFICATION_FAILED` (token sai/đã dùng/sai hostname), 500 `UNKNOWN_ERROR` (Cloudflare lỗi). Body `{ code, message }`, web tự dịch sang tiếng Việt (`toCaptchaErrorMessage`).
+- **Web:** `@marsidev/react-turnstile`, `useCaptcha` + `CaptchaField` dùng chung (`web/src/shared`). Widget chạy ngay khi mở trang, `appearance: 'interaction-only'` (chỉ hiện ô tick khi Cloudflare cần), tự lấy token mới khi hết hạn. Token gửi qua header `x-captcha-response`. Nút gửi bị khóa ("Đang kiểm tra bảo mật…") tới khi có token. Token chỉ dùng được một lần: `captcha.submit()` reset widget sau mỗi lần gửi, thành công hay lỗi. Widget không tải được thì báo "Không tải được bước kiểm tra bảo mật…".
+- **Test:** test backend giả lập siteverify (`backend/src/test/captchaStub.ts`), không gọi mạng. `captchaLive.test.ts` gọi Cloudflare thật bằng secret test luôn pass/luôn fail, chỉ chạy khi `TURNSTILE_LIVE=1`. Test web dùng widget giả (`web/src/shared/lib/testing`).
+- **CSP:** chưa có CSP (AUTH-51). Khi thêm, cho phép `https://challenges.cloudflare.com` ở `script-src` và `frame-src`, không rộng hơn.
 
 ### 6.3 Chính sách mật khẩu (theo NIST SP 800-63B-4)
 
@@ -447,9 +450,9 @@ sequenceDiagram
 | Hook ghi nhớ mật khẩu mới qua `ctx.context` | WeakMap theo đối tượng `Request` (`takePendingResetPassword`) | `onPasswordReset` đọc lại đúng request đã qua before hook |
 | Chính sách mật khẩu theo `token` trong body | Before hook lấy token như endpoint (body nếu không rỗng, không thì `?token=`) | Không né được chính sách và HIBP bằng cách dời token sang query string |
 
-Việc còn để lại: chưa có CAPTCHA (AUTH-12). Thời gian phản hồi giữa email có/không có tài khoản **đã làm đều ở AUTH-16**: thời gian tối thiểu 300 ms cho `POST /request-password-reset` (cùng cơ chế `minResponseTime` như đăng ký ở mục 6.4). Số đo sandbox (PGlite trong bộ nhớ, 30 request/nhánh): p95 có tài khoản 11,7 ms, không có tài khoản 5,3 ms. 300 ms là giá trị khởi điểm của thiết kế, không phải số đo (sandbox không có độ trễ DB thật), **phải đo lại trên server thật**.
+Đã có CAPTCHA (AUTH-12, mục 6.2). Thời gian phản hồi giữa email có/không có tài khoản **đã làm đều ở AUTH-16**: thời gian tối thiểu 300 ms cho `POST /request-password-reset` (cùng cơ chế `minResponseTime` như đăng ký ở mục 6.4). Số đo sandbox (PGlite trong bộ nhớ, 30 request/nhánh): p95 có tài khoản 11,7 ms, không có tài khoản 5,3 ms. 300 ms là giá trị khởi điểm của thiết kế, không phải số đo (sandbox không có độ trễ DB thật), **phải đo lại trên server thật**.
 
-**Đánh đổi đã biết:** bất kỳ ai biết email của nạn nhân cũng dùng hết được 3 lượt xin link/giờ của email đó (trả 200 im lặng, nạn nhân không nhận được thư trong giờ đó). Đáng chú ý với AUTH-16 vì quên mật khẩu là đường mở khóa tài khoản bị khóa tạm: kẻ tấn công vừa khóa vừa chặn đường mở khóa. **Giữ nguyên đánh đổi này** (AUTH-16 không đổi): khóa tự hết sau 15 phút nên nạn nhân không bị chặn vĩnh viễn. Xem lại ở AUTH-12 (CAPTCHA làm việc tiêu hết lượt tốn công hơn).
+**Đánh đổi đã biết:** bất kỳ ai biết email của nạn nhân cũng dùng hết được 3 lượt xin link/giờ của email đó (trả 200 im lặng, nạn nhân không nhận được thư trong giờ đó). Đáng chú ý với AUTH-16 vì quên mật khẩu là đường mở khóa tài khoản bị khóa tạm: kẻ tấn công vừa khóa vừa chặn đường mở khóa. **Giữ nguyên đánh đổi này** (AUTH-16 không đổi): khóa tự hết sau 15 phút nên nạn nhân không bị chặn vĩnh viễn. Xem lại ở AUTH-12: vẫn giữ, nhưng giờ mỗi lượt xin link cần một token Turnstile, nên đốt hết lượt của nạn nhân phải qua CAPTCHA chứ không còn là một vòng lặp `curl`.
 
 ### 7.3 Email
 
@@ -624,4 +627,5 @@ UI tuân theo [design system](../design/DESIGN.md): dùng component trong `share
 | 22/11/2026 | Bản đề xuất đầu tiên |
 | 30/11/2026 | Sau đợt đăng ký: pin Better Auth 1.7.29; ghi các chỗ lệch (token xác minh là JWT, `POST verify-email-with-password` có nhập lại mật khẩu, link dùng `#`, HIBP tự viết fail-open, rate limit đăng ký 20/giờ/IP, header `x-tox-client-ip`); tạm chốt mật khẩu 12 ký tự + Argon2id kèm số đo |
 | 30/11/2026 | Sau review: đăng ký lại thay tên/xóa ảnh, kiểm tra tên `INVALID_NAME`, `CORS_ORIGIN` bắt buộc ở production, `HIBP_ENABLED` vào bảng biến môi trường, ghi việc để lại cho AUTH-16 |
+| 02/12/2026 | AUTH-12: CAPTCHA Turnstile cho đăng ký, đăng nhập (mọi lần, thay "từ lần sai thứ 5"), xin link đặt lại; mục 6.2 ghi cách làm thực tế và mã lỗi; sơ đồ 3.1, bảng 3.3, biến môi trường; rate limit đăng ký giữ 20/giờ/IP; CSP để AUTH-51 |
 | 02/12/2026 | AUTH-16: khóa tạm theo email (chờ tăng dần từ lần sai thứ 5, khóa 15 phút lần thứ 10, báo rõ trạng thái khóa nên sửa mục 3.2; sơ đồ 3.1); thời gian phản hồi tối thiểu cho đăng ký (1000 ms) và quên mật khẩu (300 ms) kèm số đo sandbox. Chưa làm: CAPTCHA (AUTH-12); bộ đếm trong bộ nhớ (Redis ở AUTH-52) |

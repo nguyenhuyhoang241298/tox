@@ -43,8 +43,8 @@ Chặn bot ở ba endpoint dễ bị lạm dụng: tạo tài khoản rác (`/si
   `deploy/backend.env.example`.
 - Plugin chạy ở `onRequest`, trước before hook, nên CAPTCHA sai **không** bị tính là lần đăng nhập
   sai (không ảnh hưởng bộ đếm AUTH-16). Test phải khẳng định điều này.
-- Phản hồi lỗi của plugin (giữ nguyên, web tự dịch): 400 `MISSING_CAPTCHA_RESPONSE`, 403
-  `CAPTCHA_VERIFICATION_FAILED`, 500 `UNKNOWN_ERROR` (Cloudflare lỗi/hết giờ).
+- Phản hồi lỗi của plugin (giữ nguyên, web tự dịch): 400 `MISSING_RESPONSE`, 403
+  `VERIFICATION_FAILED`, 500 `UNKNOWN_ERROR` (Cloudflare lỗi/hết giờ).
 - Ngưỡng rate limit giữ nguyên, kể cả đăng ký 20/giờ/IP: lớp học dùng chung IP vẫn cần chỗ, còn
   việc chặn bot giờ do Turnstile lo. *(Quyết định của Claude; sửa câu "siết lại khi có Turnstile" trong tài liệu.)*
 

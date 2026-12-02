@@ -11,7 +11,9 @@
   `useResendVerificationEmail`, `throwIfAuthError`, `AuthApiError`,
   `RATE_LIMITED_MESSAGE`, `StatusPanel`, `PasswordStrengthMeter`, `toAuthErrorMessage` /
   `isRateLimited`, `newPasswordSchema`, `PASSWORD_ERROR_MESSAGES`, `AuthPageShell` (auth page
-  layout: logo + card), `NewPasswordField`, `useHashToken`. Check `shared/` before writing
+  layout: logo + card), `NewPasswordField`, `useHashToken`, `useCaptcha` (Turnstile token; `submit()` sends it and resets the widget),
+  `CaptchaField`, `captchaHeaders`, `toCaptchaErrorMessage`, `CAPTCHA_PENDING_LABEL`; test helpers in
+  `shared/lib/testing` (`captchaFormContract`, `turnstileMock`). Check `shared/` before writing
   something new.
 - Every API call goes through a TanStack Query `useMutation`/`useQuery`; never call `authClient`
   or `fetch` from a click handler with ad-hoc `useState` loading flags. Disable the triggering
