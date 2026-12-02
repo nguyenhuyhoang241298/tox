@@ -117,3 +117,13 @@ export async function latestResetToken(send: MockInstance<Mailer["send"]>, email
 	if (!token) throw new Error(`Không có token đặt lại cho ${email}`);
 	return token;
 }
+
+export const CHANGE_PASSWORD = "/api/v1/auth/change-password";
+
+/** Đổi mật khẩu khi đang đăng nhập (`cookie` = cookie phiên, `null` = không đăng nhập). Không cần CAPTCHA. */
+export async function changePassword(ip: string, cookie: string | null, body: Record<string, unknown>) {
+	const { app } = await import("@/server");
+	const req = request(app).post(CHANGE_PASSWORD).set("Origin", ORIGIN).set("X-Forwarded-For", ip);
+	if (cookie) req.set("Cookie", cookie);
+	return req.send(body);
+}

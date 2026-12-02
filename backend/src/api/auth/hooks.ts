@@ -1,7 +1,14 @@
-import { APIError, createAuthMiddleware, createEmailVerificationToken, isAPIError } from "better-auth/api";
+import {
+	APIError,
+	createAuthMiddleware,
+	createEmailVerificationToken,
+	getSessionFromCtx,
+	isAPIError,
+} from "better-auth/api";
 import { and, eq } from "drizzle-orm";
 import pino from "pino";
-import { buildVerifyUrl, verifyEmailMessage } from "@/api/auth/emails";
+import { changePasswordThrottle } from "@/api/auth/changePasswordThrottle";
+import { buildVerifyUrl, passwordChangedMessage, verifyEmailMessage } from "@/api/auth/emails";
 import { assertPasswordAllowed, hashPassword } from "@/api/auth/password";
 import { pendingResetPasswords, RESET_PASSWORD_PREFIX, resetRequestLimiter } from "@/api/auth/resetPassword";
 import { type SignInOutcome, signInThrottle } from "@/api/auth/signInThrottle";
@@ -23,6 +30,7 @@ const REQUEST_RESET_RESPONSE = {
 };
 const RESET_PASSWORD_PATH = "/reset-password";
 const RESET_PASSWORD_GET_PREFIX = "/reset-password/";
+const CHANGE_PASSWORD_PATH = "/change-password";
 const MIN_PASSWORD_LENGTH = 12;
 const MAX_PASSWORD_LENGTH = 128;
 const MAX_NAME_LENGTH = 100;
@@ -65,6 +73,9 @@ const pendingReplaces = new WeakMap<object, PendingPasswordReplace>();
  */
 const pendingSignIns = new WeakMap<object, string>();
 
+/** User của lần đổi mật khẩu đã giữ chỗ trong `changePasswordThrottle`, chuyển từ before hook sang after hook. */
+const pendingChangePasswords = new WeakMap<object, { userId: string; email: string; name: string }>();
+
 /** Chuỗi có thể là email (≤ 254 ký tự, có "@"). Chỉ lọc thô trước khi Better Auth kiểm tra body. */
 function isPlausibleEmail(value: unknown): value is string {
 	return typeof value === "string" && value.length <= MAX_EMAIL_LENGTH && value.includes("@");
@@ -90,8 +101,52 @@ export const authBeforeHook = createAuthMiddleware(async (ctx) => {
 	if (ctx.path === REQUEST_RESET_PATH) return beforeRequestReset(ctx);
 	if (ctx.method === "POST" && ctx.path === RESET_PASSWORD_PATH) return beforeResetPassword(ctx);
 	if (ctx.method === "POST" && ctx.path === SIGN_IN_PATH) return beforeSignIn(ctx);
+	if (ctx.method === "POST" && ctx.path === CHANGE_PASSWORD_PATH) return beforeChangePassword(ctx);
 	if (ctx.path === SIGN_UP_PATH) return beforeSignUp(ctx);
 });
+
+/**
+ * Siết `/change-password` của Better Auth:
+ * - giới hạn nhập sai mật khẩu hiện tại theo user (5 lần/15 phút, `changePasswordThrottle`), bị chặn thì 429
+ *   `CHANGE_PASSWORD_THROTTLED` và không so mật khẩu;
+ * - mật khẩu mới qua cùng chính sách như đăng ký/đặt lại (blocklist, trùng email, HIBP), vi phạm thì không tính là sai;
+ * - luôn thu hồi các phiên khác: ghi đè `revokeOtherSessions` của client (Better Auth gộp `context` mà before hook
+ *   trả về vào context của endpoint, xem `runBeforeHooks`).
+ * Không có phiên thì để endpoint tự trả 401.
+ */
+async function beforeChangePassword(ctx: HookContext) {
+	const session = await getSessionFromCtx(ctx);
+	if (!session) return;
+	const { id: userId, email, name } = session.user;
+	const result = changePasswordThrottle.begin(userId);
+	if (result.blocked) {
+		const { retryAfter } = result;
+		logger.warn({ userId, retryAfter }, "Đổi mật khẩu bị chặn do nhập sai mật khẩu hiện tại nhiều lần");
+		throw new APIError(
+			"TOO_MANY_REQUESTS",
+			{ code: "CHANGE_PASSWORD_THROTTLED", message: "Too many wrong current password attempts", retryAfter },
+			{ "Retry-After": String(retryAfter) },
+		);
+	}
+	pendingChangePasswords.set(ctx.context, { userId, email, name });
+
+	const body = (ctx.body ?? {}) as Record<string, unknown>;
+	const { newPassword } = body;
+	if (
+		typeof newPassword === "string" &&
+		newPassword.length >= MIN_PASSWORD_LENGTH &&
+		newPassword.length <= MAX_PASSWORD_LENGTH
+	) {
+		try {
+			await assertPasswordAllowed(newPassword, email);
+		} catch (err) {
+			pendingChangePasswords.delete(ctx.context);
+			changePasswordThrottle.end(userId, "aborted");
+			throw err;
+		}
+	}
+	return { context: { body: { ...body, revokeOtherSessions: true } } };
+}
 
 /**
  * Áp chính sách mật khẩu + HIBP cho mật khẩu mới của /reset-password, trước khi Better Auth tiêu thụ token.
@@ -184,8 +239,28 @@ async function beforeSignUp(ctx: HookContext) {
 /** Chạy sau mọi endpoint, phân nhánh theo đường dẫn như `authBeforeHook`. */
 export const authAfterHook = createAuthMiddleware(async (ctx) => {
 	if (ctx.path === SIGN_IN_PATH) return afterSignIn(ctx);
+	if (ctx.path === CHANGE_PASSWORD_PATH) return afterChangePassword(ctx);
 	if (ctx.path === SIGN_UP_PATH) return afterSignUp(ctx);
 });
+
+/**
+ * Kết thúc lần đổi mật khẩu đã giữ chỗ: sai mật khẩu hiện tại (INVALID_PASSWORD) tính là sai; lỗi khác không tính;
+ * đổi được thì xóa bộ đếm, mở khóa đăng nhập theo email (chủ tài khoản vừa chứng minh biết mật khẩu) và gửi thư báo.
+ */
+function afterChangePassword(ctx: HookContext) {
+	const pending = pendingChangePasswords.get(ctx.context);
+	if (!pending) return;
+	pendingChangePasswords.delete(ctx.context);
+	const returned = ctx.context.returned;
+	if (isAPIError(returned)) {
+		const code = (returned.body as { code?: unknown } | undefined)?.code;
+		changePasswordThrottle.end(pending.userId, code === "INVALID_PASSWORD" ? "failure" : "aborted");
+		return;
+	}
+	changePasswordThrottle.end(pending.userId, "success");
+	signInThrottle.clear(pending.email);
+	sendInBackground(passwordChangedMessage(pending));
+}
 
 /**
  * Kết thúc lần thử đã giữ chỗ ở `beforeSignIn`: sai email/mật khẩu tính là sai; đăng nhập được hoặc đúng mật khẩu
