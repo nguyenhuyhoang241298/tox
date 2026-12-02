@@ -1,13 +1,16 @@
-import { createBrowserRouter, type RouteObject } from 'react-router'
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { ComingSoonPage } from '@/pages/coming-soon'
 import { ForgotPasswordPage } from '@/pages/forgot-password'
 import { LoginPage } from '@/pages/login'
 import { RegisterPage } from '@/pages/register'
 import { ResetPasswordPage } from '@/pages/reset-password'
+import { SETTINGS_SECTIONS, SettingsLayout } from '@/pages/settings'
+import { SecuritySettingsPage } from '@/pages/settings-security'
 import { VerifyEmailPage } from '@/pages/verify-email'
 import { ROUTES } from '@/shared/config'
 import { AppLayout } from './app-layout'
 import { GuestOnly } from './guest-only'
+import { RequireAuth } from './require-auth'
 import { RootPage } from './root-page'
 
 /**
@@ -66,7 +69,7 @@ const COMING_SOON: {
   },
 ]
 
-const routes: RouteObject[] = [
+export const routes: RouteObject[] = [
   {
     // Khung có sidebar khi đã đăng nhập; khách thấy trang trơn (landing, trang "sắp ra mắt")
     element: <AppLayout />,
@@ -76,6 +79,22 @@ const routes: RouteObject[] = [
         path,
         element: <ComingSoonPage {...props} />,
       })),
+      {
+        // Mục mới: thêm vào SETTINGS_SECTIONS (src/pages/settings/config/sections.ts) và một route con ở đây
+        path: ROUTES.settings,
+        element: (
+          <RequireAuth>
+            <SettingsLayout />
+          </RequireAuth>
+        ),
+        children: [
+          {
+            index: true,
+            element: <Navigate to={SETTINGS_SECTIONS[0].path} replace />,
+          },
+          { path: 'security', element: <SecuritySettingsPage /> },
+        ],
+      },
     ],
   },
   {
