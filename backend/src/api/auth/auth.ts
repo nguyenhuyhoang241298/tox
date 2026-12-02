@@ -4,6 +4,7 @@ import { captcha } from "better-auth/plugins/captcha";
 import { captchaOptions } from "@/api/auth/captcha";
 import { CLIENT_IP_HEADER } from "@/api/auth/clientIp";
 import { buildVerifyUrl, signupAttemptMessage, verifyEmailMessage } from "@/api/auth/emails";
+import { googleSocialProviders, stripGoogleTokens, validateGoogleUserInfo } from "@/api/auth/google";
 import { authAfterHook, authBeforeHook, VERIFY_EMAIL_EXPIRES_IN } from "@/api/auth/hooks";
 import { hashPassword, verifyPassword } from "@/api/auth/password";
 import {
@@ -55,6 +56,26 @@ export const auth = betterAuth({
 			}
 		},
 	},
+	// Đăng nhập bằng Google (AUTH-31). Chỉ bật khi có GOOGLE_CLIENT_ID/SECRET (production bắt buộc có)
+	socialProviders: googleSocialProviders(env),
+	account: {
+		// Không cập nhật token mỗi lần đăng nhập (TOX không lưu token Google, xem stripGoogleTokens)
+		updateAccountOnSignIn: false,
+		// Liên kết tự động (AUTH-32, docs/architecture/auth.md mục 4.3). KHÔNG đưa "google" vào trustedProviders:
+		// provider được tin thì Better Auth bỏ qua email_verified khi tự liên kết. Quy tắc @gmail.com/hd nằm ở
+		// validateGoogleUserInfo.
+		accountLinking: {
+			enabled: true,
+			requireLocalEmailVerified: true,
+			allowDifferentEmails: false,
+		},
+	},
+	user: { validateUserInfo: validateGoogleUserInfo },
+	databaseHooks: {
+		account: { create: { before: stripGoogleTokens }, update: { before: stripGoogleTokens } },
+	},
+	// Lỗi OAuth không biết trang nào bắt đầu (thiếu/sai state) thì về trang đăng nhập của web, không về trang lỗi của API
+	onAPIError: { errorURL: `${env.CORS_ORIGIN}/login` },
 	emailVerification: {
 		sendOnSignUp: true,
 		expiresIn: VERIFY_EMAIL_EXPIRES_IN,
@@ -85,6 +106,8 @@ export const auth = betterAuth({
 			"/reset-password": { window: 900, max: 10 },
 			// Thay mặc định 3 lần/10 giây của Better Auth; chặn theo user (nhập sai mật khẩu hiện tại) ở hooks.ts
 			"/change-password": { window: 900, max: 10 },
+			// Thay mặc định 3 lần/10 giây của mọi đường /sign-in*: bắt đầu luồng Google chỉ tạo state, lớp học dùng chung IP
+			"/sign-in/social": { window: 60, max: 30 },
 		},
 	},
 	hooks: { before: authBeforeHook, after: authAfterHook },

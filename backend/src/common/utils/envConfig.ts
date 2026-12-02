@@ -71,6 +71,11 @@ export const envSchema = z
 		// Secret của Cloudflare Turnstile (CAPTCHA). Bắt buộc khi NODE_ENV=production;
 		// dev/test mặc định là secret test luôn pass của Cloudflare
 		TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
+
+		// OAuth client "Web application" của Google Cloud Console (AUTH-30). Bắt buộc khi NODE_ENV=production;
+		// dev/test để trống cả hai thì không bật đăng nhập Google
+		GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+		GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
 	})
 	.superRefine((e, ctx) => {
 		if (e.NODE_ENV === "production" && !e.CORS_ORIGIN) {
@@ -81,7 +86,13 @@ export const envSchema = z
 			});
 		}
 		if (e.NODE_ENV === "production") {
-			for (const key of ["RESEND_API_KEY", "MAIL_FROM", "TURNSTILE_SECRET_KEY"] as const) {
+			for (const key of [
+				"RESEND_API_KEY",
+				"MAIL_FROM",
+				"TURNSTILE_SECRET_KEY",
+				"GOOGLE_CLIENT_ID",
+				"GOOGLE_CLIENT_SECRET",
+			] as const) {
 				if (!e[key]) {
 					ctx.addIssue({
 						code: z.ZodIssueCode.custom,
@@ -90,6 +101,15 @@ export const envSchema = z
 					});
 				}
 			}
+		}
+		// Chỉ có một trong hai biến Google thì gần như chắc chắn là cấu hình sai: báo ngay thay vì lặng lẽ tắt Google
+		if (!e.GOOGLE_CLIENT_ID !== !e.GOOGLE_CLIENT_SECRET) {
+			const missing = e.GOOGLE_CLIENT_ID ? "GOOGLE_CLIENT_SECRET" : "GOOGLE_CLIENT_ID";
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: [missing],
+				message: "GOOGLE_CLIENT_ID và GOOGLE_CLIENT_SECRET phải đặt cùng nhau",
+			});
 		}
 	})
 	.transform((e) => ({

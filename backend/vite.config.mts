@@ -13,6 +13,9 @@ export default defineConfig({
 			BETTER_AUTH_URL: "http://localhost:8080",
 			TRUST_PROXY: "1",
 			HIBP_ENABLED: "false",
+			// Bật provider Google trong test; endpoint token của Google được giả lập (src/test/googleStub.ts)
+			GOOGLE_CLIENT_ID: "test-client-id.apps.googleusercontent.com",
+			GOOGLE_CLIENT_SECRET: "test-google-secret",
 		},
 		globals: true,
 		restoreMocks: true,

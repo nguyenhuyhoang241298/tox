@@ -158,9 +158,9 @@ describe("đặt lại mật khẩu", () => {
 	it("tài khoản chưa có mật khẩu đặt được mật khẩu lần đầu", async () => {
 		const ip = "203.0.113.47";
 		const email = "r-nopass@example.com";
-		const { auth } = await import("@/api/auth/auth");
-		const { internalAdapter } = await auth.$context;
-		await internalAdapter.createUser({ name: "Binh", email, emailVerified: true }, { method: "email-password" });
+		// Như tài khoản chỉ có Google. Ghi thẳng DB: internalAdapter.createUser ngoài request bị validateUserInfo chặn
+		const { db } = await import("@/db");
+		await db.insert(user).values({ name: "Binh", email, emailVerified: true });
 		await requestReset(ip, email);
 		const token = await latestResetToken(send, email);
 

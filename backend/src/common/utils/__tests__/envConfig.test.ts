@@ -13,6 +13,8 @@ const prod = {
 	RESEND_API_KEY: "re_test",
 	MAIL_FROM: "TOX <no-reply@mail.tox.io.vn>",
 	TURNSTILE_SECRET_KEY: "0x-secret",
+	GOOGLE_CLIENT_ID: "123.apps.googleusercontent.com",
+	GOOGLE_CLIENT_SECRET: "GOCSPX-secret",
 };
 
 function issuePaths(input: Record<string, unknown>) {
@@ -80,5 +82,24 @@ describe("envSchema TURNSTILE_SECRET_KEY", () => {
 
 	it("keeps the configured secret", () => {
 		expect(envSchema.parse(prod).TURNSTILE_SECRET_KEY).toBe("0x-secret");
+	});
+});
+
+describe("envSchema Google", () => {
+	it("production thiếu GOOGLE_CLIENT_ID hoặc GOOGLE_CLIENT_SECRET thì lỗi đúng biến", () => {
+		const { GOOGLE_CLIENT_ID: _i, ...noId } = prod;
+		const { GOOGLE_CLIENT_SECRET: _s, ...noSecret } = prod;
+		expect(issuePaths(noId)).toContain("GOOGLE_CLIENT_ID");
+		expect(issuePaths(noSecret)).toContain("GOOGLE_CLIENT_SECRET");
+	});
+
+	it("ngoài production không đặt cả hai thì hợp lệ (tắt Google)", () => {
+		expect(issuePaths({ ...base, NODE_ENV: "development" })).toEqual([]);
+		expect(issuePaths({ ...base, NODE_ENV: "test" })).toEqual([]);
+	});
+
+	it("chỉ đặt một trong hai thì lỗi, kể cả ngoài production", () => {
+		expect(issuePaths({ ...base, NODE_ENV: "development", GOOGLE_CLIENT_ID: "x" })).toEqual(["GOOGLE_CLIENT_SECRET"]);
+		expect(issuePaths({ ...base, NODE_ENV: "test", GOOGLE_CLIENT_SECRET: "x" })).toEqual(["GOOGLE_CLIENT_ID"]);
 	});
 });
