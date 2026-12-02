@@ -74,7 +74,7 @@ const pendingReplaces = new WeakMap<object, PendingPasswordReplace>();
 const pendingSignIns = new WeakMap<object, string>();
 
 /** User của lần đổi mật khẩu đã giữ chỗ trong `changePasswordThrottle`, chuyển từ before hook sang after hook. */
-const pendingChangePasswords = new WeakMap<object, { userId: string; email: string; name: string }>();
+const pendingChangePasswords = new WeakMap<object, { userId: string; attempt: number; email: string; name: string }>();
 
 /** Chuỗi có thể là email (≤ 254 ký tự, có "@"). Chỉ lọc thô trước khi Better Auth kiểm tra body. */
 function isPlausibleEmail(value: unknown): value is string {
@@ -128,7 +128,8 @@ async function beforeChangePassword(ctx: HookContext) {
 			{ "Retry-After": String(retryAfter) },
 		);
 	}
-	pendingChangePasswords.set(ctx.context, { userId, email, name });
+	const { attempt } = result;
+	pendingChangePasswords.set(ctx.context, { userId, attempt, email, name });
 
 	const body = (ctx.body ?? {}) as Record<string, unknown>;
 	const { newPassword } = body;
@@ -141,7 +142,7 @@ async function beforeChangePassword(ctx: HookContext) {
 			await assertPasswordAllowed(newPassword, email);
 		} catch (err) {
 			pendingChangePasswords.delete(ctx.context);
-			changePasswordThrottle.end(userId, "aborted");
+			changePasswordThrottle.end(userId, attempt, "aborted");
 			throw err;
 		}
 	}
@@ -254,10 +255,10 @@ function afterChangePassword(ctx: HookContext) {
 	const returned = ctx.context.returned;
 	if (isAPIError(returned)) {
 		const code = (returned.body as { code?: unknown } | undefined)?.code;
-		changePasswordThrottle.end(pending.userId, code === "INVALID_PASSWORD" ? "failure" : "aborted");
+		changePasswordThrottle.end(pending.userId, pending.attempt, code === "INVALID_PASSWORD" ? "failure" : "aborted");
 		return;
 	}
-	changePasswordThrottle.end(pending.userId, "success");
+	changePasswordThrottle.end(pending.userId, pending.attempt, "success");
 	signInThrottle.clear(pending.email);
 	sendInBackground(passwordChangedMessage(pending));
 }

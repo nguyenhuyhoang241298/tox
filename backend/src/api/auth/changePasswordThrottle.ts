@@ -1,12 +1,13 @@
 export type ChangePasswordOutcome = "failure" | "success" | "aborted";
 
-export type ChangePasswordBegin = { blocked: false } | { blocked: true; retryAfter: number };
+/** `attempt`: mã của lần đã giữ chỗ, truyền lại cho `end` để nhả đúng lần đó. */
+export type ChangePasswordBegin = { blocked: false; attempt: number } | { blocked: true; retryAfter: number };
 
 export interface ChangePasswordThrottle {
 	/** Kiểm tra và giữ chỗ một lần đổi mật khẩu. Bị chặn thì không giữ chỗ. */
 	begin(userId: string): ChangePasswordBegin;
-	/** Kết thúc lần đã giữ chỗ: sai mật khẩu hiện tại (`failure`), đổi được (`success`) hoặc lỗi khác (`aborted`). */
-	end(userId: string, outcome: ChangePasswordOutcome): void;
+	/** Kết thúc lần `attempt` đã giữ chỗ: sai mật khẩu hiện tại (`failure`), đổi được (`success`) hoặc lỗi khác (`aborted`). */
+	end(userId: string, attempt: number, outcome: ChangePasswordOutcome): void;
 	/** Xóa hẳn bộ đếm của user. */
 	clear(userId: string): void;
 }
@@ -14,8 +15,8 @@ export interface ChangePasswordThrottle {
 interface Entry {
 	/** Mốc các lần sai còn trong cửa sổ, cũ nhất ở đầu. */
 	failures: number[];
-	/** Mốc `begin` của các lần đang chạy, cũ nhất ở đầu. */
-	inFlight: number[];
+	/** Các lần đang chạy (mã + mốc `begin`), cũ nhất ở đầu. */
+	inFlight: { attempt: number; at: number }[];
 }
 
 const WINDOW_MS = 15 * 60_000;
@@ -39,13 +40,15 @@ export function createChangePasswordThrottle({
 } = {}): ChangePasswordThrottle {
 	// Map giữ thứ tự chèn: entry cũ nhất ở đầu
 	const entries = new Map<string, Entry>();
+	let nextAttempt = 1;
 
 	/** Bỏ mốc quá hạn; xóa entry rỗng. Trả entry còn hiệu lực. */
 	function refresh(userId: string, t: number): Entry | undefined {
 		const entry = entries.get(userId);
 		if (!entry) return undefined;
 		while (entry.failures.length > 0 && t - (entry.failures[0] as number) > WINDOW_MS) entry.failures.shift();
-		while (entry.inFlight.length > 0 && t - (entry.inFlight[0] as number) >= inFlightTtlMs) entry.inFlight.shift();
+		while (entry.inFlight.length > 0 && t - (entry.inFlight[0] as { at: number }).at >= inFlightTtlMs)
+			entry.inFlight.shift();
 		if (entry.failures.length === 0 && entry.inFlight.length === 0) {
 			entries.delete(userId);
 			return undefined;
@@ -75,19 +78,20 @@ export function createChangePasswordThrottle({
 						: Math.max(1, Math.ceil((oldestFailure + WINDOW_MS - t) / 1000));
 				return { blocked: true, retryAfter };
 			}
-			(entry ?? create(userId)).inFlight.push(t);
-			return { blocked: false };
+			const attempt = nextAttempt++;
+			(entry ?? create(userId)).inFlight.push({ attempt, at: t });
+			return { blocked: false, attempt };
 		},
 
-		end(userId, outcome) {
+		end(userId, attempt, outcome) {
 			const t = now();
 			if (outcome === "success") {
 				entries.delete(userId);
 				return;
 			}
 			const entry = refresh(userId, t);
-			// Mốc in-flight đã hết hạn thì không còn gì để trừ
-			entry?.inFlight.shift();
+			// Chỉ nhả đúng lần này; lần đã hết hạn thì không còn gì để nhả (không đụng tới lần khác đang chạy)
+			if (entry) entry.inFlight = entry.inFlight.filter((f) => f.attempt !== attempt);
 			if (outcome === "failure") (entry ?? create(userId)).failures.push(t);
 			else refresh(userId, t);
 		},

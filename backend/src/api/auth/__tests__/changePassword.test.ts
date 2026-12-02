@@ -154,6 +154,36 @@ describe("đổi mật khẩu", () => {
 		expect(other.status).toBe(200);
 	});
 
+	it("6 request sai gửi song song: tối đa 5 lần được so mật khẩu", async () => {
+		const email = "cp-parallel@example.com";
+		const cookie = await signedInUser("203.0.113.70", email);
+
+		const responses = await Promise.all(
+			Array.from({ length: 6 }, (_, i) =>
+				changePassword(`198.51.100.${i + 40}`, cookie, {
+					currentPassword: WRONG_PASSWORD,
+					newPassword: NEW_PASSWORD,
+				}),
+			),
+		);
+
+		const statuses = responses.map((r) => r.status);
+		expect(statuses.filter((s) => s === 400).length).toBeLessThanOrEqual(5);
+		expect(statuses).toContain(429);
+	});
+
+	it("không gửi revokeOtherSessions vẫn thu hồi phiên khác", async () => {
+		const ip = "203.0.113.71";
+		const email = "cp-omit-revoke@example.com";
+		const cookieA = await signedInUser(ip, email);
+		const cookieB = sessionCookie(await signIn(ip, { email, password: OLD_PASSWORD }));
+
+		const res = await changePassword(ip, cookieA, { currentPassword: OLD_PASSWORD, newPassword: NEW_PASSWORD });
+
+		expect(res.status).toBe(200);
+		expect((await sessionOf(cookieB)).body).toBeNull();
+	});
+
 	it("vi phạm chính sách không tính là sai", async () => {
 		const email = "cp-policy-count@example.com";
 		const cookie = await signedInUser("203.0.113.68", email);
