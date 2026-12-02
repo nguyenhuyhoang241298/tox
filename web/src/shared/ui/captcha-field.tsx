@@ -5,7 +5,7 @@ import { FormAlert } from './form-alert'
 
 /**
  * Widget Cloudflare Turnstile của form. Bình thường không hiện gì (`interaction-only`),
- * chỉ hiện ô tick khi Cloudflare cần; token hết hạn thì tự lấy lại.
+ * chỉ hiện ô tick khi Cloudflare cần; token hết hạn thì `useCaptcha` xin token mới.
  */
 export function CaptchaField({ captcha }: { captcha: Captcha }) {
   return (
@@ -17,10 +17,12 @@ export function CaptchaField({ captcha }: { captcha: Captcha }) {
         siteKey={env.VITE_TURNSTILE_SITE_KEY}
         options={{
           appearance: 'interaction-only',
-          refreshExpired: 'auto',
+          refreshExpired: 'manual',
           language: 'vi',
           size: 'flexible',
         }}
+        // Script của Cloudflare bị chặn: thư viện chỉ báo lỗi khi có scriptOptions.onError
+        scriptOptions={{ onError: captcha.widget.onError }}
         {...captcha.widget}
       />
     </>

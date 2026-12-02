@@ -14,7 +14,10 @@ import type {
   TurnstileProps,
 } from '@marsidev/react-turnstile'
 
-type Callbacks = Pick<TurnstileProps, 'onSuccess' | 'onExpire' | 'onError'>
+type Callbacks = Pick<
+  TurnstileProps,
+  'onSuccess' | 'onExpire' | 'onError' | 'onWidgetLoad'
+>
 
 let current: Callbacks = {}
 let issued = 0
@@ -74,6 +77,8 @@ export const Turnstile = forwardRef<
   useEffect(() => {
     if (mounted.current) return
     mounted.current = true
+    // Như widget thật: báo đã tải xong rồi mới giải
+    current.onWidgetLoad?.('mock-widget')
     if (turnstileMock.autoSolve) turnstileMock.solve()
   }, [])
   return <div data-testid="turnstile" />

@@ -25,7 +25,6 @@ test('passes the test site key and interaction-only options', () => {
   expect(turnstileMock.lastProps?.siteKey).toBe('1x00000000000000000000AA')
   expect(turnstileMock.lastProps?.options).toMatchObject({
     appearance: 'interaction-only',
-    refreshExpired: 'auto',
     language: 'vi',
   })
 })
@@ -34,4 +33,18 @@ test('solving through the widget sets the token', () => {
   const { result } = renderHook(() => useCaptcha())
   render(<CaptchaField captcha={result.current} />)
   expect(result.current.token).toBe('test-captcha-token-1')
+})
+
+test('a blocked Cloudflare script shows the load-failed alert', () => {
+  turnstileMock.autoSolve = false
+  render(<Harness />)
+  act(() => turnstileMock.lastProps?.scriptOptions?.onError?.())
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    CAPTCHA_LOAD_FAILED_MESSAGE,
+  )
+})
+
+test('expired tokens are refreshed by us, not by the widget', () => {
+  render(<Harness />)
+  expect(turnstileMock.lastProps?.options?.refreshExpired).toBe('manual')
 })
