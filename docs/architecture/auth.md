@@ -466,6 +466,10 @@ sequenceDiagram
 
 - Web: trang `/settings/security`, khối "Đổi mật khẩu" (`features/change-password`): mật khẩu hiện tại + mật khẩu mới
   (thanh đo độ mạnh, không có ô nhập lại), chặn phía client khi mật khẩu mới trùng mật khẩu hiện tại. Không CAPTCHA.
+  Ô mật khẩu hiện tại **không cho tự điền** (`autocomplete="off"`, thuộc tính bỏ qua của 1Password/LastPass/Bitwarden,
+  không có ô username ẩn) để người khác ngồi ở máy đang đăng nhập sẵn không đổi được mật khẩu nhờ trình duyệt điền hộ.
+  Đây là biện pháp phía trình duyệt, không chắc chắn: trình duyệt có thể bỏ qua `autocomplete="off"`, và người dùng vẫn
+  chọn được mật khẩu đã lưu từ danh sách gợi ý. Chặn triệt để cần xác nhận qua email (chưa làm).
   Thành công thì xóa form, báo "Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất.", người dùng ở lại trang.
 - Backend: endpoint `POST /api/v1/auth/change-password` của Better Auth, siết ở `beforeChangePassword` /
   `afterChangePassword` (`hooks.ts`):
