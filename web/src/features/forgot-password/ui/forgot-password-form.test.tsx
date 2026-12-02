@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { authClient } from '@/shared/api'
+import { captchaFormContract } from '@/shared/lib/testing'
 import { ForgotPasswordForm } from './forgot-password-form'
 
 vi.mock('@/shared/api', () => ({
@@ -44,7 +45,10 @@ test('sends the trimmed email and shows the generic message', async () => {
       'Nếu email này có tài khoản TOX, chúng tôi đã gửi link đặt lại mật khẩu. Link hết hạn sau 30 phút.',
     ),
   ).toBeVisible()
-  expect(request).toHaveBeenCalledWith({ email: 'lan@example.com' })
+  expect(request).toHaveBeenCalledWith({
+    email: 'lan@example.com',
+    fetchOptions: { headers: { 'x-captcha-response': 'test-captcha-token-1' } },
+  })
   expect(
     screen.getByRole('link', { name: 'Quay lại đăng nhập' }),
   ).toHaveAttribute('href', '/login')
@@ -102,4 +106,15 @@ test('a fast double click sends one request', async () => {
   await new Promise((resolve) => setTimeout(resolve, 20))
   expect(request).toHaveBeenCalledTimes(1)
   expect(screen.getByRole('button', { name: 'Đang gửi…' })).toBeDisabled()
+})
+
+captchaFormContract({
+  render: renderForm,
+  fill: async (user) => {
+    await user.type(screen.getByLabelText('Email'), 'lan@example.com')
+  },
+  submitLabel: 'Gửi link đặt lại',
+  api: request,
+  ok,
+  fail: fail,
 })

@@ -1,5 +1,5 @@
 import { act, render, renderHook, screen } from '@testing-library/react'
-import { turnstileMock } from '@/shared/config/turnstile-mock'
+import { turnstileMock } from '@/shared/lib/testing'
 import { CAPTCHA_LOAD_FAILED_MESSAGE, useCaptcha } from '@/shared/lib'
 import { CaptchaField } from './captcha-field'
 

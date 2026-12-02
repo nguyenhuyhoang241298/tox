@@ -2,6 +2,7 @@ import {
   PASSWORD_ERROR_MESSAGES,
   isRateLimited,
   RATE_LIMITED_MESSAGE,
+  toCaptchaErrorMessage,
   type AuthApiError,
 } from '@/shared/lib'
 
@@ -37,6 +38,8 @@ export function toSignUpErrorMessage(err: unknown): SignUpErrorMessage {
   const byCode =
     code && Object.hasOwn(BY_CODE, code) ? BY_CODE[code] : undefined
   if (byCode) return byCode
+  const captchaMessage = toCaptchaErrorMessage(err)
+  if (captchaMessage) return { field: null, message: captchaMessage }
   if (isRateLimited(err)) return RATE_LIMITED
   return GENERIC
 }

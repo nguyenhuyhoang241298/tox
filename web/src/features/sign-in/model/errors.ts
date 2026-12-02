@@ -1,5 +1,6 @@
 import {
   isRateLimited,
+  toCaptchaErrorMessage,
   RATE_LIMITED_MESSAGE,
   type AuthApiError,
 } from '@/shared/lib'
@@ -39,6 +40,8 @@ function statusOf(err: unknown): number | undefined {
 export function toSignInError(err: unknown): SignInErrorView {
   const status = statusOf(err)
   if (status === undefined) return { kind: 'message', message: NETWORK }
+  const captchaMessage = toCaptchaErrorMessage(err)
+  if (captchaMessage) return { kind: 'message', message: captchaMessage }
   if ((err as AuthApiError).code === 'EMAIL_NOT_VERIFIED')
     return { kind: 'unverified' }
   if (isRateLimited(err)) {

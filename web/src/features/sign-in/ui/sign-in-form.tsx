@@ -3,7 +3,15 @@ import { useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { ROUTES } from '@/shared/config'
-import { Button, FormAlert, FormField, Input, PasswordInput } from '@/shared/ui'
+import { CAPTCHA_PENDING_LABEL, useCaptcha } from '@/shared/lib'
+import {
+  Button,
+  CaptchaField,
+  FormAlert,
+  FormField,
+  Input,
+  PasswordInput,
+} from '@/shared/ui'
 import {
   lockedMessage,
   toSignInError,
@@ -32,6 +40,7 @@ export function SignInForm({ header, onSignedIn }: SignInFormProps) {
     defaultValues: { email: '', password: '' },
   })
   const signIn = useSignIn()
+  const captcha = useCaptcha()
   // Khóa nút từ lúc bấm (kể cả lúc đang kiểm tra dữ liệu) tới khi API trả về: tránh gửi 2 lần
   const busy = isSubmitting || signIn.isPending
   const [formError, setFormError] = useState<Exclude<
@@ -44,7 +53,9 @@ export function SignInForm({ header, onSignedIn }: SignInFormProps) {
     setFormError(null)
     setUnverifiedEmail(null)
     try {
-      await signIn.mutateAsync(values)
+      await captcha.submit((captchaToken) =>
+        signIn.mutateAsync({ ...values, captchaToken }),
+      )
     } catch (err) {
       const view = toSignInError(err)
       // Lỗi chung ở cấp form, không gắn vào ô nào: không gợi ý email hay mật khẩu sai
@@ -102,8 +113,13 @@ export function SignInForm({ header, onSignedIn }: SignInFormProps) {
         {unverifiedEmail && (
           <UnverifiedNotice key={unverifiedEmail} email={unverifiedEmail} />
         )}
-        <Button type="submit" disabled={busy}>
-          {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
+        <CaptchaField captcha={captcha} />
+        <Button type="submit" disabled={busy || !captcha.token}>
+          {busy
+            ? 'Đang đăng nhập…'
+            : captcha.token
+              ? 'Đăng nhập'
+              : CAPTCHA_PENDING_LABEL}
         </Button>
         <p className="text-body text-muted-foreground">
           Chưa có tài khoản?{' '}

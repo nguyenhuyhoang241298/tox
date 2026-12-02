@@ -4,8 +4,10 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { ROUTES } from '@/shared/config'
+import { CAPTCHA_PENDING_LABEL, useCaptcha } from '@/shared/lib'
 import {
   Button,
+  CaptchaField,
   CardDescription,
   CardHeader,
   FormAlert,
@@ -38,6 +40,7 @@ export function ForgotPasswordForm() {
     defaultValues: { email: '' },
   })
   const requestReset = useRequestPasswordReset()
+  const captcha = useCaptcha()
   // Khóa nút từ lúc bấm (kể cả lúc đang kiểm tra dữ liệu) tới khi API trả về: tránh gửi 2 lần
   const busy = isSubmitting || requestReset.isPending
   const [formError, setFormError] = useState<string | null>(null)
@@ -46,7 +49,9 @@ export function ForgotPasswordForm() {
   const onSubmit = handleSubmit(async ({ email }) => {
     setFormError(null)
     try {
-      await requestReset.mutateAsync(email)
+      await captcha.submit((captchaToken) =>
+        requestReset.mutateAsync({ email, captchaToken }),
+      )
       setSent(true)
     } catch (err) {
       setFormError(toForgotPasswordError(err))
@@ -81,8 +86,13 @@ export function ForgotPasswordForm() {
         <FormField id="email" label="Email" error={errors.email?.message}>
           <Input type="email" autoComplete="email" {...register('email')} />
         </FormField>
-        <Button type="submit" disabled={busy}>
-          {busy ? 'Đang gửi…' : 'Gửi link đặt lại'}
+        <CaptchaField captcha={captcha} />
+        <Button type="submit" disabled={busy || !captcha.token}>
+          {busy
+            ? 'Đang gửi…'
+            : captcha.token
+              ? 'Gửi link đặt lại'
+              : CAPTCHA_PENDING_LABEL}
         </Button>
         {backToLogin}
       </form>

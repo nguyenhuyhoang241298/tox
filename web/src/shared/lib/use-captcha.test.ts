@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import type { TurnstileInstance } from '@marsidev/react-turnstile'
-import { useCaptcha } from './use-captcha'
+import { CAPTCHA_PENDING_LABEL, useCaptcha } from './use-captcha'
 
 test('token is null until the widget solves, then set', () => {
   const { result } = renderHook(() => useCaptcha())
@@ -39,4 +39,47 @@ test('reset clears the token and resets the widget once', () => {
   act(() => result.current.reset())
   expect(result.current.token).toBeNull()
   expect(reset).toHaveBeenCalledTimes(1)
+})
+
+test('submit passes the current token and resets after success', async () => {
+  const { result } = renderHook(() => useCaptcha())
+  const reset = vi.fn()
+  result.current.widget.ref.current = { reset } as unknown as TurnstileInstance
+  act(() => result.current.widget.onSuccess('tok-a'))
+  const send = vi.fn().mockResolvedValue('ok')
+  await act(async () => {
+    await expect(result.current.submit(send)).resolves.toBe('ok')
+  })
+  expect(send).toHaveBeenCalledWith('tok-a')
+  expect(reset).toHaveBeenCalledTimes(1)
+  expect(result.current.token).toBeNull()
+})
+
+test('submit resets after a failure and rethrows', async () => {
+  const { result } = renderHook(() => useCaptcha())
+  const reset = vi.fn()
+  result.current.widget.ref.current = { reset } as unknown as TurnstileInstance
+  act(() => result.current.widget.onSuccess('tok-a'))
+  const boom = { status: 401 }
+  await act(async () => {
+    await expect(
+      result.current.submit(() => Promise.reject(boom)),
+    ).rejects.toBe(boom)
+  })
+  expect(reset).toHaveBeenCalledTimes(1)
+})
+
+test('submit without a token does not send', async () => {
+  const { result } = renderHook(() => useCaptcha())
+  const send = vi.fn()
+  await act(async () => {
+    await expect(result.current.submit(send)).rejects.toMatchObject({
+      code: 'MISSING_RESPONSE',
+    })
+  })
+  expect(send).not.toHaveBeenCalled()
+})
+
+test('pending label copy', () => {
+  expect(CAPTCHA_PENDING_LABEL).toBe('Đang kiểm tra bảo mật…')
 })
