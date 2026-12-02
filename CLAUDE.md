@@ -12,7 +12,10 @@
   `RATE_LIMITED_MESSAGE`, `StatusPanel`, `PasswordStrengthMeter`, `toAuthErrorMessage` /
   `isRateLimited`, `newPasswordSchema`, `PASSWORD_ERROR_MESSAGES`, `AuthPageShell` (auth page
   layout: logo + card), `NewPasswordField`, `useHashToken`, `useCaptcha` (Turnstile token; `submit()` sends it and resets the widget),
-  `CaptchaField`, `captchaHeaders`, `toCaptchaErrorMessage`, `CAPTCHA_PENDING_LABEL`; test helpers in
+  `CaptchaField`, `captchaHeaders`, `toCaptchaErrorMessage`, `CAPTCHA_PENDING_LABEL`, `FormAlert variant="success"`,
+  shadcn `Sidebar` (+ `Sheet`, `Tooltip`, `Separator`, `Skeleton`; add more with `pnpm dlx shadcn@latest add`, never
+  overwrite `button`/`input`), `useIsMobile`, `AppShell` (`widgets/app-shell`, menu in `MAIN_NAV`), settings sections
+  (`SETTINGS_SECTIONS` in `pages/settings`: new section = entry + page + child route); test helpers in
   `shared/lib/testing` (`captchaFormContract`, `turnstileMock`). Check `shared/` before writing
   something new.
 - Every API call goes through a TanStack Query `useMutation`/`useQuery`; never call `authClient`

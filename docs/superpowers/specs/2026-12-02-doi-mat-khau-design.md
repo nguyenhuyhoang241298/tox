@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | --- | --- |
 | Ngày | 02/12/2026 |
-| Trạng thái | Chờ duyệt |
+| Trạng thái | Đã duyệt, đã triển khai |
 | Thiết kế gốc | [docs/architecture/auth.md](../../architecture/auth.md) (mục 7 "Đổi mật khẩu khi đang đăng nhập", mục 9 cấu trúc code, mục 10 checklist) |
 | Task | [docs/tasks/auth.md](../../tasks/auth.md): AUTH-18 |
 

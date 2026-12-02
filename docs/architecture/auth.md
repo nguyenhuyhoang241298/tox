@@ -223,6 +223,7 @@ OWASP không đưa ngưỡng cố định. Đề xuất ban đầu, tinh chỉnh
 | `/verify-email-with-password` | 10 request/15 phút (đã triển khai) |
 | `/request-password-reset` | Đã triển khai: 10 request/IP/giờ và 3 request/email/giờ (vượt giới hạn theo email vẫn trả 200 cùng body, không tạo token, không gửi thư) |
 | `/reset-password` | 10 request/IP/15 phút (đã triển khai) |
+| `/change-password` | 10 request/IP/15 phút, thay mặc định 3 request/10 giây của Better Auth; cộng giới hạn nhập sai mật khẩu hiện tại theo user, xem mục 7.4 (AUTH-18) |
 
 **Khóa theo tài khoản (AUTH-16, đã triển khai):** `backend/src/api/auth/signInThrottle.ts`, gắn vào `beforeSignIn` / `authAfterHook` trong `hooks.ts`.
 
@@ -434,7 +435,7 @@ sequenceDiagram
 - Áp lại chính sách mật khẩu và HIBP cho mật khẩu mới.
 - Sau khi đặt lại: thu hồi mọi session, không tự đăng nhập, gửi email thông báo kèm cách liên hệ nếu không phải họ.
 - Tài khoản chỉ dùng Google/passkey: vẫn trả thông điệp chung; email gửi đi cho phép đặt mật khẩu lần đầu. Đây cũng là đường khôi phục khi mất passkey.
-- Đổi mật khẩu khi đang đăng nhập: yêu cầu mật khẩu hiện tại (hoặc fresh session), sau đó thu hồi các session khác.
+- Đổi mật khẩu khi đang đăng nhập: yêu cầu mật khẩu hiện tại (hoặc fresh session), sau đó thu hồi các session khác. Cách làm thực tế: mục 7.4.
 
 **Lệch so với đề xuất ban đầu (đã triển khai):**
 
@@ -460,6 +461,26 @@ sequenceDiagram
 - Cấu hình SPF, DKIM, DMARC cho domain gửi (ví dụ `mail.tox.vn`).
 - Local dùng Mailpit (hoặc in link ra log) thay cho gửi thật.
 - MVP chưa có hàng đợi ([v1](./v1.md) mục 6): gửi bất đồng bộ (không `await` trong request, bắt lỗi và log). Khi có BullMQ thì chuyển sang hàng đợi.
+
+### 7.4 Đổi mật khẩu khi đang đăng nhập (AUTH-18, đã triển khai)
+
+- Web: trang `/settings/security`, khối "Đổi mật khẩu" (`features/change-password`): mật khẩu hiện tại + mật khẩu mới
+  (thanh đo độ mạnh, không có ô nhập lại), chặn phía client khi mật khẩu mới trùng mật khẩu hiện tại. Không CAPTCHA.
+  Thành công thì xóa form, báo "Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất.", người dùng ở lại trang.
+- Backend: endpoint `POST /api/v1/auth/change-password` của Better Auth, siết ở `beforeChangePassword` /
+  `afterChangePassword` (`hooks.ts`):
+  - mật khẩu mới qua `assertPasswordAllowed` (cùng chính sách đăng ký/đặt lại, kể cả HIBP), vi phạm thì 400 với mã
+    chính sách trước khi endpoint chạy;
+  - **luôn** thu hồi các phiên khác: hook ghi đè `revokeOtherSessions: true` (client gửi `false` cũng vô ích); Better
+    Auth cấp phiên mới cho thiết bị đang dùng;
+  - nhập sai mật khẩu hiện tại (`INVALID_PASSWORD`) **5 lần trong 15 phút theo user** thì 429
+    `CHANGE_PASSWORD_THROTTLED` (body `{ code, message, retryAfter }` + header `Retry-After`), không so mật khẩu.
+    Bộ đếm `changePasswordThrottle.ts` trong bộ nhớ, tách khỏi bộ đếm đăng nhập để kẻ đã có phiên không khóa được
+    đăng nhập của chủ tài khoản; lần đang chạy được tính như đã sai (song song không lọt quá 5 lần). Vi phạm chính
+    sách và lỗi khác không tính là sai;
+  - thành công: xóa bộ đếm, xóa bộ đếm đăng nhập sai theo email (`signInThrottle.clear`), gửi thư "Mật khẩu TOX của
+    bạn vừa được thay đổi".
+- Không dùng fresh session (mục 2.2): đã bắt nhập mật khẩu hiện tại. Chưa ghi `auth_event` (AUTH-20).
 
 ## 8. Mô hình dữ liệu
 
@@ -565,10 +586,12 @@ web/src/
 │   ├── sign-in/                     # form email+mật khẩu, nút Google, nút passkey, conditional UI
 │   ├── sign-up/                     # form + Turnstile + thanh đo độ mạnh
 │   ├── reset-password/              # quên mật khẩu, đặt lại mật khẩu
+│   ├── change-password/             # khối đổi mật khẩu (AUTH-18)
 │   └── manage-passkeys/
 ├── pages/
 │   ├── login/  register/  forgot-password/  reset-password/  verify-email/
-│   └── security-settings/           # đổi mật khẩu, passkey, tài khoản liên kết, phiên đăng nhập
+│   ├── settings/                    # layout Cài đặt: menu các mục (SETTINGS_SECTIONS), mỗi mục một route con
+│   └── settings-security/           # /settings/security: các khối đổi mật khẩu, (sau) phiên, Google, passkey
 └── app/router.tsx                   # thay coming-soon ở /login, /register; thêm route guard
 ```
 
@@ -629,3 +652,4 @@ UI tuân theo [design system](../design/DESIGN.md): dùng component trong `share
 | 30/11/2026 | Sau review: đăng ký lại thay tên/xóa ảnh, kiểm tra tên `INVALID_NAME`, `CORS_ORIGIN` bắt buộc ở production, `HIBP_ENABLED` vào bảng biến môi trường, ghi việc để lại cho AUTH-16 |
 | 02/12/2026 | AUTH-12: CAPTCHA Turnstile cho đăng ký, đăng nhập (mọi lần, thay "từ lần sai thứ 5"), xin link đặt lại; mục 6.2 ghi cách làm thực tế và mã lỗi; sơ đồ 3.1, bảng 3.3, biến môi trường; rate limit đăng ký giữ 20/giờ/IP; CSP để AUTH-51 |
 | 02/12/2026 | AUTH-16: khóa tạm theo email (chờ tăng dần từ lần sai thứ 5, khóa 15 phút lần thứ 10, báo rõ trạng thái khóa nên sửa mục 3.2; sơ đồ 3.1); thời gian phản hồi tối thiểu cho đăng ký (1000 ms) và quên mật khẩu (300 ms) kèm số đo sandbox. Chưa làm: CAPTCHA (AUTH-12); bộ đếm trong bộ nhớ (Redis ở AUTH-52) |
+| 02/12/2026 | AUTH-18: đổi mật khẩu (mục 7.4, dòng `/change-password` ở bảng 3.3); cấu trúc web: `pages/settings`, `pages/settings-security`, `features/change-password`, `widgets/app-shell` |
