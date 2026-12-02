@@ -4,7 +4,11 @@ import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { ROUTES } from '@/shared/config'
 import { Button, FormAlert, FormField, Input, PasswordInput } from '@/shared/ui'
-import { toSignInError } from '../model/errors'
+import {
+  lockedMessage,
+  toSignInError,
+  type SignInErrorView,
+} from '../model/errors'
 import { signInSchema, type SignInValues } from '../model/schema'
 import { useSignIn } from '../model/use-sign-in'
 import { UnverifiedNotice } from './unverified-notice'
@@ -30,7 +34,10 @@ export function SignInForm({ header, onSignedIn }: SignInFormProps) {
   const signIn = useSignIn()
   // Khóa nút từ lúc bấm (kể cả lúc đang kiểm tra dữ liệu) tới khi API trả về: tránh gửi 2 lần
   const busy = isSubmitting || signIn.isPending
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<Exclude<
+    SignInErrorView,
+    { kind: 'unverified' }
+  > | null>(null)
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
 
   const onSubmit = handleSubmit(async (values) => {
@@ -42,7 +49,7 @@ export function SignInForm({ header, onSignedIn }: SignInFormProps) {
       const view = toSignInError(err)
       // Lỗi chung ở cấp form, không gắn vào ô nào: không gợi ý email hay mật khẩu sai
       if (view.kind === 'unverified') setUnverifiedEmail(values.email)
-      else setFormError(view.message)
+      else setFormError(view)
       return
     }
     try {
@@ -50,7 +57,7 @@ export function SignInForm({ header, onSignedIn }: SignInFormProps) {
     } catch (err) {
       // Đã đăng nhập nhưng chuyển trang/tải session lỗi: báo thay vì để promise lỗi trôi đi
       const view = toSignInError(err)
-      if (view.kind === 'message') setFormError(view.message)
+      if (view.kind !== 'unverified') setFormError(view)
     }
   })
 
@@ -58,7 +65,20 @@ export function SignInForm({ header, onSignedIn }: SignInFormProps) {
     <>
       {header}
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-        {formError && <FormAlert>{formError}</FormAlert>}
+        {formError?.kind === 'message' && (
+          <FormAlert>{formError.message}</FormAlert>
+        )}
+        {formError?.kind === 'locked' && (
+          <FormAlert
+            action={
+              <Button asChild variant="link" className="h-auto p-0">
+                <Link to={ROUTES.forgotPassword}>Đặt lại mật khẩu</Link>
+              </Button>
+            }
+          >
+            {lockedMessage(formError.minutes)}
+          </FormAlert>
+        )}
         <FormField id="email" label="Email" error={errors.email?.message}>
           <Input
             type="email"

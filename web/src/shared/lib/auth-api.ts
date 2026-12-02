@@ -5,16 +5,27 @@ import { authClient } from '@/shared/api'
 export interface AuthApiError {
   code?: string
   status: number
+  /** Số giây phải chờ (429 do khóa/chờ đăng nhập); lấy từ body của server. */
+  retryAfter?: number
 }
 
 export const RATE_LIMITED_MESSAGE =
   'Bạn thử quá nhiều lần, vui lòng đợi rồi thử lại.'
 
-/** Ném `{ code, status }` nếu Better Auth trả lỗi, để TanStack Query đưa vào `error` của mutation. */
+/**
+ * Ném `{ code, status, retryAfter? }` nếu Better Auth trả lỗi, để TanStack Query đưa vào `error` của mutation.
+ * `retryAfter` chỉ được chuyển tiếp khi là số.
+ */
 export function throwIfAuthError(
-  error: { code?: string; status: number } | null,
+  error: { code?: string; status: number; retryAfter?: unknown } | null,
 ): void {
-  if (error) throw { code: error.code, status: error.status }
+  if (!error) return
+  const { code, status, retryAfter } = error
+  throw {
+    code,
+    status,
+    ...(typeof retryAfter === 'number' && { retryAfter }),
+  }
 }
 
 /** Gửi lại link xác minh email. Dùng `isPending` để khóa nút trong lúc gửi. */

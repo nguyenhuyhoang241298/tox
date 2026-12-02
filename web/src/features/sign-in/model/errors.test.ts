@@ -20,3 +20,33 @@ test.each([
 ])('%o shows "%s"', (err, message) => {
   expect(toSignInError(err)).toEqual({ kind: 'message', message })
 })
+
+test.each([
+  [900, 15],
+  [61, 2],
+  [undefined, 1],
+])(
+  'ACCOUNT_LOCKED with retryAfter %s is locked for %s minutes',
+  (retryAfter, minutes) => {
+    expect(
+      toSignInError({ code: 'ACCOUNT_LOCKED', status: 429, retryAfter }),
+    ).toEqual({ kind: 'locked', minutes })
+  },
+)
+
+test.each([
+  [4, 4],
+  [undefined, 1],
+  ['abc', 1],
+  [0, 1],
+])(
+  'SIGN_IN_THROTTLED with retryAfter %s waits %s seconds',
+  (retryAfter, seconds) => {
+    expect(
+      toSignInError({ code: 'SIGN_IN_THROTTLED', status: 429, retryAfter }),
+    ).toEqual({
+      kind: 'message',
+      message: `Bạn nhập sai nhiều lần. Vui lòng chờ ${seconds} giây rồi thử lại.`,
+    })
+  },
+)

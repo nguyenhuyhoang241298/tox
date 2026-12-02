@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { authClient } from '@/shared/api'
@@ -15,8 +15,11 @@ vi.mock('@/shared/api', () => ({
 const signIn = vi.mocked(authClient.signIn.email)
 const resend = vi.mocked(authClient.sendVerificationEmail)
 const ok = { data: {}, error: null } as never
-const fail = (status: number, code?: string) =>
-  ({ data: null, error: { status, code } }) as never
+const fail = (
+  status: number,
+  code?: string,
+  extra: { retryAfter?: number } = {},
+) => ({ data: null, error: { status, code, ...extra } }) as never
 
 function renderForm(onSignedIn = vi.fn()) {
   const client = new QueryClient({
@@ -121,6 +124,34 @@ test('unverified shows the notice and resends to the typed email', async () => {
     email: 'lan@example.com',
     callbackURL: '/',
   })
+})
+
+test('ACCOUNT_LOCKED shows the lock message with a reset-password link', async () => {
+  signIn.mockResolvedValue(fail(429, 'ACCOUNT_LOCKED', { retryAfter: 900 }))
+  const user = userEvent.setup()
+  renderForm()
+  await fill(user)
+  await user.click(submit())
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent(
+    'Tài khoản tạm khóa do nhập sai mật khẩu nhiều lần. Thử lại sau 15 phút hoặc đặt lại mật khẩu.',
+  )
+  expect(
+    within(alert).getByRole('link', { name: 'Đặt lại mật khẩu' }),
+  ).toHaveAttribute('href', '/forgot-password')
+})
+
+test('SIGN_IN_THROTTLED shows the wait message', async () => {
+  signIn.mockResolvedValue(fail(429, 'SIGN_IN_THROTTLED', { retryAfter: 4 }))
+  const user = userEvent.setup()
+  renderForm()
+  await fill(user)
+  await user.click(submit())
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent(
+    'Bạn nhập sai nhiều lần. Vui lòng chờ 4 giây rồi thử lại.',
+  )
+  expect(within(alert).queryByRole('link')).toBeNull()
 })
 
 test('resend 429 shows the rate-limit message and the button is disabled while sending', async () => {

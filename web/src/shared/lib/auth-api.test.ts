@@ -1,4 +1,8 @@
-import { RATE_LIMITED_MESSAGE, toResendErrorMessage } from './auth-api'
+import {
+  RATE_LIMITED_MESSAGE,
+  throwIfAuthError,
+  toResendErrorMessage,
+} from './auth-api'
 
 test('resend 429 shows the rate-limit message', () => {
   expect(toResendErrorMessage({ status: 429 })).toBe(RATE_LIMITED_MESSAGE)
@@ -13,5 +17,25 @@ test.each([{ status: 500 }, undefined, new TypeError('fetch failed')])(
     expect(toResendErrorMessage(err)).toBe(
       'Không gửi lại được. Vui lòng thử lại.',
     )
+  },
+)
+
+test('throwIfAuthError forwards a numeric retryAfter', () => {
+  expect(() =>
+    throwIfAuthError({ code: 'ACCOUNT_LOCKED', status: 429, retryAfter: 900 }),
+  ).toThrow(expect.objectContaining({ retryAfter: 900 }))
+})
+
+test.each(['abc', undefined, null])(
+  'throwIfAuthError drops a non-numeric retryAfter (%o)',
+  (retryAfter) => {
+    let thrown: unknown
+    try {
+      throwIfAuthError({ status: 429, retryAfter } as never)
+    } catch (err) {
+      thrown = err
+    }
+    expect(thrown).toEqual({ code: undefined, status: 429 })
+    expect(thrown).not.toHaveProperty('retryAfter')
   },
 )

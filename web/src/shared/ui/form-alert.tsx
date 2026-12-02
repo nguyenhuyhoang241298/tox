@@ -1,7 +1,15 @@
 import { CircleAlert } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 /** Khung báo lỗi cấp form (không gắn với ô nào), đọc ngay bằng trình đọc màn hình. */
-export function FormAlert({ children }: { children: string }) {
+export function FormAlert({
+  children,
+  action,
+}: {
+  children: string
+  /** Lối thoát đặt sau câu báo (ví dụ link đặt lại mật khẩu). */
+  action?: ReactNode
+}) {
   return (
     <p
       role="alert"
@@ -12,7 +20,10 @@ export function FormAlert({ children }: { children: string }) {
         strokeWidth={1.75}
         className="mt-px size-4 shrink-0"
       />
-      <span>{children}</span>
+      <span>
+        {children}
+        {action && <> {action}</>}
+      </span>
     </p>
   )
 }
