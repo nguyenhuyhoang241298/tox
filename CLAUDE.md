@@ -7,7 +7,7 @@
 - No copy-paste in `web/`: when the same markup, hook, helper or message is needed a second time,
   move it to `shared/` (`shared/ui` for components, `shared/lib` for hooks/helpers/copy) and reuse
   it; refactor the existing copies in the same change. Already shared: `FormAlert` (form-level
-  error box), `useResendVerificationEmail`, `throwIfAuthError`, `AuthApiError`,
+  error box; optional `action` prop renders e.g. a link inside the alert), `useResendVerificationEmail`, `throwIfAuthError`, `AuthApiError`,
   `RATE_LIMITED_MESSAGE`, `StatusPanel`, `PasswordStrengthMeter`, `toAuthErrorMessage` /
   `isRateLimited`, `newPasswordSchema`, `PASSWORD_ERROR_MESSAGES`, `AuthPageShell` (auth page
   layout: logo + card), `NewPasswordField`, `useHashToken`. Check `shared/` before writing
