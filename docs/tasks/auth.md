@@ -66,8 +66,10 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 ## Phase 2: Google (2–3 ngày)
 
 - [ ] **AUTH-30** (Infra) Google Cloud Console: consent screen, OAuth client Web, origins và redirect URIs cho local/staging/production, scope `openid email profile`, chuyển sang In production ([mục 4.2](../architecture/auth.md#42-cấu-hình-google-cloud-console)).
-- [ ] **AUTH-31** (BE+FE) Bật `socialProviders.google`; nút "Tiếp tục với Google" ở `/login` và `/register`; xử lý lỗi callback.
-- [ ] **AUTH-32** (BE) Account linking an toàn: `trustedProviders: ["google"]`, `requireLocalEmailVerified: true`, chỉ tự liên kết với `@gmail.com` hoặc có `hd` (đã chốt ở AUTH-01).
+- [x] **AUTH-31** (BE+FE) Bật `socialProviders.google`; nút "Tiếp tục với Google" ở `/login` và `/register`; xử lý lỗi callback.
+  - Xong (nhánh claude/stoic-noether-5j2thm). Production **bắt buộc** `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (thiếu thì backend không khởi động, cần AUTH-30 trước khi deploy); dev/test để trống thì tắt Google. Nút luôn hiện; lỗi callback quay về trang đã bấm (`/login` giữ `redirectTo`, `/register`) với `?error=`, web hiện câu tiếng Việt rồi xóa tham số. Google trả `email_verified=false` cho email mới thì không tạo tài khoản. Không lưu token Google. `/sign-in/social` 30 lần/phút/IP, không CAPTCHA. Web dùng chung `GoogleSignInButton`, `AuthDivider`, `useGoogleSignIn`, `useOAuthError`. Spec: [2026-12-02-dang-nhap-google-design.md](../superpowers/specs/2026-12-02-dang-nhap-google-design.md).
+- [x] **AUTH-32** (BE) Account linking an toàn: `trustedProviders: ["google"]`, `requireLocalEmailVerified: true`, chỉ tự liên kết với `@gmail.com` hoặc có `hd` (đã chốt ở AUTH-01).
+  - Xong (cùng nhánh). Lệch: **không** dùng `trustedProviders: ["google"]` vì Better Auth 1.7.29 bỏ qua `email_verified` với provider được tin; quy tắc gmail/`hd` nằm ở `user.validateUserInfo` và chỉ áp cho tự liên kết (liên kết thủ công qua `/link-social` của AUTH-33 không bị chặn). Có test pre-account hijacking, email đuôi khác, `hd`, `email_verified=false`, `state` sai (stub endpoint token của Google; test với `oauth2-mock-server` vẫn để AUTH-34). Chi tiết: [architecture/auth.md mục 4.3](../architecture/auth.md#43-liên-kết-tài-khoản-account-linking).
 - [ ] **AUTH-33** (FE) Trang Bảo mật: liên kết/hủy liên kết Google (cần fresh session, không cho hủy phương thức cuối cùng).
 - [ ] **AUTH-34** (BE) Test với `oauth2-mock-server`: `state` sai, `aud` sai, `email_verified=false`, liên kết khi email TOX chưa xác minh bị từ chối.
 
@@ -119,3 +121,4 @@ Phase 2 và 3 làm song song được. AUTH-32 (linking) phụ thuộc AUTH-14 (
 | 02/12/2026 | Xong AUTH-16 (khóa tạm theo email); lệch: chưa CAPTCHA (AUTH-12), bộ đếm trong bộ nhớ (AUTH-52) |
 | 02/12/2026 | Xong AUTH-12 (CAPTCHA Turnstile); lệch: bắt mọi lần đăng nhập, không siết rate limit đăng ký, CSP để AUTH-51 |
 | 02/12/2026 | Xong AUTH-18 (đổi mật khẩu); thêm khung sidebar và trang Cài đặt; lệch: không fresh session, giới hạn nhập sai theo user 5 lần/15 phút |
+| 02/12/2026 | Xong AUTH-31, AUTH-32 (đăng nhập Google, liên kết an toàn); lệch: không `trustedProviders`, `GOOGLE_*` bắt buộc ở production |

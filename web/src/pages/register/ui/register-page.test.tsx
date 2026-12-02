@@ -8,6 +8,7 @@ import { RegisterPage } from './register-page'
 vi.mock('@/shared/api', () => ({
   authClient: {
     signUp: { email: vi.fn() },
+    signIn: { social: vi.fn() },
     sendVerificationEmail: vi.fn(),
   },
 }))
@@ -57,4 +58,18 @@ test('after success there is one h1 and it has focus', async () => {
   expect(headings).toHaveLength(1)
   expect(headings[0]).toHaveTextContent('Kiểm tra email của bạn')
   await waitFor(() => expect(headings[0]).toHaveFocus())
+})
+
+test('Google button signs up and returns errors to /register', async () => {
+  const social = vi.mocked(authClient.signIn.social)
+  social.mockResolvedValue({ data: {}, error: null } as never)
+  const user = userEvent.setup()
+  renderPage()
+  await user.click(screen.getByRole('button', { name: 'Tiếp tục với Google' }))
+  const { origin } = window.location
+  expect(social).toHaveBeenCalledWith({
+    provider: 'google',
+    callbackURL: `${origin}/`,
+    errorCallbackURL: `${origin}/register`,
+  })
 })

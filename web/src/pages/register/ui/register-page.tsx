@@ -1,7 +1,13 @@
 import { Link } from 'react-router'
 import { SignUpForm } from '@/features/sign-up'
 import { ROUTES } from '@/shared/config'
-import { AuthPageShell, CardDescription, CardHeader } from '@/shared/ui'
+import {
+  AuthDivider,
+  AuthPageShell,
+  CardDescription,
+  CardHeader,
+  GoogleSignInButton,
+} from '@/shared/ui'
 
 export function RegisterPage() {
   return (
@@ -20,15 +26,22 @@ export function RegisterPage() {
         </p>
       }
     >
-      {/* Header chỉ hiện ở trạng thái form: màn hình gửi thành công có h1 riêng */}
+      {/* Header (cả nút Google) chỉ hiện ở trạng thái form: màn hình gửi thành công có h1 riêng */}
       <SignUpForm
         header={
-          <CardHeader>
-            <h1 className="text-h1">Tạo tài khoản</h1>
-            <CardDescription>
-              Lưu lịch sử làm bài và đồng bộ giữa các thiết bị.
-            </CardDescription>
-          </CardHeader>
+          <>
+            <CardHeader>
+              <h1 className="text-h1">Tạo tài khoản</h1>
+              <CardDescription>
+                Lưu lịch sử làm bài và đồng bộ giữa các thiết bị.
+              </CardDescription>
+            </CardHeader>
+            <GoogleSignInButton
+              callbackPath={ROUTES.home}
+              errorPath={ROUTES.register}
+            />
+            <AuthDivider />
+          </>
         }
       />
     </AuthPageShell>

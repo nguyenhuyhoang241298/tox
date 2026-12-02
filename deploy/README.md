@@ -147,6 +147,24 @@ Cloudflare lỗi hoặc không kết nối được thì server từ chối (fai
 
 Đổi secret: Turnstile → widget → Rotate secret key, sửa `backend.env`, `docker compose up -d backend`.
 
+## Đăng nhập Google
+
+Đăng nhập/đăng ký bằng Google (AUTH-31) cần OAuth client "Web application" trên Google Cloud Console (AUTH-30,
+[docs/architecture/auth.md mục 4.2](../docs/architecture/auth.md#42-cấu-hình-google-cloud-console)):
+
+1. OAuth consent screen: tên "TOX", scope chỉ `openid email profile`, rồi chuyển sang **In production**.
+2. Credentials → Create OAuth client ID → Web application. Authorized JavaScript origins: `https://tox.io.vn`.
+   Authorized redirect URIs: `https://tox.io.vn/api/v1/auth/callback/google` (= `BETTER_AUTH_URL` +
+   `/api/v1/auth/callback/google`).
+3. Client ID → `GOOGLE_CLIENT_ID`, client secret → `GOOGLE_CLIENT_SECRET` trong `/srv/tox/backend.env`, rồi
+   `docker compose up -d backend`. **Thiếu một trong hai thì backend không khởi động**: phải đặt trước khi deploy thay
+   đổi này.
+
+Local: tạo client riêng với origin `http://localhost:5173` và redirect `http://localhost:8080/api/v1/auth/callback/google`,
+đặt hai biến vào `backend/.env`. Để trống cả hai thì nút Google báo lỗi khi bấm, phần còn lại chạy bình thường.
+
+Đổi secret: Credentials → client → Add secret, sửa `backend.env`, `docker compose up -d backend`, rồi tắt secret cũ.
+
 ## Còn thiếu
 
 - CSP (AUTH-51; khi thêm phải cho phép `https://challenges.cloudflare.com` ở `script-src` và `frame-src` cho Turnstile), backup DB định kỳ, giám sát.

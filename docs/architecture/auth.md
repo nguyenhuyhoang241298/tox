@@ -129,17 +129,20 @@ export const auth = betterAuth({
     sendVerificationEmail: async ({ user, url }) => mailQueue.verifyEmail(user, url),
     expiresIn: 24 * 60 * 60,               // 24 giờ
   },
-  socialProviders: {
-    google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET },
-  },
+  socialProviders: googleSocialProviders(env),  // google: clientId, clientSecret, prompt "select_account"
   account: {
+    updateAccountOnSignIn: false,
     accountLinking: {
       enabled: true,
-      trustedProviders: ["google"],
+      // KHÔNG có trustedProviders: ["google"] (đã triển khai AUTH-32): ở Better Auth 1.7.29, provider được tin
+      // thì bỏ qua email_verified khi tự liên kết. Quy tắc @gmail.com/hd ở user.validateUserInfo (mục 4.3).
       requireLocalEmailVerified: true,     // KHÔNG tắt
       allowDifferentEmails: false,
     },
   },
+  user: { validateUserInfo: validateGoogleUserInfo },
+  databaseHooks: { account: { create: { before: stripGoogleTokens }, update: { before: stripGoogleTokens } } },
+  onAPIError: { errorURL: `${env.CORS_ORIGIN}/login` },
   session: { expiresIn: 30 * 24 * 60 * 60, updateAge: 24 * 60 * 60, freshAge: 10 * 60 },
   rateLimit: { enabled: true, storage: "database", customRules: { /* mục 3.3 */ } },
   plugins: [
@@ -161,7 +164,7 @@ Tên tùy chọn có thể khác giữa các phiên bản. Đối chiếu với 
 | `BETTER_AUTH_URL` | backend | URL gốc công khai, ví dụ `https://tox.vn` |
 | `CORS_ORIGIN` | backend | Địa chỉ web, dùng cho CORS, `trustedOrigins` và link trong email. **Bắt buộc** khi `NODE_ENV=production` (dev/test mặc định `http://localhost:5173`); dấu `/` ở cuối bị bỏ |
 | `HIBP_ENABLED` | backend | Bật kiểm tra mật khẩu đã lộ qua HIBP; mặc định bật, chỉ chuỗi `"false"` mới tắt (test đặt `false`) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | backend | Từ Google Cloud Console |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | backend | Từ Google Cloud Console (AUTH-30). **Bắt buộc** khi `NODE_ENV=production` (thiếu thì không khởi động); dev/test để trống cả hai thì tắt đăng nhập Google, chỉ đặt một trong hai là lỗi |
 | `TURNSTILE_SECRET_KEY` | backend | **Bắt buộc** khi `NODE_ENV=production`; dev/test mặc định secret test luôn pass `1x0000000000000000000000000000000AA` |
 | `VITE_TURNSTILE_SITE_KEY` | web | Site key công khai, nhúng lúc build (biến repo `TURNSTILE_SITE_KEY`); mặc định site key test luôn pass `1x00000000000000000000AA` |
 | `RESEND_API_KEY`, `MAIL_FROM` | backend | **Bắt buộc** khi `NODE_ENV=production` (thiếu thì không khởi động). `MAIL_FROM` dạng `TOX <no-reply@mail.tox.io.vn>`; dev/test mặc định `TOX <no-reply@localhost>`. Key Resend chỉ cần quyền gửi |
@@ -288,12 +291,39 @@ Quy tắc của TOX:
 - **Đã chốt (AUTH-01):** chỉ tự liên kết khi email có đuôi `@gmail.com` hoặc ID token có `hd` (Google Workspace). Với email khác, Google không phải bên quản lý hộp thư nên `email_verified` có thể không còn đúng. Các trường hợp này bắt người dùng liên kết thủ công khi đã đăng nhập.
 - Liên kết/hủy liên kết thủ công yêu cầu fresh session. Không cho hủy phương thức đăng nhập cuối cùng.
 
+**Đã triển khai (AUTH-31, AUTH-32, 02/12/2026)** — `backend/src/api/auth/google.ts`:
+
+- `google` **không** nằm trong `trustedProviders`. Đọc mã Better Auth 1.7.29: provider được tin thì tự liên kết bỏ qua
+  `email_verified`. Không tin theo tên thì Better Auth tự đòi `email_verified = true` và (với `requireLocalEmailVerified`)
+  email TOX đã xác minh.
+- `user.validateUserInfo` (`validateGoogleUserInfo`) thêm hai chặn, fail-closed, trả về web dạng
+  `errorCallbackURL?error=<mã>`:
+  - tạo tài khoản mới khi Google trả `email_verified != true` → `google_email_not_verified` (không tạo user);
+  - tự liên kết mà email không phải `@gmail.com` và không có `hd` → `account_not_linked`. Liên kết thủ công (OAuth state
+    có `link`, endpoint `/link-social`) không áp quy tắc này, để trang Bảo mật (AUTH-33) liên kết được email đuôi khác.
+- Tài khoản TOX chưa xác minh (kể cả khi bị chiếm trước) thì Better Auth trả `account_not_linked`; web khuyên đăng nhập
+  bằng mật khẩu hoặc dùng "Quên mật khẩu" (đặt lại mật khẩu cũng xác minh email và đá kẻ chiếm trước).
+- Đã liên kết thì đăng nhập theo `(google, sub)`, không xét lại gmail/hd.
+- Tên lấy từ Google được chuẩn hóa như tên đăng ký (bỏ ký tự điều khiển, tối đa 100 ký tự). Liên kết không ghi đè tên.
+- Hệ quả: `internalAdapter.createUser` gọi ngoài một request (script, seed, test) bị `validateUserInfo` chặn
+  (`validation_context_missing`); ghi thẳng DB nếu cần.
+- `/link-social` của Better Auth đã mở với phiên thường (chưa đòi fresh session); AUTH-33 thêm fresh session khi làm giao
+  diện. Rủi ro thấp vì `allowDifferentEmails: false`: chỉ liên kết được Google có đúng email của tài khoản.
+
 ### 4.4 Lỗi cần tránh
 
 - Không kiểm tra `state`, hoặc tin ID token do client gửi lên mà không verify.
 - Quên kiểm tra `aud`.
 - `callbackURL` không giới hạn, thành open redirect. Chỉ cho phép đường dẫn nội bộ.
 - Lưu access token của Google dạng rõ. TOX không cần gọi API Google nên không cần lưu.
+
+Đã làm (AUTH-31): `databaseHooks.account` xóa `accessToken`, `refreshToken`, `idToken` của account Google trước khi ghi;
+`updateAccountOnSignIn: false`. `callbackURL`/`errorCallbackURL` được Better Auth so với `trustedOrigins` (URL lạ → 403
+`INVALID_CALLBACK_URL`); web chỉ gửi URL cùng origin qua `safeRedirect`. Lỗi không gắn được trang nào (thiếu `state`…)
+về `${CORS_ORIGIN}/login?error=…` (`onAPIError.errorURL`). Nonce: luồng chuyển hướng của Google trong Better Auth không
+dùng nonce; ID token lấy trực tiếp từ endpoint token qua TLS, có PKCE + `state` (OIDC Core 3.1.3.7), Better Auth không
+verify chữ ký ID token trong luồng này. Rate limit `/sign-in/social` 30 lần/phút/IP (mặc định Better Auth cho `/sign-in*`
+là 3/10 giây, quá chặt cho lớp học); không CAPTCHA vì bắt đầu luồng chỉ tạo `state`.
 
 ### 4.5 Google One Tap (đã chốt làm sau, AUTH-50)
 
@@ -659,3 +689,4 @@ UI tuân theo [design system](../design/DESIGN.md): dùng component trong `share
 | 02/12/2026 | AUTH-16: khóa tạm theo email (chờ tăng dần từ lần sai thứ 5, khóa 15 phút lần thứ 10, báo rõ trạng thái khóa nên sửa mục 3.2; sơ đồ 3.1); thời gian phản hồi tối thiểu cho đăng ký (1000 ms) và quên mật khẩu (300 ms) kèm số đo sandbox. Chưa làm: CAPTCHA (AUTH-12); bộ đếm trong bộ nhớ (Redis ở AUTH-52) |
 | 02/12/2026 | AUTH-01 (một phần): chốt Better Auth + session cookie thay JWT (theo code đã chạy); chốt phương án chặt cho liên kết Google (`@gmail.com` hoặc `hd`), thêm vào mục 12 và sửa mục 4.3; chốt mật khẩu tối thiểu 12 ký tự; chốt Argon2id kèm ngưỡng đo trên VPS, không cho làm bài trước khi xác minh email, Google One Tap để sau |
 | 02/12/2026 | AUTH-18: đổi mật khẩu (mục 7.4, dòng `/change-password` ở bảng 3.3); cấu trúc web: `pages/settings`, `pages/settings-security`, `features/change-password`, `widgets/app-shell` |
+| 02/12/2026 | AUTH-31, AUTH-32: đăng nhập Google, liên kết tự động không dùng `trustedProviders` (Better Auth bỏ qua `email_verified` với provider được tin), quy tắc gmail/`hd` ở `user.validateUserInfo`; không lưu token Google; `GOOGLE_*` bắt buộc ở production |
