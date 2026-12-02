@@ -14,3 +14,9 @@ test('shows the action inside the same alert', () => {
     screen.getByRole('link', { name: 'Làm gì đó' }),
   )
 })
+
+test('success variant is a status message', () => {
+  render(<FormAlert variant="success">Đã lưu.</FormAlert>)
+  expect(screen.getByRole('status')).toHaveTextContent('Đã lưu.')
+  expect(screen.queryByRole('alert')).toBeNull()
+})
