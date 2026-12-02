@@ -63,6 +63,7 @@ Settings → Secrets and variables → Actions → tab Variables:
 | Biến | Giá trị |
 | --- | --- |
 | `TURNSTILE_SITE_KEY` | Site key của widget Turnstile cho `tox.io.vn` (công khai, nhúng vào bundle web lúc build) |
+| `GOOGLE_ENABLED` | `true` để hiện nút "Tiếp tục với Google" (không đặt thì ẩn). Xem mục [Đăng nhập Google](#đăng-nhập-google) |
 
 ## Thư mục trên VPS
 
@@ -146,6 +147,19 @@ Cloudflare lỗi hoặc không kết nối được thì server từ chối (fai
 đăng nhập, xin link đặt lại được cho tới khi Cloudflare hoạt động lại.
 
 Đổi secret: Turnstile → widget → Rotate secret key, sửa `backend.env`, `docker compose up -d backend`.
+
+## Đăng nhập Google
+
+Không bắt buộc (AUTH-31). Chưa cấu hình thì backend tắt Google và web ẩn nút, các cách đăng nhập khác vẫn chạy.
+Bật sau khi xong AUTH-30 ([docs/architecture/auth.md mục 4.2](../docs/architecture/auth.md#42-cấu-hình-google-cloud-console)):
+
+1. Google Cloud Console → OAuth client loại **Web application**, redirect URI
+   `https://tox.io.vn/api/v1/auth/callback/google`, consent screen ở chế độ **In production**.
+2. `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` trong `/srv/tox/backend.env`, rồi `docker compose up -d backend`.
+3. Biến repo `GOOGLE_ENABLED=true` (mục "Biến trên GitHub"), rồi build lại web (Run workflow).
+
+Làm bước 2 trước bước 3: nút hiện mà backend chưa bật thì bấm vào báo "Không đăng nhập được bằng Google". Tắt Google:
+xóa biến repo rồi build lại web, sau đó xóa hai dòng trong `backend.env`.
 
 ## Còn thiếu
 
