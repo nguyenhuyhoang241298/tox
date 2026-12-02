@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | --- | --- |
 | Ngày | 02/12/2026 |
-| Trạng thái | Chờ duyệt |
+| Trạng thái | Đã duyệt |
 | Thiết kế gốc | [docs/architecture/auth.md](../../architecture/auth.md) (mục 3.2, 3.3; mục 7 phần việc để lại) |
 | Task | [docs/tasks/auth.md](../../tasks/auth.md): AUTH-16 |
 
