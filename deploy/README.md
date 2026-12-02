@@ -56,6 +56,14 @@ command="/srv/tox/bin/deploy.sh",restrict ssh-ed25519 AAAA... github-actions-dep
 
 `restrict` tắt port forwarding, agent, pty; `command=` buộc mọi kết nối bằng key này chỉ chạy `deploy.sh`.
 
+### Biến trên GitHub
+
+Settings → Secrets and variables → Actions → tab Variables:
+
+| Biến | Giá trị |
+| --- | --- |
+| `TURNSTILE_SITE_KEY` | Site key của widget Turnstile cho `tox.io.vn` (công khai, nhúng vào bundle web lúc build) |
+
 ## Thư mục trên VPS
 
 ```
@@ -119,6 +127,26 @@ Kiểm tra domain gửi thư (làm một lần, và khi thư bắt đầu vào s
 Đổi key: tạo key mới (quyền Sending access) trên Resend, sửa `backend.env`, rồi `docker compose up -d backend`, sau
 đó xóa key cũ trên Resend.
 
+## CAPTCHA (Cloudflare Turnstile)
+
+Đăng ký, đăng nhập và xin link đặt lại mật khẩu bắt buộc qua Turnstile (AUTH-12). Cần hai khóa của **cùng một
+widget**:
+
+1. Dashboard Cloudflare → Turnstile → Add widget: hostname `tox.io.vn`, mode **Managed**.
+2. Site key → biến repo `TURNSTILE_SITE_KEY` (mục "Biến trên GitHub"), rồi build lại web (Run workflow).
+3. Secret key → `TURNSTILE_SECRET_KEY` trong `/srv/tox/backend.env`, rồi `docker compose up -d backend`. Thiếu thì
+   backend không khởi động.
+
+**Phải đặt cả hai trước khi merge thay đổi này.** Push lên `main` mà chưa đặt `TURNSTILE_SITE_KEY` thì CI dừng ở bước
+"Kiểm tra site key Turnstile" và không deploy web. (Nếu bằng cách nào đó build thiếu key, bundle dùng site key test của
+Cloudflare; token của nó bị secret thật từ chối, nên mọi lượt đăng ký/đăng nhập bị 403.) Backend ở production chỉ nhận token phát cho
+hostname của `CORS_ORIGIN` (`tox.io.vn`).
+
+Cloudflare lỗi hoặc không kết nối được thì server từ chối (fail-closed, 500 `UNKNOWN_ERROR`): không ai đăng ký,
+đăng nhập, xin link đặt lại được cho tới khi Cloudflare hoạt động lại.
+
+Đổi secret: Turnstile → widget → Rotate secret key, sửa `backend.env`, `docker compose up -d backend`.
+
 ## Còn thiếu
 
-- CSP (AUTH-51), backup DB định kỳ, giám sát.
+- CSP (AUTH-51; khi thêm phải cho phép `https://challenges.cloudflare.com` ở `script-src` và `frame-src` cho Turnstile), backup DB định kỳ, giám sát.

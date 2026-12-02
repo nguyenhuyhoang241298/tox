@@ -12,6 +12,7 @@ const prod = {
 	CORS_ORIGIN: "https://tox.example",
 	RESEND_API_KEY: "re_test",
 	MAIL_FROM: "TOX <no-reply@mail.tox.io.vn>",
+	TURNSTILE_SECRET_KEY: "0x-secret",
 };
 
 function issuePaths(input: Record<string, unknown>) {
@@ -63,5 +64,21 @@ describe("envSchema email", () => {
 	it("SMTP_URL phải là smtp:// hoặc smtps://", () => {
 		expect(issuePaths({ ...base, NODE_ENV: "development", SMTP_URL: "http://localhost:1025" })).toContain("SMTP_URL");
 		expect(issuePaths({ ...base, NODE_ENV: "development", SMTP_URL: "smtp://localhost:1025" })).toEqual([]);
+	});
+});
+
+describe("envSchema TURNSTILE_SECRET_KEY", () => {
+	it("is required in production", () => {
+		const { TURNSTILE_SECRET_KEY: _k, ...noKey } = prod;
+		expect(issuePaths(noKey)).toContain("TURNSTILE_SECRET_KEY");
+	});
+
+	it("defaults to the always-pass test secret outside production", () => {
+		const parsed = envSchema.parse({ ...base, NODE_ENV: "development" });
+		expect(parsed.TURNSTILE_SECRET_KEY).toBe("1x0000000000000000000000000000000AA");
+	});
+
+	it("keeps the configured secret", () => {
+		expect(envSchema.parse(prod).TURNSTILE_SECRET_KEY).toBe("0x-secret");
 	});
 });

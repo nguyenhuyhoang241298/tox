@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { authClient } from '@/shared/api'
+import { captchaFormContract } from '@/shared/lib/testing'
 import { SignUpForm } from './sign-up-form'
 
 vi.mock('@/shared/api', () => ({
@@ -127,6 +128,9 @@ test('valid submit calls signUp and shows the sent screen', async () => {
       email: 'lan@example.com',
       password: 'mật khẩu của tôi dài',
       callbackURL: '/',
+      fetchOptions: {
+        headers: { 'x-captcha-response': 'test-captcha-token-1' },
+      },
     }),
   )
   expect(await screen.findByText(/Đã gửi link kích hoạt tới/)).toBeVisible()
@@ -246,4 +250,13 @@ test('a fast double submit calls the server once', async () => {
   expect(
     screen.getByRole('button', { name: 'Đang tạo tài khoản…' }),
   ).toBeDisabled()
+})
+
+captchaFormContract({
+  render: renderForm,
+  fill: (user) => fill(user),
+  submitLabel: 'Tạo tài khoản',
+  api: signUp,
+  ok: { data: {}, error: null },
+  fail: (status, code) => ({ data: null, error: { status, code } }),
 })

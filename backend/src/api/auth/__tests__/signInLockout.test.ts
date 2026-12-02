@@ -9,9 +9,11 @@ import {
 	SIGN_IN,
 	signIn,
 	signUp,
+	TEST_CAPTCHA_TOKEN,
 	WARM_UP_TIMEOUT_MS,
 	warmUpServer,
 } from "@/api/auth/__tests__/helpers";
+import { CAPTCHA_HEADER } from "@/api/auth/captcha";
 import { type Mailer, mailer } from "@/common/mailer";
 
 vi.mock("@/db", () => import("@/test/testDb").then((m) => m.createTestDbModule()));
@@ -218,6 +220,7 @@ describe("khóa tạm khi đăng nhập sai", () => {
 		for (let i = 0; i < 12; i++) {
 			const res = await request(app)
 				.post(SIGN_IN)
+				.set(CAPTCHA_HEADER, TEST_CAPTCHA_TOKEN)
 				.set("Origin", ORIGIN)
 				.set("X-Forwarded-For", ip)
 				.send({ email, password: 123 });

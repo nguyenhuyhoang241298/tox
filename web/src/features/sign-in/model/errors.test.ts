@@ -1,3 +1,7 @@
+import {
+  CAPTCHA_FAILED_MESSAGE,
+  CAPTCHA_UNAVAILABLE_MESSAGE,
+} from '@/shared/lib'
 import { toSignInError } from './errors'
 
 const GENERIC = 'Email hoặc mật khẩu không đúng.'
@@ -50,3 +54,11 @@ test.each([
     })
   },
 )
+
+test.each([
+  [{ status: 403, code: 'VERIFICATION_FAILED' }, CAPTCHA_FAILED_MESSAGE],
+  [{ status: 400, code: 'MISSING_RESPONSE' }, CAPTCHA_FAILED_MESSAGE],
+  [{ status: 500, code: 'UNKNOWN_ERROR' }, CAPTCHA_UNAVAILABLE_MESSAGE],
+])('captcha error %o shows "%s"', (err, message) => {
+  expect(toSignInError(err)).toEqual({ kind: 'message', message })
+})

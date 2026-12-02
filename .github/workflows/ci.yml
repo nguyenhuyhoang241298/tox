@@ -119,6 +119,16 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      # Thiếu site key thì bundle dùng key test của Cloudflare, secret thật từ chối mọi token (403 khi đăng nhập)
+      - name: Kiểm tra site key Turnstile
+        if: env.PUSH_IMAGES == 'true' && matrix.app == 'web'
+        env:
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+        run: |
+          if [ -z "$TURNSTILE_SITE_KEY" ]; then
+            echo "::error::Chưa đặt biến repo TURNSTILE_SITE_KEY (xem deploy/README.md, mục CAPTCHA)"
+            exit 1
+          fi
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         if: env.PUSH_IMAGES == 'true'
         with:
@@ -143,6 +153,7 @@ jobs:
           # Chỉ web dùng; Vite nhúng vào bundle lúc build
           build-args: |
             VITE_API_URL=${{ env.PUBLIC_URL }}
+            VITE_TURNSTILE_SITE_KEY=${{ vars.TURNSTILE_SITE_KEY }}
           cache-from: type=gha,scope=${{ matrix.app }}-docker
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}-docker
 

@@ -2,6 +2,7 @@ export { AnswerOption, type AnswerOptionState } from './answer-option'
 export { AuthPageShell } from './auth-page-shell'
 export { Badge, badgeVariants } from './badge'
 export { Button, buttonVariants } from './button'
+export { CaptchaField } from './captcha-field'
 export {
   Card,
   CardContent,

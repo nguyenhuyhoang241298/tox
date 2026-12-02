@@ -1,5 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { captcha } from "better-auth/plugins/captcha";
+import { captchaOptions } from "@/api/auth/captcha";
 import { CLIENT_IP_HEADER } from "@/api/auth/clientIp";
 import { buildVerifyUrl, signupAttemptMessage, verifyEmailMessage } from "@/api/auth/emails";
 import { authAfterHook, authBeforeHook, VERIFY_EMAIL_EXPIRES_IN } from "@/api/auth/hooks";
@@ -86,5 +88,10 @@ export const auth = betterAuth({
 	hooks: { before: authBeforeHook, after: authAfterHook },
 	// Xác minh email phải nhập lại mật khẩu (chống chiếm trước tài khoản), nên tắt GET mặc định
 	disabledPaths: ["/verify-email"],
-	plugins: [verifyEmailWithPassword()],
+	plugins: [
+		// CAPTCHA Turnstile cho đăng ký, đăng nhập, xin link đặt lại (fail-closed). Plugin chạy ở onRequest:
+		// sau rate limit theo IP, trước before hook, nên CAPTCHA sai không bị tính là lần đăng nhập sai.
+		captcha(captchaOptions(env)),
+		verifyEmailWithPassword(),
+	],
 });

@@ -3,8 +3,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 import { ROUTES } from '@/shared/config'
+import { CAPTCHA_PENDING_LABEL, useCaptcha } from '@/shared/lib'
 import {
   Button,
+  CaptchaField,
   FormAlert,
   FormField,
   Input,
@@ -35,6 +37,7 @@ export function SignUpForm({ header }: SignUpFormProps) {
     defaultValues: { name: '', email: '', password: '' },
   })
   const signUp = useSignUp()
+  const captcha = useCaptcha()
   // Khóa nút từ lúc bấm (kể cả lúc đang kiểm tra dữ liệu) tới khi API trả về: tránh gửi 2 lần
   const busy = isSubmitting || signUp.isPending
   const [formError, setFormError] = useState<string | null>(null)
@@ -52,7 +55,9 @@ export function SignUpForm({ header }: SignUpFormProps) {
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null)
     try {
-      await signUp.mutateAsync(values)
+      await captcha.submit((captchaToken) =>
+        signUp.mutateAsync({ ...values, captchaToken }),
+      )
       setSentTo(values.email)
     } catch (err) {
       const { field, message } = toSignUpErrorMessage(err)
@@ -91,8 +96,13 @@ export function SignUpForm({ header }: SignUpFormProps) {
           error={errors.password?.message}
           password={password}
         />
-        <Button type="submit" disabled={busy}>
-          {busy ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}
+        <CaptchaField captcha={captcha} />
+        <Button type="submit" disabled={busy || !captcha.token}>
+          {busy
+            ? 'Đang tạo tài khoản…'
+            : captcha.token
+              ? 'Tạo tài khoản'
+              : CAPTCHA_PENDING_LABEL}
         </Button>
         <p className="text-body text-muted-foreground">
           Đã có tài khoản?{' '}

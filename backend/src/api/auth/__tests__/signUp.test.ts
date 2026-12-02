@@ -7,11 +7,13 @@ import {
 	ORIGIN,
 	SIGN_UP,
 	signUp,
+	TEST_CAPTCHA_TOKEN,
 	userRow,
 	VERIFY_LINK,
 	WARM_UP_TIMEOUT_MS,
 	warmUpServer,
 } from "@/api/auth/__tests__/helpers";
+import { CAPTCHA_HEADER } from "@/api/auth/captcha";
 import { verifyPassword } from "@/api/auth/password";
 import { type Mailer, mailer } from "@/common/mailer";
 
@@ -183,6 +185,7 @@ describe("đăng ký bằng email", () => {
 
 		const res = await request(app)
 			.post(SIGN_UP)
+			.set(CAPTCHA_HEADER, TEST_CAPTCHA_TOKEN)
 			.set("Origin", ORIGIN)
 			.set("X-Forwarded-For", ip)
 			.send({ email: "giang@example.com", password: "mat khau ke gian dai" });
@@ -206,6 +209,7 @@ describe("đăng ký bằng email", () => {
 
 		const res = await request(app)
 			.post(SIGN_UP)
+			.set(CAPTCHA_HEADER, TEST_CAPTCHA_TOKEN)
 			// Better Auth chỉ kiểm tra Origin khi request có cookie (trình duyệt), nên gửi kèm cookie
 			.set("Origin", "https://evil.example")
 			.set("Cookie", "foo=bar")
@@ -251,6 +255,7 @@ describe("đăng ký bằng email", () => {
 		const attempt = (ip: string, i: number) =>
 			request(app)
 				.post(SIGN_UP)
+				.set(CAPTCHA_HEADER, TEST_CAPTCHA_TOKEN)
 				.set("Origin", ORIGIN)
 				.set("X-Forwarded-For", ip)
 				.set("x-tox-client-ip", `10.0.0.${i}`)

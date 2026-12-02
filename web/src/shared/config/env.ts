@@ -1,7 +1,17 @@
 import { z } from 'zod'
 
-const schema = z.object({
-  VITE_API_URL: z.string().url().default('http://localhost:8080'),
+// Build arg rỗng (`VITE_X=`) vẫn vào import.meta.env dưới dạng ''. Coi '' là chưa đặt để dùng mặc định,
+// thay vì zod ném lỗi lúc nạp module (trang trắng).
+const optional = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess((v) => (v === '' ? undefined : v), schema)
+
+export const envSchema = z.object({
+  VITE_API_URL: optional(z.string().url().default('http://localhost:8080')),
+  // Site key Turnstile; mặc định là site key test luôn pass của Cloudflare (local, test).
+  // Production bắt buộc đặt (CI chặn build khi thiếu, xem deploy/README.md)
+  VITE_TURNSTILE_SITE_KEY: optional(
+    z.string().min(1).default('1x00000000000000000000AA'),
+  ),
 })
 
-export const env = schema.parse(import.meta.env)
+export const env = envSchema.parse(import.meta.env)

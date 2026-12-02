@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { authClient } from '@/shared/api'
+import { captchaFormContract } from '@/shared/lib/testing'
 import { SignInForm } from './sign-in-form'
 
 vi.mock('@/shared/api', () => ({
@@ -71,6 +72,7 @@ test('sends trimmed email and calls onSignedIn on success', async () => {
     email: 'lan@example.com',
     password: 'bất kỳ',
     rememberMe: true,
+    fetchOptions: { headers: { 'x-captcha-response': 'test-captcha-token-1' } },
   })
 })
 
@@ -238,4 +240,13 @@ test('has a link to the forgot-password page', () => {
     'href',
     '/forgot-password',
   )
+})
+
+captchaFormContract({
+  render: renderForm,
+  fill: (user) => fill(user),
+  submitLabel: 'Đăng nhập',
+  api: signIn,
+  ok,
+  fail: (status, code) => fail(status, code),
 })

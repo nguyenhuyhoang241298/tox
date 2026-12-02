@@ -14,6 +14,9 @@ COPY . .
 # Vite nhúng biến VITE_* vào bundle lúc build
 ARG VITE_API_URL
 ENV VITE_API_URL=${VITE_API_URL}
+# Site key Turnstile (công khai). Thiếu thì bundle dùng key test của Cloudflare
+ARG VITE_TURNSTILE_SITE_KEY
+ENV VITE_TURNSTILE_SITE_KEY=${VITE_TURNSTILE_SITE_KEY}
 RUN pnpm run build
 
 FROM caddy:2.11.9-alpine

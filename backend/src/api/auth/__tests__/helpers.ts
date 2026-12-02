@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import request from "supertest";
 import type { MockInstance } from "vitest";
+import { CAPTCHA_HEADER } from "@/api/auth/captcha";
 import type { Mailer } from "@/common/mailer";
 import { account, user } from "@/db/schema";
 
@@ -11,6 +12,8 @@ export const SIGN_UP = "/api/v1/auth/sign-up/email";
 export const SIGN_IN = "/api/v1/auth/sign-in/email";
 export const REQUEST_RESET = "/api/v1/auth/request-password-reset";
 export const RESET = "/api/v1/auth/reset-password";
+/** Token CAPTCHA giả; siteverify bị stub (src/test/captchaStub.ts) nên giá trị nào cũng được. */
+export const TEST_CAPTCHA_TOKEN = "test-captcha-token";
 export const RESET_LINK = /http:\/\/localhost:5173\/reset-password#token=([\w-]+)/;
 export const VERIFY_LINK = /http:\/\/localhost:5173\/verify-email#token=[\w.-]+/;
 
@@ -24,12 +27,22 @@ export async function warmUpServer(): Promise<void> {
 
 export async function signUp(ip: string, body: { name: string; email: string; password: string; image?: string }) {
 	const { app } = await import("@/server");
-	return request(app).post(SIGN_UP).set("Origin", ORIGIN).set("X-Forwarded-For", ip).send(body);
+	return request(app)
+		.post(SIGN_UP)
+		.set("Origin", ORIGIN)
+		.set("X-Forwarded-For", ip)
+		.set(CAPTCHA_HEADER, TEST_CAPTCHA_TOKEN)
+		.send(body);
 }
 
 export async function signIn(ip: string, body: { email: string; password: string }) {
 	const { app } = await import("@/server");
-	return request(app).post(SIGN_IN).set("Origin", ORIGIN).set("X-Forwarded-For", ip).send(body);
+	return request(app)
+		.post(SIGN_IN)
+		.set("Origin", ORIGIN)
+		.set("X-Forwarded-For", ip)
+		.set(CAPTCHA_HEADER, TEST_CAPTCHA_TOKEN)
+		.send(body);
 }
 
 export function sessionCookie(res: request.Response): string {
@@ -81,7 +94,12 @@ export async function userRow(email: string) {
 
 export async function requestReset(ip: string, email: string) {
 	const { app } = await import("@/server");
-	return request(app).post(REQUEST_RESET).set("Origin", ORIGIN).set("X-Forwarded-For", ip).send({ email });
+	return request(app)
+		.post(REQUEST_RESET)
+		.set("Origin", ORIGIN)
+		.set("X-Forwarded-For", ip)
+		.set(CAPTCHA_HEADER, TEST_CAPTCHA_TOKEN)
+		.send({ email });
 }
 
 export async function resetPassword(ip: string, body: { token: string; newPassword: string }) {

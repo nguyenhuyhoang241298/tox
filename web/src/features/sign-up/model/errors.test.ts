@@ -1,3 +1,7 @@
+import {
+  CAPTCHA_FAILED_MESSAGE,
+  CAPTCHA_UNAVAILABLE_MESSAGE,
+} from '@/shared/lib'
 import { toSignUpErrorMessage } from './errors'
 
 test('INVALID_NAME maps to the name field', () => {
@@ -23,3 +27,10 @@ test.each(['toString', 'constructor', '__proto__'])(
     })
   },
 )
+
+test.each([
+  [{ status: 403, code: 'VERIFICATION_FAILED' }, CAPTCHA_FAILED_MESSAGE],
+  [{ status: 500, code: 'UNKNOWN_ERROR' }, CAPTCHA_UNAVAILABLE_MESSAGE],
+])('captcha error %o is a form-level message', (err, message) => {
+  expect(toSignUpErrorMessage(err)).toEqual({ field: null, message })
+})
