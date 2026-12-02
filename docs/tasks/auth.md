@@ -20,8 +20,9 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 
 ## Phase 0: Nền tảng (2–3 ngày)
 
-- [ ] **AUTH-01** (Docs) Chốt các câu hỏi ở [mục 12 của thiết kế](../architecture/auth.md#12-câu-hỏi-cần-chốt). Cập nhật PF-05 trong spec và dòng "Xác thực" trong [v1](../architecture/v1.md).
+- [~] **AUTH-01** (Docs) Chốt các câu hỏi ở [mục 12 của thiết kế](../architecture/auth.md#12-câu-hỏi-cần-chốt). Cập nhật PF-05 trong spec và dòng "Xác thực" trong [v1](../architecture/v1.md).
   - Xong khi: thiết kế chuyển trạng thái `Đã chốt`.
+  - Một phần (02/12/2026): đã chốt Better Auth + session cookie (đã sửa PF-05 và v1), proxy cùng origin, liên kết Google phương án chặt. Mật khẩu tối thiểu chốt 12; Argon2id giữ tham số hiện tại; không cho làm bài trước khi xác minh email; One Tap để sau (AUTH-50). Còn: đo Argon2id trên VPS (p95 băm < 250 ms thì giữ nguyên, xem mục 12 của thiết kế), xong thì chuyển thiết kế sang `Đã chốt`.
 - [~] **AUTH-02** (Infra) Docker Compose cho local: PostgreSQL + Mailpit.
   - Một phần (nhánh feat/auth-mailer): có Mailpit (`backend/compose.dev.yaml`). Còn: PostgreSQL local.
   - Xong khi: `docker compose up` chạy được DB và xem được email ở Mailpit.
@@ -66,7 +67,7 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 
 - [ ] **AUTH-30** (Infra) Google Cloud Console: consent screen, OAuth client Web, origins và redirect URIs cho local/staging/production, scope `openid email profile`, chuyển sang In production ([mục 4.2](../architecture/auth.md#42-cấu-hình-google-cloud-console)).
 - [ ] **AUTH-31** (BE+FE) Bật `socialProviders.google`; nút "Tiếp tục với Google" ở `/login` và `/register`; xử lý lỗi callback.
-- [ ] **AUTH-32** (BE) Account linking an toàn: `trustedProviders: ["google"]`, `requireLocalEmailVerified: true`, chỉ tự liên kết với `@gmail.com` hoặc có `hd` (nếu AUTH-01 đồng ý).
+- [ ] **AUTH-32** (BE) Account linking an toàn: `trustedProviders: ["google"]`, `requireLocalEmailVerified: true`, chỉ tự liên kết với `@gmail.com` hoặc có `hd` (đã chốt ở AUTH-01).
 - [ ] **AUTH-33** (FE) Trang Bảo mật: liên kết/hủy liên kết Google (cần fresh session, không cho hủy phương thức cuối cùng).
 - [ ] **AUTH-34** (BE) Test với `oauth2-mock-server`: `state` sai, `aud` sai, `email_verified=false`, liên kết khi email TOX chưa xác minh bị từ chối.
 
@@ -82,7 +83,7 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 
 ## Phase 4: Hoàn thiện (3–4 ngày)
 
-- [ ] **AUTH-50** (FE+BE) Tùy chọn: Google One Tap (plugin `one-tap`, CSP cho `accounts.google.com/gsi/`).
+- [ ] **AUTH-50** (FE+BE) Tùy chọn, làm khi đã có CSP (AUTH-51) và đăng nhập Google chiếm phần đáng kể (AUTH-01): Google One Tap (plugin `one-tap`, CSP cho `accounts.google.com/gsi/`).
 - [ ] **AUTH-51** (Infra) Production: reverse proxy hoặc subdomain cùng site, HTTPS + HSTS, CSP, SPF/DKIM/DMARC cho domain gửi email.
   - Đã có (30/11/2026, [deploy/README.md](../../deploy/README.md)): Caddy + Let's Encrypt, `tox.io.vn/api/*` → backend (cùng origin), HSTS. Còn CSP và SPF/DKIM/DMARC.
 - [ ] **AUTH-52** (BE) Rate limit chuyển sang Redis khi chạy từ 2 instance (có thể hoãn tới v2).

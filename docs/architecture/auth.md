@@ -50,9 +50,9 @@ Khi có app mobile hoặc bên thứ ba gọi API, bật thêm plugin `bearer`/`
 | Băm mật khẩu | Argon2id, m=19 MiB, t=2, p=1 (mức tối thiểu của OWASP) | Better Auth mặc định dùng scrypt (OWASP cũng chấp nhận); override sang Argon2id bằng `@node-rs/argon2`. Benchmark trên server thật trước khi chốt. |
 | CAPTCHA | Cloudflare Turnstile | Gói free không giới hạn lượt; thường không bắt giải ảnh; không cần chuyển DNS sang Cloudflare. reCAPTCHA chỉ miễn phí 10.000 lượt/tháng, dễ vượt vào mùa thi. |
 | Email | Resend + React Email | API gọn. Gói free 3.000 email/tháng, tối đa 100/ngày: khi lượng đăng ký tăng thì lên gói trả phí hoặc chuyển Amazon SES. |
-| Google | Redirect flow phía server (Authorization Code + PKCE) | Server giữ client secret, có sẵn trong Better Auth. Google One Tap là tùy chọn, làm sau. |
+| Google | Redirect flow phía server (Authorization Code + PKCE) | Server giữ client secret, có sẵn trong Better Auth. Google One Tap để sau (đã chốt, AUTH-50). |
 | Passkey | `@better-auth/passkey` (SimpleWebAuthn v14, cần Node ≥ 22; repo đang dùng Node 24) | |
-| Độ dài mật khẩu tối thiểu | **12 ký tự** (chờ chốt) | NIST SP 800-63B-4 yêu cầu 15 khi mật khẩu là yếu tố duy nhất. TOX chọn 12 để dễ dùng, bù lại bằng kiểm tra HIBP, thanh đo độ mạnh và khuyến khích passkey/Google. Nếu muốn theo đúng NIST thì đặt 15. |
+| Độ dài mật khẩu tối thiểu | **12 ký tự** (đã chốt, AUTH-01) | NIST SP 800-63B-4 yêu cầu 15 khi mật khẩu là yếu tố duy nhất. TOX chọn 12 để dễ dùng, bù lại bằng kiểm tra HIBP, thanh đo độ mạnh và khuyến khích passkey/Google. Nếu muốn theo đúng NIST thì đặt 15. |
 
 ## 2. Tổng quan hệ thống
 
@@ -285,7 +285,7 @@ Quy tắc của TOX:
 - Định danh tài khoản Google bằng `sub`, **không** dùng email làm khóa.
 - Chỉ tự động liên kết khi Google trả `email_verified = true` **và** email của tài khoản TOX đã được xác minh (`requireLocalEmailVerified: true`).
 - Nếu tài khoản TOX chưa xác minh email: không liên kết; yêu cầu người dùng đăng nhập bằng mật khẩu trước rồi liên kết trong trang Bảo mật.
-- Thận trọng hơn (khuyến nghị): chỉ tự liên kết khi email có đuôi `@gmail.com` hoặc ID token có `hd` (Google Workspace). Với email khác, Google không phải bên quản lý hộp thư nên `email_verified` có thể không còn đúng. Các trường hợp này bắt người dùng liên kết thủ công khi đã đăng nhập.
+- **Đã chốt (AUTH-01):** chỉ tự liên kết khi email có đuôi `@gmail.com` hoặc ID token có `hd` (Google Workspace). Với email khác, Google không phải bên quản lý hộp thư nên `email_verified` có thể không còn đúng. Các trường hợp này bắt người dùng liên kết thủ công khi đã đăng nhập.
 - Liên kết/hủy liên kết thủ công yêu cầu fresh session. Không cho hủy phương thức đăng nhập cuối cùng.
 
 ### 4.4 Lỗi cần tránh
@@ -295,7 +295,7 @@ Quy tắc của TOX:
 - `callbackURL` không giới hạn, thành open redirect. Chỉ cho phép đường dẫn nội bộ.
 - Lưu access token của Google dạng rõ. TOX không cần gọi API Google nên không cần lưu.
 
-### 4.5 Google One Tap (tùy chọn, làm sau)
+### 4.5 Google One Tap (đã chốt làm sau, AUTH-50)
 
 Plugin `one-tap` của Better Auth. Server vẫn phải verify ID token và cookie `g_csrf_token`. Khi bật, thêm `https://accounts.google.com/gsi/` vào CSP (`script-src`, `frame-src`, `connect-src`).
 
@@ -396,7 +396,7 @@ Việc còn để lại:
 - Email cảnh báo "có người thử đăng ký" gửi mỗi lần đăng ký trùng email đã xác minh; rate limit hiện chỉ theo IP nên có thể bị dùng để spam một người nhận. Cần giới hạn theo người nhận.
 
 Ghi chú khác: cột `timestamp` của session/verification là `timestamptz`; test bật tường minh kiểm tra origin của Better Auth; `ConsoleMailer` (in link ra log) chỉ dùng ở dev/test, production từ chối khởi động cho tới khi AUTH-08 có mailer thật.
-- Chưa xác minh thì không đăng nhập được (`requireEmailVerification: true`). Câu hỏi cho sản phẩm: có cho khách làm bài thử trước rồi mới bắt xác minh khi lưu kết quả không? (Spec đã cho khách làm test dùng thử không lưu kết quả.)
+- Chưa xác minh thì không đăng nhập được (`requireEmailVerification: true`). Câu hỏi cho sản phẩm: có cho khách làm bài thử trước rồi mới bắt xác minh khi lưu kết quả không? **Đã chốt (AUTH-01): không**, xem mục 12.
 
 ### 6.5 Chống tài khoản rác
 
@@ -631,12 +631,13 @@ UI tuân theo [design system](../design/DESIGN.md): dùng component trong `share
 
 ## 12. Câu hỏi cần chốt
 
-- [ ] Đồng ý Better Auth + session cookie (thay JWT trong v1 và PF-05)?
-- [~] Độ dài mật khẩu tối thiểu: 12 hay 15? **Tạm chốt 12** (AUTH-01 chưa đóng).
-- [~] Băm mật khẩu: giữ scrypt mặc định của Better Auth hay override sang Argon2id? **Tạm chốt Argon2id** (m=19456 KiB, t=2, p=1). Benchmark trên máy dev (10 lần): băm TB 9,9 ms, verify TB 9,2 ms; còn phải đo lại trên server khi deploy.
+- [x] Đồng ý Better Auth + session cookie (thay JWT trong v1 và PF-05)? **Chốt Better Auth + session lưu DB + cookie**, theo code đã chạy từ AUTH-04 (Better Auth `1.7.29`); không dùng JWT access/refresh token. Đã sửa PF-05 trong spec và dòng "Xác thực" trong [v1](./v1.md).
+- [x] Độ dài mật khẩu tối thiểu: 12 hay 15? **Chốt 12** (02/12/2026), bù bằng HIBP, blocklist, thanh đo độ mạnh, khóa tạm và khuyến khích Google/passkey.
+- [~] Băm mật khẩu: giữ scrypt mặc định của Better Auth hay override sang Argon2id? **Chốt Argon2id** (m=19456 KiB, t=2, p=1, mức tối thiểu OWASP). Benchmark trên máy dev (10 lần): băm TB 9,9 ms, verify TB 9,2 ms. **Còn một bước:** đo trên VPS thật rồi chốt tham số theo ngưỡng: p95 băm < 250 ms thì giữ nguyên; < 50 ms thì có thể tăng `t`; không tăng `m` khi chỉ có một VPS (rủi ro hết RAM khi bị dội request). Tham số nằm trong chuỗi băm nên đổi sau vẫn verify được hash cũ; muốn nâng hash cũ thì tự viết bước băm lại khi đăng nhập.
 - [x] Production dùng reverse proxy `tox.vn/api` hay subdomain `api.tox.vn`? **Chốt reverse proxy cùng origin:** domain thật là `tox.io.vn`, Caddy chuyển `tox.io.vn/api/*` tới backend; `api.tox.io.vn` chỉ để gọi API trực tiếp và xem Swagger (xem [deploy/README.md](../../deploy/README.md)).
-- [ ] Cho làm bài thử trước khi xác minh email?
-- [ ] Bật Google One Tap ngay hay để sau?
+- [x] Cho làm bài thử trước khi xác minh email? **Chốt: không.** Chưa xác minh email thì không đăng nhập được (`requireEmailVerification: true` giữ nguyên), vì chống pre-account hijacking (mục 6.4) và liên kết Google (mục 4.3) đều dựa vào email đã xác minh. Khách vẫn làm test dùng thử không cần tài khoản (spec). Việc giữ kết quả bài làm của khách rồi gán vào tài khoản sau khi đăng ký và xác minh là việc của module bài test, không thuộc phần xác thực.
+- [x] Bật Google One Tap ngay hay để sau? **Chốt: để sau** (AUTH-50, Phase 4). Làm luồng chuyển hướng (AUTH-31) trước. Mở lại khi CSP đã có (AUTH-51) **và** số liệu cho thấy đăng nhập Google chiếm phần đáng kể (ví dụ > 30% lượt đăng nhập). Lý do: One Tap cần tải script Google trên mọi trang, nới CSP, kiểm tra `g_csrf_token`, và đang chuyển sang FedCM; nút "Tiếp tục với Google" đã giải quyết phần lớn ma sát.
+- [x] Liên kết tự động với Google (AUTH-32): chỉ khi email là `@gmail.com` / có `hd`, hay mọi email Google báo `email_verified`? **Chốt phương án chặt:** chỉ tự liên kết khi Google trả `email_verified = true`, email TOX đã xác minh, **và** email có đuôi `@gmail.com` hoặc ID token có `hd` (Google Workspace). Email đuôi khác không tự liên kết; người dùng đăng nhập TOX rồi liên kết thủ công trong trang Bảo mật (AUTH-33). Xem [mục 4.3](#43-liên-kết-tài-khoản-account-linking).
 
 ## Tài liệu tham khảo
 
@@ -656,4 +657,5 @@ UI tuân theo [design system](../design/DESIGN.md): dùng component trong `share
 | 30/11/2026 | Sau review: đăng ký lại thay tên/xóa ảnh, kiểm tra tên `INVALID_NAME`, `CORS_ORIGIN` bắt buộc ở production, `HIBP_ENABLED` vào bảng biến môi trường, ghi việc để lại cho AUTH-16 |
 | 02/12/2026 | AUTH-12: CAPTCHA Turnstile cho đăng ký, đăng nhập (mọi lần, thay "từ lần sai thứ 5"), xin link đặt lại; mục 6.2 ghi cách làm thực tế và mã lỗi; sơ đồ 3.1, bảng 3.3, biến môi trường; rate limit đăng ký giữ 20/giờ/IP; CSP để AUTH-51 |
 | 02/12/2026 | AUTH-16: khóa tạm theo email (chờ tăng dần từ lần sai thứ 5, khóa 15 phút lần thứ 10, báo rõ trạng thái khóa nên sửa mục 3.2; sơ đồ 3.1); thời gian phản hồi tối thiểu cho đăng ký (1000 ms) và quên mật khẩu (300 ms) kèm số đo sandbox. Chưa làm: CAPTCHA (AUTH-12); bộ đếm trong bộ nhớ (Redis ở AUTH-52) |
+| 02/12/2026 | AUTH-01 (một phần): chốt Better Auth + session cookie thay JWT (theo code đã chạy); chốt phương án chặt cho liên kết Google (`@gmail.com` hoặc `hd`), thêm vào mục 12 và sửa mục 4.3; chốt mật khẩu tối thiểu 12 ký tự; chốt Argon2id kèm ngưỡng đo trên VPS, không cho làm bài trước khi xác minh email, Google One Tap để sau |
 | 02/12/2026 | AUTH-18: đổi mật khẩu (mục 7.4, dòng `/change-password` ở bảng 3.3); cấu trúc web: `pages/settings`, `pages/settings-security`, `features/change-password`, `widgets/app-shell` |

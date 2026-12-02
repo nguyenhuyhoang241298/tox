@@ -94,7 +94,7 @@ Các con số dưới đây là mức đề xuất ban đầu, cần nhóm chố
 | PF-02 | Hiệu năng | Chịu được 1.000 người thi cùng lúc ở MVP, mở rộng ngang được |
 | PF-03 | Audio | Phát qua CDN, nén AAC/Opus, tải trước audio Part kế tiếp; không tải lại khi đã có trong bộ nhớ đệm |
 | PF-04 | Độ tin cậy | Lưu đáp án lên server mỗi 30 giây và khi chuyển câu; không mất bài khi rớt mạng |
-| PF-05 | Bảo mật | HTTPS; mật khẩu băm bcrypt/argon2; JWT ngắn hạn + refresh token; giới hạn tần suất gọi API |
+| PF-05 | Bảo mật | HTTPS; mật khẩu băm bcrypt/argon2; session lưu DB + cookie `httpOnly` (Better Auth); giới hạn tần suất gọi API |
 | PF-06 | Bảo mật nội dung | Đáp án không gửi xuống trình duyệt trước khi nộp; audio/ảnh để ở bucket riêng tư, truy cập qua signed URL |
 | PF-07 | Dữ liệu cá nhân | Tuân thủ Nghị định 13/2023/NĐ-CP; có chính sách quyền riêng tư, cho người dùng xuất và xóa dữ liệu |
 | PF-08 | Tương thích | Chrome, Edge, Safari, Firefox 2 phiên bản gần nhất; iOS Safari và Android Chrome |
