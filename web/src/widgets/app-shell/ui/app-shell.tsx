@@ -63,7 +63,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <SidebarRail />
       </Sidebar>
       <SidebarInset>
-        <header className="border-border bg-background sticky top-0 z-10 flex h-14 items-center gap-2 border-b px-2 md:static md:border-b-0">
+        <header className="border-border bg-background sticky top-0 z-10 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 border-b px-2 pt-[env(safe-area-inset-top)] md:static md:border-b-0">
           <SidebarTrigger />
           <Link
             to={ROUTES.home}
@@ -80,11 +80,14 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 function HomeLogo() {
-  const { state, isMobile } = useSidebar()
+  const { state, isMobile, setOpenMobile } = useSidebar()
   const collapsed = state === 'collapsed' && !isMobile
   return (
     <Link
       to={ROUTES.home}
+      onClick={() => {
+        if (isMobile) setOpenMobile(false)
+      }}
       aria-label="TOX, về trang chủ"
       className="flex min-h-11 items-center px-2"
     >

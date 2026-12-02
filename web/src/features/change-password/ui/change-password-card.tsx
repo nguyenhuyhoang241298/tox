@@ -103,11 +103,14 @@ export function ChangePasswordCard() {
             readOnly
             hidden
           />
-          {done && (
-            <FormAlert variant="success">
-              Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất.
-            </FormAlert>
-          )}
+          {/* Vùng live có sẵn từ đầu: trình đọc màn hình đọc được câu báo khi nó xuất hiện */}
+          <div aria-live="polite" className="empty:-mt-4">
+            {done && (
+              <FormAlert variant="success">
+                Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất.
+              </FormAlert>
+            )}
+          </div>
           {formError && (
             <FormAlert
               action={

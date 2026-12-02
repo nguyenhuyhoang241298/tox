@@ -26,4 +26,5 @@ test('lists every section with the current one marked', () => {
     'page',
   )
   expect(screen.getByText('nội dung bảo mật')).toBeInTheDocument()
+  expect(nav.querySelector('ul')).toHaveClass('md:gap-2')
 })

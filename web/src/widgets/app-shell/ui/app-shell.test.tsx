@@ -129,3 +129,42 @@ test('closes the mobile drawer after choosing an item', async () => {
     expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull(),
   )
 })
+
+test('remembers a collapsed sidebar from the cookie', () => {
+  document.cookie = 'sidebar_state=false; path=/'
+  try {
+    const { container } = renderAt('/')
+    expect(
+      container.querySelector('[data-slot="sidebar"][data-state]'),
+    ).toHaveAttribute('data-state', 'collapsed')
+  } finally {
+    document.cookie = 'sidebar_state=; path=/; max-age=0'
+  }
+})
+
+test('the logo in the mobile drawer closes it', async () => {
+  vi.mocked(useIsMobile).mockReturnValue(true)
+  renderAt('/tests')
+  fireEvent.click(screen.getByRole('button', { name: 'Mở/đóng thanh bên' }))
+  const drawer = await screen.findByRole('dialog', { name: 'Menu' })
+  fireEvent.click(
+    within(drawer).getByRole('link', { name: 'TOX, về trang chủ' }),
+  )
+  await vi.waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull(),
+  )
+})
+
+test('menu items are at least 8px apart', () => {
+  renderAt('/')
+  const menu = screen.getByRole('link', { name: 'Kho đề' }).closest('ul')
+  expect(menu).toHaveClass('gap-2')
+})
+
+test('the top bar clears the notch', () => {
+  renderAt('/')
+  const bar = screen
+    .getByRole('button', { name: 'Mở/đóng thanh bên' })
+    .closest('header')
+  expect(bar?.className).toContain('safe-area-inset-top')
+})

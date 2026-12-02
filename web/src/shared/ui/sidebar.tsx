@@ -50,8 +50,19 @@ function useSidebar() {
   return context
 }
 
+/** Trạng thái mở/thu gọn đã lưu trong cookie (SPA không có server đọc cookie như bản Next.js của shadcn). */
+function readSidebarCookie(): boolean | undefined {
+  const value = document.cookie
+    .split('; ')
+    .find((part) => part.startsWith(`${SIDEBAR_COOKIE_NAME}=`))
+    ?.split('=')[1]
+  if (value === 'true') return true
+  if (value === 'false') return false
+  return undefined
+}
+
 function SidebarProvider({
-  defaultOpen = true,
+  defaultOpen,
   open: openProp,
   onOpenChange: setOpenProp,
   className,
@@ -68,7 +79,10 @@ function SidebarProvider({
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
-  const [_open, _setOpen] = React.useState(defaultOpen)
+  // Không truyền `defaultOpen` thì lấy trạng thái đã lưu, chưa lưu thì mở
+  const [_open, _setOpen] = React.useState(
+    () => defaultOpen ?? readSidebarCookie() ?? true,
+  )
   const open = openProp ?? _open
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
@@ -441,7 +455,7 @@ function SidebarMenu({ className, ...props }: React.ComponentProps<'ul'>) {
     <ul
       data-slot="sidebar-menu"
       data-sidebar="menu"
-      className={cn('flex w-full min-w-0 flex-col gap-1', className)}
+      className={cn('flex w-full min-w-0 flex-col gap-2', className)}
       {...props}
     />
   )

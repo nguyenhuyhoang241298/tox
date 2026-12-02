@@ -176,3 +176,19 @@ test('has a hidden username field for password managers', () => {
   expect(currentField()).toHaveAttribute('autocomplete', 'current-password')
   expect(newField()).toHaveAttribute('autocomplete', 'new-password')
 })
+
+test('the success message lands in a live region that exists before it', async () => {
+  change.mockResolvedValue(ok)
+  const user = userEvent.setup()
+  const { container } = renderCard()
+  const region = container.querySelector('[aria-live="polite"]')
+  expect(region).toBeInTheDocument()
+  expect(region).toBeEmptyDOMElement()
+  await fill(user)
+  await user.click(submit())
+  await vi.waitFor(() =>
+    expect(region).toHaveTextContent(
+      'Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất.',
+    ),
+  )
+})

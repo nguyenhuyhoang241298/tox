@@ -13,7 +13,7 @@ export function SettingsLayout() {
       <h1 className="text-h1">Cài đặt</h1>
       <div className="flex flex-col gap-6 md:flex-row md:items-start md:gap-8">
         <nav aria-label="Mục cài đặt" className="md:w-56 md:shrink-0">
-          <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-col md:gap-1 md:px-0">
+          <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-col md:gap-2 md:px-0">
             {SETTINGS_SECTIONS.map(({ path, title, icon: Icon }) => (
               <li key={path} className="shrink-0">
                 <NavLink
