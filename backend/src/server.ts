@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { pino } from "pino";
 import { auth } from "@/api/auth/auth";
 import { clientIp } from "@/api/auth/clientIp";
+import { AUTH_RESPONSE_FLOORS_MS, minResponseTime } from "@/api/auth/minResponseTime";
 import { healthCheckRouter } from "@/api/healthCheck/healthCheckRouter";
 import { userRouter } from "@/api/users/userRouter";
 import { openAPIRouter } from "@/api-docs/openAPIRouter";
@@ -27,6 +28,8 @@ app.use(clientIp);
 
 // Better Auth tự đọc body, nên phải mount trước express.json()
 // Route auth vì vậy chạy trước requestLogger và express-rate-limit: Better Auth có rate limiter riêng (auth.ts)
+// Làm tròn thời gian phản hồi của đăng ký / quên mật khẩu để không phân biệt được tài khoản có hay chưa qua độ trễ (0 khi test)
+app.use(minResponseTime(env.isTest ? {} : AUTH_RESPONSE_FLOORS_MS));
 app.all("/api/v1/auth/*splat", toNodeHandler(auth));
 
 app.use(express.json());

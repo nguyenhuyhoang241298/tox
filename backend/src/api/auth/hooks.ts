@@ -4,6 +4,7 @@ import pino from "pino";
 import { buildVerifyUrl, verifyEmailMessage } from "@/api/auth/emails";
 import { assertPasswordAllowed, hashPassword } from "@/api/auth/password";
 import { pendingResetPasswords, RESET_PASSWORD_PREFIX, resetRequestLimiter } from "@/api/auth/resetPassword";
+import { type SignInOutcome, signInThrottle } from "@/api/auth/signInThrottle";
 import { sendInBackground } from "@/common/mailer";
 import { env } from "@/common/utils/envConfig";
 import { db } from "@/db";
@@ -13,6 +14,7 @@ import { account, user } from "@/db/schema";
 const MAX_EMAIL_LENGTH = 254;
 
 const SIGN_UP_PATH = "/sign-up/email";
+const SIGN_IN_PATH = "/sign-in/email";
 const REQUEST_RESET_PATH = "/request-password-reset";
 // Body thành công của Better Auth cho /request-password-reset (giữ nguyên để không lộ email có tồn tại)
 const REQUEST_RESET_RESPONSE = {
@@ -58,8 +60,19 @@ export function isValidName(name: unknown): name is string {
 const pendingReplaces = new WeakMap<object, PendingPasswordReplace>();
 
 /**
+ * Email (đã chuẩn hóa) của lần đăng nhập đã giữ chỗ trong `signInThrottle`, chuyển từ before hook sang after hook.
+ * Khóa `ctx.context` cùng lý do như `pendingReplaces`.
+ */
+const pendingSignIns = new WeakMap<object, string>();
+
+/** Chuỗi có thể là email (≤ 254 ký tự, có "@"). Chỉ lọc thô trước khi Better Auth kiểm tra body. */
+function isPlausibleEmail(value: unknown): value is string {
+	return typeof value === "string" && value.length <= MAX_EMAIL_LENGTH && value.includes("@");
+}
+
+/**
  * Chạy trước mọi endpoint, phân nhánh theo đường dẫn: `/request-password-reset` giới hạn theo email,
- * `/sign-up/email` như dưới đây:
+ * `/sign-in/email` chặn theo bộ đếm đăng nhập sai, `/sign-up/email` như dưới đây:
  * - Kiểm tra tên trước mọi truy vấn DB, nên lỗi INVALID_NAME giống hệt nhau cho email mới và đã có.
  * - Kiểm tra chính sách mật khẩu (+ HIBP) giống hệt nhau cho email mới và email đã có.
  * - Luôn băm mật khẩu đúng một lần ở mọi nhánh để thời gian phản hồi không lộ email đã tồn tại.
@@ -76,6 +89,7 @@ export const authBeforeHook = createAuthMiddleware(async (ctx) => {
 	}
 	if (ctx.path === REQUEST_RESET_PATH) return beforeRequestReset(ctx);
 	if (ctx.method === "POST" && ctx.path === RESET_PASSWORD_PATH) return beforeResetPassword(ctx);
+	if (ctx.method === "POST" && ctx.path === SIGN_IN_PATH) return beforeSignIn(ctx);
 	if (ctx.path === SIGN_UP_PATH) return beforeSignUp(ctx);
 });
 
@@ -112,11 +126,35 @@ async function beforeResetPassword(ctx: HookContext) {
  */
 function beforeRequestReset(ctx: HookContext) {
 	const { email } = (ctx.body ?? {}) as { email?: unknown };
-	if (typeof email !== "string" || email.length > MAX_EMAIL_LENGTH || !email.includes("@")) return;
+	if (!isPlausibleEmail(email)) return;
 	if (resetRequestLimiter.allow(email)) return;
 	// Không ghi email đầy đủ vào log
 	logger.warn({ domain: email.split("@")[1] }, "Email xin link đặt lại quá giới hạn");
 	return ctx.json(REQUEST_RESET_RESPONSE);
+}
+
+/**
+ * Chờ tăng dần / khóa tạm theo email đăng nhập. Chạy trước endpoint, nên lần thử bị chặn không truy vấn DB
+ * và không băm mật khẩu. Email không có tài khoản được đếm y hệt (không lộ email có tồn tại).
+ * Chỉ xét chuỗi có thể là email; chuỗi khác để Better Auth trả 400, không giữ chỗ trong bộ đếm.
+ */
+function beforeSignIn(ctx: HookContext) {
+	const { email } = (ctx.body ?? {}) as { email?: unknown };
+	if (!isPlausibleEmail(email)) return;
+	const normalized = email.trim().toLowerCase();
+	const result = signInThrottle.begin(normalized);
+	if (result.blocked === false) {
+		pendingSignIns.set(ctx.context, normalized);
+		return;
+	}
+	const { blocked, retryAfter } = result;
+	// Không ghi email đầy đủ vào log
+	logger.warn({ domain: normalized.split("@")[1], blocked, retryAfter }, "Đăng nhập bị chặn do sai nhiều lần");
+	const body =
+		blocked === "locked"
+			? { code: "ACCOUNT_LOCKED", message: "Account temporarily locked", retryAfter }
+			: { code: "SIGN_IN_THROTTLED", message: "Too many failed sign-in attempts", retryAfter };
+	throw new APIError("TOO_MANY_REQUESTS", body, { "Retry-After": String(retryAfter) });
 }
 
 async function beforeSignUp(ctx: HookContext) {
@@ -143,6 +181,32 @@ async function beforeSignUp(ctx: HookContext) {
 	}
 }
 
+/** Chạy sau mọi endpoint, phân nhánh theo đường dẫn như `authBeforeHook`. */
+export const authAfterHook = createAuthMiddleware(async (ctx) => {
+	if (ctx.path === SIGN_IN_PATH) return afterSignIn(ctx);
+	if (ctx.path === SIGN_UP_PATH) return afterSignUp(ctx);
+});
+
+/**
+ * Kết thúc lần thử đã giữ chỗ ở `beforeSignIn`: sai email/mật khẩu tính là sai; đăng nhập được hoặc đúng mật khẩu
+ * nhưng chưa xác minh (EMAIL_NOT_VERIFIED) xóa bộ đếm; lỗi khác (body sai, origin...) không tính.
+ * Endpoint ném lỗi không phải APIError thì hook này không chạy; mốc giữ chỗ tự hết hạn trong bộ đếm.
+ */
+function afterSignIn(ctx: HookContext) {
+	const email = pendingSignIns.get(ctx.context);
+	if (email === undefined) return;
+	pendingSignIns.delete(ctx.context);
+	signInThrottle.end(email, signInOutcome(ctx.context.returned));
+}
+
+function signInOutcome(returned: unknown): SignInOutcome {
+	if (!isAPIError(returned)) return "success";
+	const code = (returned.body as { code?: unknown } | undefined)?.code;
+	if (code === "INVALID_EMAIL_OR_PASSWORD") return "failure";
+	if (code === "EMAIL_NOT_VERIFIED") return "success";
+	return "aborted";
+}
+
 /**
  * Chống chiếm trước tài khoản: đăng ký lại email đã có nhưng chưa xác minh thì thay mật khẩu,
  * thay tên bằng tên mới, xóa ảnh (có thể do kẻ chiếm trước đặt) và gửi link xác minh mới
@@ -151,8 +215,7 @@ async function beforeSignUp(ctx: HookContext) {
  * thì `ctx.context.returned` là APIError và ta bỏ qua, nên request không hợp lệ không đổi được mật khẩu.
  * Link mới chỉ gửi sau khi đã cập nhật mật khẩu xong, và chỉ khi lúc ghi tài khoản vẫn chưa xác minh.
  */
-export const signUpAfterHook = createAuthMiddleware(async (ctx) => {
-	if (ctx.path !== SIGN_UP_PATH) return;
+async function afterSignUp(ctx: HookContext) {
 	const pending = pendingReplaces.get(ctx.context);
 	if (!pending) return;
 	pendingReplaces.delete(ctx.context);
@@ -171,7 +234,7 @@ export const signUpAfterHook = createAuthMiddleware(async (ctx) => {
 		{ userId: pending.userId },
 	);
 	sendInBackground(verifyEmailMessage(pending, buildVerifyUrl(token)));
-});
+}
 
 /**
  * Thay mật khẩu credential, tên và xóa ảnh của user chỉ khi user vẫn chưa xác minh tại thời điểm ghi.

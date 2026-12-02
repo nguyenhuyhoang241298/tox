@@ -178,23 +178,30 @@ sequenceDiagram
     participant BA as Better Auth
     participant DB as PostgreSQL
     FE->>BA: POST /sign-in/email {email, password} + x-captcha-response
-    BA->>BA: Kiểm tra captcha, rate limit (IP + tài khoản)
-    BA->>DB: Tìm account 'credential' theo email (đã trim, lowercase)
+    BA->>BA: Rate limit theo IP (captcha chưa làm, AUTH-12)
+    BA->>BA: Kiểm tra bộ đếm theo email (before hook, trong bộ nhớ)
+    alt Đang chờ hoặc đang khóa
+        BA-->>FE: 429 {code: SIGN_IN_THROTTLED / ACCOUNT_LOCKED, message, retryAfter} + Retry-After (không băm mật khẩu, không truy vấn DB)
+    else Được thử
+        BA->>DB: Tìm account 'credential' theo email (đã trim, lowercase)
+    end
     alt Không có tài khoản
         BA->>BA: Vẫn verify với một hash giả (thời gian phản hồi như nhau)
         BA-->>FE: 401 "Email hoặc mật khẩu không đúng"
     else Sai mật khẩu
-        BA->>DB: Tăng bộ đếm lần sai, ghi auth_events
+        BA->>BA: Tăng bộ đếm lần sai của email (after hook)
         BA-->>FE: 401 "Email hoặc mật khẩu không đúng"
     else Đúng
-        BA->>DB: Tạo session MỚI, ghi auth_events
+        BA->>DB: Tạo session MỚI
+        BA->>BA: Xóa bộ đếm của email
         BA-->>FE: 200 + Set-Cookie (HttpOnly, Secure, SameSite=Lax)
     end
 ```
 
 ### 3.2 Best practices
 
-- **Thông báo lỗi chung** cho mọi trường hợp thất bại (sai email, sai mật khẩu, tài khoản bị khóa): "Email hoặc mật khẩu không đúng." Cùng HTTP status, cùng thời gian phản hồi. Không bao giờ trả "không tìm thấy người dùng".
+- **Thông báo lỗi chung** cho mọi trường hợp thất bại (sai email, sai mật khẩu): "Email hoặc mật khẩu không đúng." Cùng HTTP status, cùng thời gian phản hồi. Không bao giờ trả "không tìm thấy người dùng".
+- **Đang chờ hoặc đang khóa thì báo rõ** (quyết định B, AUTH-16), không dùng câu chung: "Bạn nhập sai nhiều lần. Vui lòng chờ X giây rồi thử lại." (429 `SIGN_IN_THROTTLED`) và "Tài khoản tạm khóa do nhập sai mật khẩu nhiều lần. Thử lại sau X phút hoặc đặt lại mật khẩu." kèm link `/forgot-password` (429 `ACCOUNT_LOCKED`). Không lộ email có tài khoản hay không vì email không có tài khoản cũng bị đếm, chờ và khóa y hệt (cùng status, mã lỗi, thông điệp). Lý do chọn báo rõ: người dùng là học sinh/sinh viên hay dùng chung máy ở lớp; bị khóa mà không biết thì bối rối và đi xin hỗ trợ, còn biết trạng thái khóa không giúp kẻ tấn công đoán nhanh hơn.
 - **Session ID mới** sau mỗi lần đăng nhập hoặc đổi quyền (chống session fixation).
 - **Cookie:** `HttpOnly`, `Secure` (production), `SameSite=Lax`, không đặt `Domain` rộng nếu không cần.
 - **CSRF:** `SameSite=Lax` + kiểm tra `Origin` theo `trustedOrigins` (Better Auth đã làm). Mọi thao tác thay đổi dữ liệu dùng POST/PUT/DELETE, không dùng GET.
@@ -208,7 +215,7 @@ OWASP không đưa ngưỡng cố định. Đề xuất ban đầu, tinh chỉnh
 
 | Đối tượng | Ngưỡng |
 | --- | --- |
-| Theo tài khoản | Sai 5 lần trong 15 phút: bắt đầu trễ tăng dần (1s, 2s, 4s…) và bắt CAPTCHA. Sai 10 lần: khóa tạm 15 phút. Không khóa vĩnh viễn (tránh bị lợi dụng để khóa tài khoản người khác); người dùng mở khóa được bằng luồng quên mật khẩu. |
+| Theo tài khoản | Đã triển khai (AUTH-16): đề xuất ban đầu và cách làm thực tế ở bảng **Khóa theo tài khoản** bên dưới. Không khóa vĩnh viễn (tránh bị lợi dụng để khóa tài khoản người khác) |
 | `/sign-in/*` theo IP | 20 request/phút (đã triển khai cho `/sign-in/email`, thay mặc định 3 request/10 giây của Better Auth) |
 | `/sign-up/email` theo IP | 20 request/giờ (đã triển khai; lớp học dùng chung IP nên không đặt ~5; siết lại khi có Turnstile) |
 | `/send-verification-email` | 3 request/giờ (đã triển khai) |
@@ -216,7 +223,26 @@ OWASP không đưa ngưỡng cố định. Đề xuất ban đầu, tinh chỉnh
 | `/request-password-reset` | Đã triển khai: 10 request/IP/giờ và 3 request/email/giờ (vượt giới hạn theo email vẫn trả 200 cùng body, không tạo token, không gửi thư) |
 | `/reset-password` | 10 request/IP/15 phút (đã triển khai) |
 
-Bộ đếm lần sai phải gắn với **tài khoản**, không chỉ theo IP (tấn công credential stuffing dùng nhiều IP). Rate limit hiện lưu trong bộ nhớ (`storage: memory`, đủ cho 1 instance); dự định lưu DB ở MVP; khi chạy từ 2 instance trở lên thì chuyển sang Redis.
+**Khóa theo tài khoản (AUTH-16, đã triển khai):** `backend/src/api/auth/signInThrottle.ts`, gắn vào `beforeSignIn` / `authAfterHook` trong `hooks.ts`.
+
+| Đề xuất | Thực tế | Ghi chú |
+| --- | --- | --- |
+| Bộ đếm theo tài khoản | Theo email đăng nhập (trim + lowercase), kể cả email không có tài khoản | Email viết hoa dùng chung bộ đếm. Email có khoảng trắng hai đầu vẫn tới hook và đi qua bộ đếm (đang khóa thì bị 429 `ACCOUNT_LOCKED` như email gốc), nhưng Better Auth trả 400 ở bước kiểm tra body nên không bị tính là lần sai |
+| Từ lần sai thứ 5: trễ 1s, 2s, 4s… | Lần sai 5…9 phải chờ 1, 2, 4, 8, 16 giây tính từ lần sai gần nhất; thử sớm bị 429 `SIGN_IN_THROTTLED` ngay, không băm mật khẩu | Từ chối sớm, không giữ kết nối |
+| Sai 10 lần: khóa 15 phút | Khóa 15 phút, mọi lần thử trong lúc khóa bị 429 `ACCOUNT_LOCKED` (kể cả đúng mật khẩu); hết khóa thì đếm lại từ 0 | Xem dạng phản hồi 429 bên dưới bảng |
+| Bắt CAPTCHA từ lần sai thứ 5 | **Chưa làm**, chỉ dùng chờ tăng dần | Chưa có CAPTCHA (AUTH-12) |
+| Mở khóa bằng quên mật khẩu | Đặt lại mật khẩu thành công thì xóa bộ đếm (`onPasswordReset` trong `resetPassword.ts`) | Đăng nhập đúng cũng xóa bộ đếm |
+| (không nêu) Lưu bộ đếm | **Trong bộ nhớ** sau một interface; restart/deploy thì bộ đếm về 0 | Chuyển Redis ở AUTH-52. Trần 100 000 entry, lần thử bị kẹt tự hết sau 30 giây (xem giới hạn đã biết bên dưới) |
+| (không nêu) Đoán song song | Từ lần thử thứ 5 chỉ một lần chạy tại một thời điểm; một loạt request song song trên một email lọt tối đa 5 lần đoán | |
+
+**Phản hồi 429 (hợp đồng với web):** body `{ code, message, retryAfter }`, trong đó `code` là `SIGN_IN_THROTTLED` hoặc `ACCOUNT_LOCKED` và `retryAfter` là số giây phải chờ; kèm header `Retry-After` cùng giá trị. Web đọc `retryAfter` **từ body**, vì CORS không cho trình duyệt đọc header `Retry-After`. 429 của rate limit theo IP (Better Auth) không có `code` và web báo câu chung.
+
+**Giới hạn đã biết (xem lại ở AUTH-52):**
+
+- Khi Map trong bộ nhớ đầy (100 000 entry), entry cũ nhất không bị khóa bị bỏ. Một loạt khoảng 100 000 email khác nhau vì vậy có thể xóa số lần sai đã đếm của nạn nhân (chưa bị khóa) và cho thêm lượt đoán.
+- Mỗi lần thử đang chạy tự hết hạn sau 30 giây. Nếu server quá tải tới mức đăng nhập kéo dài quá 30 giây thì các mốc này hết hạn trước khi có kết quả, và hơn 5 lần đoán song song có thể lọt.
+
+Bộ đếm lần sai phải gắn với **tài khoản**, không chỉ theo IP (tấn công credential stuffing dùng nhiều IP). Rate limit theo IP (`storage: memory` của Better Auth) và bộ đếm theo email hiện đều lưu trong bộ nhớ, đủ cho 1 instance; chuyển sang Redis ở AUTH-52, trước khi chạy từ 2 instance trở lên.
 
 ## 4. Đăng nhập bằng Google
 
@@ -361,8 +387,8 @@ Tên khi đăng ký: server từ chối (400 `INVALID_NAME`) tên không phải 
 
 Ghi thẳng DB: thay mật khẩu/tên khi đăng ký lại (`hooks.ts`), đặt `emailVerified` khi xác minh (`verifyEmailPlugin.ts`) và đánh dấu đã xác minh sau khi đặt lại mật khẩu (`markVerifiedAfterReset` trong `resetPassword.ts`, khóa dòng `SELECT … FOR UPDATE` và kiểm lại mật khẩu đang lưu bằng `verifyPassword`) ghi bằng Drizzle, **không** qua `internalAdapter.updateUser`, nên `databaseHooks` và `afterEmailVerification` của Better Auth không chạy. Khi thêm các hook đó phải gọi tương ứng ở ba chỗ này.
 
-Việc còn để lại cho AUTH-16:
-- Thời gian phản hồi giữa các nhánh đăng ký còn chênh nhỏ: nhánh email mới/đăng ký lại có thêm thao tác ghi DB, trong khi phần chính (Argon2 ×2, ~20 ms) giống nhau. Chênh lệch nhỏ nhưng chưa đo; cân nhắc làm đều thời gian khi làm AUTH-16.
+Việc còn để lại:
+- Thời gian phản hồi giữa các nhánh đăng ký: **đã làm đều ở AUTH-16** bằng thời gian phản hồi tối thiểu 1000 ms cho `POST /sign-up/email` (`AUTH_RESPONSE_FLOORS_MS` trong `minResponseTime.ts`, middleware đặt trước `toNodeHandler(auth)` trong `server.ts`, áp cho mọi phản hồi của đường này). Số đo trong sandbox (PGlite trong bộ nhớ, HIBP tắt, 30 request/nhánh): p95 email mới 50,1 ms, email đã xác minh 43,3 ms, chưa xác minh 50,3 ms. Ngưỡng 1000 ms là **giá trị khởi điểm của thiết kế**, không phải số đo: sandbox không có độ trễ DB thật và HIBP (timeout 2 giây), nên **phải đo lại trên server thật** rồi chỉnh. Trong test ngưỡng là 0.
 - Email cảnh báo "có người thử đăng ký" gửi mỗi lần đăng ký trùng email đã xác minh; rate limit hiện chỉ theo IP nên có thể bị dùng để spam một người nhận. Cần giới hạn theo người nhận.
 
 Ghi chú khác: cột `timestamp` của session/verification là `timestamptz`; test bật tường minh kiểm tra origin của Better Auth; `ConsoleMailer` (in link ra log) chỉ dùng ở dev/test, production từ chối khởi động cho tới khi AUTH-08 có mailer thật.
@@ -413,7 +439,7 @@ sequenceDiagram
 | --- | --- | --- |
 | Link `https://tox.vn/reset-password?token=…`, dựng từ `BETTER_AUTH_URL` | Link `${CORS_ORIGIN}/reset-password#token=…` | Trang đặt lại nằm ở web; `#` giữ token khỏi log và Referer. Vẫn dựng từ cấu hình, không từ header |
 | `redirectTo` chỉ nhận đường dẫn nội bộ | Không dùng `redirectTo`; link không chứa nó | Không có chỗ cần chuyển hướng tùy biến, hết rủi ro open redirect |
-| Gửi qua hàng đợi, cùng thời gian phản hồi | Gửi nền bằng `sendInBackground`. Nhánh có tài khoản thêm 1 INSERT so với 1 SELECT của nhánh không có | Chênh nhỏ, chưa đo; làm đều thời gian cùng AUTH-16 |
+| Gửi qua hàng đợi, cùng thời gian phản hồi | Gửi nền bằng `sendInBackground`. Nhánh có tài khoản thêm 1 INSERT so với 1 SELECT của nhánh không có; AUTH-16 làm đều bằng thời gian phản hồi tối thiểu 300 ms | Chênh nhỏ (p95 sandbox 11,7 ms so với 5,3 ms); ngưỡng 300 ms chưa đo trên server thật |
 | Email "mật khẩu đã thay đổi" kèm cách liên hệ | Chưa có dòng liên hệ | Chưa có trang `/contact` thật |
 | Token lưu SHA-256 | `verification.storeIdentifier` với tiền tố `reset-password:` lưu `reset-password:` + base64url(sha256(identifier đầy đủ)) (`node:crypto`) | Giữ tiền tố để xóa link cũ khi cấp link mới (bản ghi `value = userId`, cùng tiền tố, `createdAt` trước token mới; chạy nền) |
 | Rate limit ~3/email/giờ | Vượt giới hạn theo email vẫn trả 200, không có token, không gửi thư. Chuỗi không thể là email (thiếu `@` hoặc quá 254 ký tự) không vào bộ đếm, để Better Auth tự xử lý | Trả 429 theo email sẽ lộ email vừa được xin link. Bộ đếm nằm trong bộ nhớ và chạy trước khi Better Auth kiểm tra body: không giữ chuỗi tùy ý để tránh phình bộ nhớ |
@@ -421,9 +447,9 @@ sequenceDiagram
 | Hook ghi nhớ mật khẩu mới qua `ctx.context` | WeakMap theo đối tượng `Request` (`takePendingResetPassword`) | `onPasswordReset` đọc lại đúng request đã qua before hook |
 | Chính sách mật khẩu theo `token` trong body | Before hook lấy token như endpoint (body nếu không rỗng, không thì `?token=`) | Không né được chính sách và HIBP bằng cách dời token sang query string |
 
-Việc còn để lại: thời gian phản hồi giữa email có/không có tài khoản còn chênh nhẹ (làm đều cùng AUTH-16); chưa có CAPTCHA (AUTH-12).
+Việc còn để lại: chưa có CAPTCHA (AUTH-12). Thời gian phản hồi giữa email có/không có tài khoản **đã làm đều ở AUTH-16**: thời gian tối thiểu 300 ms cho `POST /request-password-reset` (cùng cơ chế `minResponseTime` như đăng ký ở mục 6.4). Số đo sandbox (PGlite trong bộ nhớ, 30 request/nhánh): p95 có tài khoản 11,7 ms, không có tài khoản 5,3 ms. 300 ms là giá trị khởi điểm của thiết kế, không phải số đo (sandbox không có độ trễ DB thật), **phải đo lại trên server thật**.
 
-**Đánh đổi đã biết:** bất kỳ ai biết email của nạn nhân cũng dùng hết được 3 lượt xin link/giờ của email đó (trả 200 im lặng, nạn nhân không nhận được thư trong giờ đó). Đáng chú ý với AUTH-16 vì quên mật khẩu là đường mở khóa tài khoản bị khóa tạm: kẻ tấn công vừa khóa vừa chặn đường mở khóa. Xem lại cùng AUTH-16 và AUTH-12 (CAPTCHA làm việc tiêu hết lượt tốn công hơn).
+**Đánh đổi đã biết:** bất kỳ ai biết email của nạn nhân cũng dùng hết được 3 lượt xin link/giờ của email đó (trả 200 im lặng, nạn nhân không nhận được thư trong giờ đó). Đáng chú ý với AUTH-16 vì quên mật khẩu là đường mở khóa tài khoản bị khóa tạm: kẻ tấn công vừa khóa vừa chặn đường mở khóa. **Giữ nguyên đánh đổi này** (AUTH-16 không đổi): khóa tự hết sau 15 phút nên nạn nhân không bị chặn vĩnh viễn. Xem lại ở AUTH-12 (CAPTCHA làm việc tiêu hết lượt tốn công hơn).
 
 ### 7.3 Email
 
@@ -598,3 +624,4 @@ UI tuân theo [design system](../design/DESIGN.md): dùng component trong `share
 | 22/11/2026 | Bản đề xuất đầu tiên |
 | 30/11/2026 | Sau đợt đăng ký: pin Better Auth 1.7.29; ghi các chỗ lệch (token xác minh là JWT, `POST verify-email-with-password` có nhập lại mật khẩu, link dùng `#`, HIBP tự viết fail-open, rate limit đăng ký 20/giờ/IP, header `x-tox-client-ip`); tạm chốt mật khẩu 12 ký tự + Argon2id kèm số đo |
 | 30/11/2026 | Sau review: đăng ký lại thay tên/xóa ảnh, kiểm tra tên `INVALID_NAME`, `CORS_ORIGIN` bắt buộc ở production, `HIBP_ENABLED` vào bảng biến môi trường, ghi việc để lại cho AUTH-16 |
+| 02/12/2026 | AUTH-16: khóa tạm theo email (chờ tăng dần từ lần sai thứ 5, khóa 15 phút lần thứ 10, báo rõ trạng thái khóa nên sửa mục 3.2; sơ đồ 3.1); thời gian phản hồi tối thiểu cho đăng ký (1000 ms) và quên mật khẩu (300 ms) kèm số đo sandbox. Chưa làm: CAPTCHA (AUTH-12); bộ đếm trong bộ nhớ (Redis ở AUTH-52) |
