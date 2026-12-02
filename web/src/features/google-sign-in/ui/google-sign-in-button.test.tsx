@@ -12,13 +12,13 @@ vi.mock('@/shared/config', () => ({ env: { VITE_GOOGLE_ENABLED: true } }))
 
 const social = vi.mocked(authClient.signIn.social)
 
-function renderButton() {
+function renderButton(props: { redirectTo?: string } = {}) {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false } },
   })
   render(
     <QueryClientProvider client={client}>
-      <GoogleSignInButton />
+      <GoogleSignInButton {...props} />
     </QueryClientProvider>,
   )
 }
@@ -42,6 +42,20 @@ test('starts the Google flow with absolute web URLs', async () => {
     callbackURL: `${origin}/`,
     newUserCallbackURL: `${origin}/`,
     errorCallbackURL: `${origin}/login`,
+  })
+})
+
+test('keeps redirectTo for success and for the error page', async () => {
+  social.mockResolvedValue({ data: {}, error: null } as never)
+  const user = userEvent.setup()
+  renderButton({ redirectTo: '/history?tab=2' })
+  await user.click(button())
+  const origin = window.location.origin
+  expect(social).toHaveBeenCalledWith({
+    provider: 'google',
+    callbackURL: `${origin}/history?tab=2`,
+    newUserCallbackURL: `${origin}/history?tab=2`,
+    errorCallbackURL: `${origin}/login?redirectTo=%2Fhistory%3Ftab%3D2`,
   })
 })
 

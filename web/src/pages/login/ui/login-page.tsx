@@ -51,7 +51,9 @@ export function LoginPage() {
             {googleError && (
               <FormAlert>{toGoogleErrorMessage(googleError)}</FormAlert>
             )}
-            <GoogleSignInButton />
+            <GoogleSignInButton
+              redirectTo={safeRedirect(searchParams.get('redirectTo'))}
+            />
           </>
         }
         header={

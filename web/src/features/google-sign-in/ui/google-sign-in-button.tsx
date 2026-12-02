@@ -17,8 +17,13 @@ function GoogleIcon() {
  * Nút "Tiếp tục với Google" kèm dòng "hoặc" ngăn với form email, dùng ở /login và /register.
  * Ẩn cả hai khi web build không bật Google.
  */
-export function GoogleSignInButton() {
-  const { mutation, start } = useGoogleSignIn()
+export function GoogleSignInButton({
+  redirectTo,
+}: {
+  /** Đường dẫn nội bộ (đã qua `safeRedirect`) để về sau khi đăng nhập; mặc định "/". */
+  redirectTo?: string
+}) {
+  const { mutation, start } = useGoogleSignIn(redirectTo)
   if (!env.VITE_GOOGLE_ENABLED) return null
   return (
     <div className="flex flex-col gap-3">

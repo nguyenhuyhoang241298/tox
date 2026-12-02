@@ -24,7 +24,9 @@ vi.mock('@/features/sign-in', () => ({
 }))
 vi.mock('@/features/google-sign-in', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/google-sign-in')>()),
-  GoogleSignInButton: () => <button>nút Google</button>,
+  GoogleSignInButton: ({ redirectTo }: { redirectTo?: string }) => (
+    <button>nút Google {redirectTo}</button>
+  ),
 }))
 
 const refetch = vi.fn()
@@ -89,7 +91,7 @@ test('ignores an outside redirectTo and goes home', async () => {
 
 test('has the Google button', () => {
   renderAt('/login')
-  expect(screen.getByRole('button', { name: 'nút Google' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /nút Google/ })).toBeInTheDocument()
 })
 
 test('shows no alert without an error in the URL', () => {
@@ -127,4 +129,18 @@ test('removes the error from the URL but keeps redirectTo', async () => {
   expect(screen.getByRole('alert')).toHaveTextContent(
     'Bạn đã hủy đăng nhập bằng Google.',
   )
+})
+
+test('passes a safe redirectTo to the Google button', () => {
+  renderAt('/login?redirectTo=%2Fhistory')
+  expect(
+    screen.getByRole('button', { name: 'nút Google /history' }),
+  ).toBeInTheDocument()
+})
+
+test('an outside redirectTo reaches the Google button as "/"', () => {
+  renderAt('/login?redirectTo=%2F%2Fevil.com')
+  expect(
+    screen.getByRole('button', { name: 'nút Google /' }),
+  ).toBeInTheDocument()
 })

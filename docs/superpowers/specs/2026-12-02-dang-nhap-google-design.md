@@ -81,7 +81,8 @@ phương án chặt đã chốt ở AUTH-01.
     `email_verified !== true` hoặc email không đuôi `@gmail.com` mà không có `hd` (mã `account_not_linked`).
   - Liên kết thủ công: cho qua (Better Auth vẫn bắt email trùng và `email_verified` vì không có `trustedProviders`).
 - **Callback/lỗi:** web gọi `signIn.social({ provider: "google", callbackURL: "<web>/", errorCallbackURL:
-  "<web>/login", newUserCallbackURL: "<web>/" })`. Thêm `onAPIError.errorURL = <CORS_ORIGIN>/login` để cả lỗi trước
+  "<web>/login", newUserCallbackURL: "<web>/" })`. Ở `/login` có `redirectTo` thì `callbackURL`/`newUserCallbackURL` là
+  `<web><redirectTo>` (qua `safeRedirect`) và `errorCallbackURL` giữ `?redirectTo=` (bổ sung sau review cuối). Thêm `onAPIError.errorURL = <CORS_ORIGIN>/login` để cả lỗi trước
   khi có state cũng về `/login`. Better Auth chỉ nhận URL thuộc `trustedOrigins` (đã là `CORS_ORIGIN`).
 - **Rate limit:** `/sign-in/social` 20 request/phút/IP; `/callback/*` giữ mặc định của Better Auth.
 - **Endpoint cho web biết Google có bật không:** web cần ẩn nút khi backend tắt Google. Dùng biến build
