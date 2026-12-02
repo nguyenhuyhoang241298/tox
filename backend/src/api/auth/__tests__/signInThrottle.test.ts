@@ -49,6 +49,23 @@ describe("createSignInThrottle", () => {
 		expect(locked.begin(EMAIL)).toEqual({ blocked: false });
 	});
 
+	it("a late failure while locked is not carried past the lock", () => {
+		const throttle = createSignInThrottle({ now });
+		for (let k = 1; k <= 9; k++) {
+			fail(throttle);
+			t += 2 ** Math.max(0, k - 5) * 1000;
+		}
+		// Lần thử này bị kẹt quá 30 giây, trong lúc đó lần thử khác sai lần thứ 10 và khóa email
+		expect(throttle.begin(EMAIL)).toEqual({ blocked: false });
+		t += 30_000;
+		fail(throttle);
+		expect(throttle.begin(EMAIL)).toMatchObject({ blocked: "locked" });
+		throttle.end(EMAIL, "failure");
+		t += 900_000;
+		for (let i = 0; i < 4; i++) fail(throttle);
+		expect(throttle.begin(EMAIL)).toEqual({ blocked: false });
+	});
+
 	it("failures older than 15 minutes reset", () => {
 		const throttle = createSignInThrottle({ now });
 		for (let i = 0; i < 4; i++) fail(throttle);

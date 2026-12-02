@@ -119,6 +119,8 @@ export function createSignInThrottle({
 				return;
 			}
 			const target = entry ?? create(key, t);
+			// Lần sai về muộn khi đang khóa: khóa đã tính đủ, không để dư 1 lần sai sau khi hết khóa.
+			if (target.lockedUntil > t) return;
 			target.failures += 1;
 			target.lastFailureAt = t;
 			if (target.failures >= LOCK_FAILURES) {
