@@ -1,6 +1,6 @@
 import { env } from '@/shared/config'
 import { toAuthErrorMessage } from '@/shared/lib'
-import { Button, FormAlert } from '@/shared/ui'
+import { Button, FormAlert, Separator } from '@/shared/ui'
 import { GOOGLE_SIGN_IN_FAILED_MESSAGE } from '../model/errors'
 import { useGoogleSignIn } from '../model/use-google-sign-in'
 
@@ -13,7 +13,10 @@ function GoogleIcon() {
   )
 }
 
-/** Nút "Tiếp tục với Google" dùng ở /login và /register. Ẩn khi web build không bật Google. */
+/**
+ * Nút "Tiếp tục với Google" kèm dòng "hoặc" ngăn với form email, dùng ở /login và /register.
+ * Ẩn cả hai khi web build không bật Google.
+ */
 export function GoogleSignInButton() {
   const { mutation, start } = useGoogleSignIn()
   if (!env.VITE_GOOGLE_ENABLED) return null
@@ -33,6 +36,15 @@ export function GoogleSignInButton() {
           {toAuthErrorMessage(mutation.error, GOOGLE_SIGN_IN_FAILED_MESSAGE)}
         </FormAlert>
       )}
+      <div className="flex items-center gap-3">
+        <div className="flex-1">
+          <Separator />
+        </div>
+        <span className="text-label text-muted-foreground">hoặc</span>
+        <div className="flex-1">
+          <Separator />
+        </div>
+      </div>
     </div>
   )
 }

@@ -79,8 +79,14 @@ test('a server error shows an alert and enables the button again', async () => {
   ).toBeEnabled()
 })
 
+test('separates itself from the email form with "hoặc"', () => {
+  renderButton()
+  expect(screen.getByText('hoặc')).toBeInTheDocument()
+})
+
 test('renders nothing when Google is turned off', () => {
   env.VITE_GOOGLE_ENABLED = false
   renderButton()
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  expect(screen.queryByText('hoặc')).not.toBeInTheDocument()
 })

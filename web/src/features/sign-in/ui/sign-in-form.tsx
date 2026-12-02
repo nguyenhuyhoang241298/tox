@@ -24,11 +24,13 @@ import { UnverifiedNotice } from './unverified-notice'
 interface SignInFormProps {
   /** Tiêu đề của form (h1 + mô tả). */
   header?: ReactNode
+  /** Nội dung giữa tiêu đề và form (vd. nút Google, báo lỗi đăng nhập Google). */
+  aboveForm?: ReactNode
   /** Gọi sau khi đăng nhập thành công; trang quyết định chuyển tới đâu. */
   onSignedIn: () => void | Promise<void>
 }
 
-export function SignInForm({ header, onSignedIn }: SignInFormProps) {
+export function SignInForm({ header, aboveForm, onSignedIn }: SignInFormProps) {
   const {
     register,
     handleSubmit,
@@ -75,6 +77,7 @@ export function SignInForm({ header, onSignedIn }: SignInFormProps) {
   return (
     <>
       {header}
+      {aboveForm}
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         {formError?.kind === 'message' && (
           <FormAlert>{formError.message}</FormAlert>
