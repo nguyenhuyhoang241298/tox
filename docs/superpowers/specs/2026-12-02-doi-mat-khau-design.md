@@ -215,8 +215,10 @@ Phác thảo desktop:
 
 ### 5.4 Form đổi mật khẩu (`features/change-password`)
 
-- Ô ẩn `autocomplete="username"` chứa email (để trình quản lý mật khẩu lưu đúng tài khoản).
-- "Mật khẩu hiện tại": `PasswordInput`, `autocomplete="current-password"`, bắt buộc.
+- ~~Ô ẩn `autocomplete="username"` chứa email~~ (bỏ sau review, xem dòng dưới).
+- "Mật khẩu hiện tại": `PasswordInput`, bắt buộc, **không cho tự điền** (người dùng chốt 02/12/2026): `autocomplete="off"`,
+  `data-1p-ignore`, `data-lpignore`, `data-bwignore`, không có ô username ẩn. Lý do: trên máy đang đăng nhập sẵn
+  (máy dùng chung), trình duyệt tự điền mật khẩu đã lưu thì người khác chỉ cần gõ mật khẩu mới là chiếm được tài khoản.
 - "Mật khẩu mới": `NewPasswordField` (đã có thanh đo độ mạnh), `autocomplete="new-password"`, `newPasswordSchema`.
   Không có ô nhập lại (giống đăng ký/đặt lại; có nút hiện/ẩn).
 - Kiểm tra phía client thêm: mật khẩu mới khác mật khẩu hiện tại ("Mật khẩu mới phải khác mật khẩu hiện tại.").

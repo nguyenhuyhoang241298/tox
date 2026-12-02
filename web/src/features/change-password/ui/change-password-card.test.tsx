@@ -169,11 +169,14 @@ test('same new and current password does not call the API', async () => {
   expect(change).not.toHaveBeenCalled()
 })
 
-test('has a hidden username field for password managers', () => {
+test('the current password field is not autofilled', () => {
   const { container } = renderCard()
-  const username = container.querySelector('input[autocomplete="username"]')
-  expect(username).toHaveValue('lan@example.vn')
-  expect(currentField()).toHaveAttribute('autocomplete', 'current-password')
+  // Không gợi ý tài khoản cho trình duyệt: không có ô username ẩn
+  expect(container.querySelector('input[autocomplete="username"]')).toBeNull()
+  expect(currentField()).toHaveAttribute('autocomplete', 'off')
+  expect(currentField()).toHaveAttribute('data-1p-ignore')
+  expect(currentField()).toHaveAttribute('data-lpignore', 'true')
+  expect(currentField()).toHaveAttribute('data-bwignore')
   expect(newField()).toHaveAttribute('autocomplete', 'new-password')
 })
 

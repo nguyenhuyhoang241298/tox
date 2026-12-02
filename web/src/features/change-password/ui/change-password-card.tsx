@@ -27,7 +27,7 @@ type FormError = { message: string; forgotLink?: boolean }
 
 /** Khối "Đổi mật khẩu" của trang Cài đặt › Bảo mật. */
 export function ChangePasswordCard() {
-  const { user, refetch } = useSession()
+  const { refetch } = useSession()
   const {
     register,
     handleSubmit,
@@ -94,15 +94,6 @@ export function ChangePasswordCard() {
           noValidate
           className="flex flex-col gap-4"
         >
-          {/* Cho trình quản lý mật khẩu biết mật khẩu mới thuộc tài khoản nào */}
-          <input
-            type="email"
-            name="username"
-            autoComplete="username"
-            value={user?.email ?? ''}
-            readOnly
-            hidden
-          />
           {/* Vùng live có sẵn từ đầu: trình đọc màn hình đọc được câu báo khi nó xuất hiện */}
           <div aria-live="polite" className="empty:-mt-4">
             {done && (
@@ -129,8 +120,16 @@ export function ChangePasswordCard() {
             label="Mật khẩu hiện tại"
             error={errors.currentPassword?.message}
           >
+            {/*
+              Không cho tự điền: máy đang đăng nhập sẵn (máy dùng chung) mà trình duyệt điền mật khẩu đã lưu thì
+              người khác chỉ cần gõ mật khẩu mới là chiếm được tài khoản. `autocomplete="off"` + thuộc tính bỏ qua
+              của 1Password/LastPass/Bitwarden; không có ô username ẩn để trình duyệt không coi đây là form đăng nhập.
+            */}
             <PasswordInput
-              autoComplete="current-password"
+              autoComplete="off"
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore
               {...register('currentPassword')}
             />
           </FormField>
