@@ -137,8 +137,9 @@ widget**:
 3. Secret key → `TURNSTILE_SECRET_KEY` trong `/srv/tox/backend.env`, rồi `docker compose up -d backend`. Thiếu thì
    backend không khởi động.
 
-**Phải đặt cả hai trước khi merge thay đổi này.** Thiếu site key thì bundle dùng site key test của Cloudflare; token
-của nó bị secret thật từ chối, nên mọi lượt đăng ký/đăng nhập bị 403. Backend ở production chỉ nhận token phát cho
+**Phải đặt cả hai trước khi merge thay đổi này.** Push lên `main` mà chưa đặt `TURNSTILE_SITE_KEY` thì CI dừng ở bước
+"Kiểm tra site key Turnstile" và không deploy web. (Nếu bằng cách nào đó build thiếu key, bundle dùng site key test của
+Cloudflare; token của nó bị secret thật từ chối, nên mọi lượt đăng ký/đăng nhập bị 403.) Backend ở production chỉ nhận token phát cho
 hostname của `CORS_ORIGIN` (`tox.io.vn`).
 
 Cloudflare lỗi hoặc không kết nối được thì server từ chối (fail-closed, 500 `UNKNOWN_ERROR`): không ai đăng ký,
