@@ -52,7 +52,7 @@ Khi có app mobile hoặc bên thứ ba gọi API, bật thêm plugin `bearer`/`
 | Email | Resend + React Email | API gọn. Gói free 3.000 email/tháng, tối đa 100/ngày: khi lượng đăng ký tăng thì lên gói trả phí hoặc chuyển Amazon SES. |
 | Google | Redirect flow phía server (Authorization Code + PKCE) | Server giữ client secret, có sẵn trong Better Auth. Google One Tap là tùy chọn, làm sau. |
 | Passkey | `@better-auth/passkey` (SimpleWebAuthn v14, cần Node ≥ 22; repo đang dùng Node 24) | |
-| Độ dài mật khẩu tối thiểu | **12 ký tự** (chờ chốt) | NIST SP 800-63B-4 yêu cầu 15 khi mật khẩu là yếu tố duy nhất. TOX chọn 12 để dễ dùng, bù lại bằng kiểm tra HIBP, thanh đo độ mạnh và khuyến khích passkey/Google. Nếu muốn theo đúng NIST thì đặt 15. |
+| Độ dài mật khẩu tối thiểu | **12 ký tự** (đã chốt, AUTH-01) | NIST SP 800-63B-4 yêu cầu 15 khi mật khẩu là yếu tố duy nhất. TOX chọn 12 để dễ dùng, bù lại bằng kiểm tra HIBP, thanh đo độ mạnh và khuyến khích passkey/Google. Nếu muốn theo đúng NIST thì đặt 15. |
 
 ## 2. Tổng quan hệ thống
 
@@ -632,7 +632,7 @@ UI tuân theo [design system](../design/DESIGN.md): dùng component trong `share
 ## 12. Câu hỏi cần chốt
 
 - [x] Đồng ý Better Auth + session cookie (thay JWT trong v1 và PF-05)? **Chốt Better Auth + session lưu DB + cookie**, theo code đã chạy từ AUTH-04 (Better Auth `1.7.29`); không dùng JWT access/refresh token. Đã sửa PF-05 trong spec và dòng "Xác thực" trong [v1](./v1.md).
-- [~] Độ dài mật khẩu tối thiểu: 12 hay 15? **Tạm chốt 12** (AUTH-01 chưa đóng).
+- [x] Độ dài mật khẩu tối thiểu: 12 hay 15? **Chốt 12** (02/12/2026), bù bằng HIBP, blocklist, thanh đo độ mạnh, khóa tạm và khuyến khích Google/passkey.
 - [~] Băm mật khẩu: giữ scrypt mặc định của Better Auth hay override sang Argon2id? **Tạm chốt Argon2id** (m=19456 KiB, t=2, p=1). Benchmark trên máy dev (10 lần): băm TB 9,9 ms, verify TB 9,2 ms; còn phải đo lại trên server khi deploy.
 - [x] Production dùng reverse proxy `tox.vn/api` hay subdomain `api.tox.vn`? **Chốt reverse proxy cùng origin:** domain thật là `tox.io.vn`, Caddy chuyển `tox.io.vn/api/*` tới backend; `api.tox.io.vn` chỉ để gọi API trực tiếp và xem Swagger (xem [deploy/README.md](../../deploy/README.md)).
 - [ ] Cho làm bài thử trước khi xác minh email?
@@ -657,5 +657,5 @@ UI tuân theo [design system](../design/DESIGN.md): dùng component trong `share
 | 30/11/2026 | Sau review: đăng ký lại thay tên/xóa ảnh, kiểm tra tên `INVALID_NAME`, `CORS_ORIGIN` bắt buộc ở production, `HIBP_ENABLED` vào bảng biến môi trường, ghi việc để lại cho AUTH-16 |
 | 02/12/2026 | AUTH-12: CAPTCHA Turnstile cho đăng ký, đăng nhập (mọi lần, thay "từ lần sai thứ 5"), xin link đặt lại; mục 6.2 ghi cách làm thực tế và mã lỗi; sơ đồ 3.1, bảng 3.3, biến môi trường; rate limit đăng ký giữ 20/giờ/IP; CSP để AUTH-51 |
 | 02/12/2026 | AUTH-16: khóa tạm theo email (chờ tăng dần từ lần sai thứ 5, khóa 15 phút lần thứ 10, báo rõ trạng thái khóa nên sửa mục 3.2; sơ đồ 3.1); thời gian phản hồi tối thiểu cho đăng ký (1000 ms) và quên mật khẩu (300 ms) kèm số đo sandbox. Chưa làm: CAPTCHA (AUTH-12); bộ đếm trong bộ nhớ (Redis ở AUTH-52) |
-| 02/12/2026 | AUTH-01 (một phần): chốt Better Auth + session cookie thay JWT (theo code đã chạy); chốt phương án chặt cho liên kết Google (`@gmail.com` hoặc `hd`), thêm vào mục 12 và sửa mục 4.3 |
+| 02/12/2026 | AUTH-01 (một phần): chốt Better Auth + session cookie thay JWT (theo code đã chạy); chốt phương án chặt cho liên kết Google (`@gmail.com` hoặc `hd`), thêm vào mục 12 và sửa mục 4.3; chốt mật khẩu tối thiểu 12 ký tự |
 | 02/12/2026 | AUTH-18: đổi mật khẩu (mục 7.4, dòng `/change-password` ở bảng 3.3); cấu trúc web: `pages/settings`, `pages/settings-security`, `features/change-password`, `widgets/app-shell` |

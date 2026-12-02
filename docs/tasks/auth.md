@@ -22,7 +22,7 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 
 - [~] **AUTH-01** (Docs) Chốt các câu hỏi ở [mục 12 của thiết kế](../architecture/auth.md#12-câu-hỏi-cần-chốt). Cập nhật PF-05 trong spec và dòng "Xác thực" trong [v1](../architecture/v1.md).
   - Xong khi: thiết kế chuyển trạng thái `Đã chốt`.
-  - Một phần (02/12/2026): đã chốt Better Auth + session cookie (đã sửa PF-05 và v1), proxy cùng origin, liên kết Google phương án chặt. Còn: độ dài mật khẩu 12/15, Argon2id (đo trên server), làm bài thử trước khi xác minh email, Google One Tap.
+  - Một phần (02/12/2026): đã chốt Better Auth + session cookie (đã sửa PF-05 và v1), proxy cùng origin, liên kết Google phương án chặt. Mật khẩu tối thiểu chốt 12. Còn: Argon2id (đo trên server), làm bài thử trước khi xác minh email, Google One Tap.
 - [~] **AUTH-02** (Infra) Docker Compose cho local: PostgreSQL + Mailpit.
   - Một phần (nhánh feat/auth-mailer): có Mailpit (`backend/compose.dev.yaml`). Còn: PostgreSQL local.
   - Xong khi: `docker compose up` chạy được DB và xem được email ở Mailpit.
