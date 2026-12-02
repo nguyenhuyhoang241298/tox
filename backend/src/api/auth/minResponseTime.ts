@@ -1,12 +1,13 @@
 import type { RequestHandler, Response } from "express";
 
 /**
- * Đường dẫn (POST) -> thời gian phản hồi tối thiểu (ms) = p95 nhánh chậm nhất, làm tròn lên 100 ms
- * (đo 30 lần mỗi nhánh trên PGlite; đăng ký cộng 300 ms cho lần gọi HIBP vì lúc đo không có mạng).
+ * Đường dẫn (POST) -> thời gian phản hồi tối thiểu (ms). Đây là giá trị khởi điểm của spec, chọn thay cho
+ * số đo trên PGlite in-memory không có HIBP (p95: xin link đặt lại 11,7 ms; đăng ký 50,3 ms) vì lần đo đó
+ * không có độ trễ DB và HIBP thật. Cần đo lại trên server.
  */
 export const AUTH_RESPONSE_FLOORS_MS: Record<string, number> = {
-	"/api/v1/auth/request-password-reset": 100,
-	"/api/v1/auth/sign-up/email": 400,
+	"/api/v1/auth/request-password-reset": 300,
+	"/api/v1/auth/sign-up/email": 1000,
 };
 
 type Call = { method: "writeHead" | "write" | "end"; args: unknown[] };
