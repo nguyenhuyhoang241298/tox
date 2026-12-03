@@ -8,7 +8,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import pino from "pino";
 import { changePasswordThrottle } from "@/api/auth/changePasswordThrottle";
-import { buildVerifyUrl, passwordChangedMessage, verifyEmailMessage } from "@/api/auth/emails";
+import { buildVerifyUrl, googleUnlinkedMessage, passwordChangedMessage, verifyEmailMessage } from "@/api/auth/emails";
 import { assertPasswordAllowed, hashPassword } from "@/api/auth/password";
 import { pendingResetPasswords, RESET_PASSWORD_PREFIX, resetRequestLimiter } from "@/api/auth/resetPassword";
 import { FRESH_SESSION_MAX_AGE_SECONDS, isSessionFresh, SESSION_NOT_FRESH } from "@/api/auth/sessionFreshness";
@@ -91,17 +91,63 @@ function isPlausibleEmail(value: unknown): value is string {
  * - KHÔNG ghi gì vào DB: lúc này body chưa được Better Auth kiểm tra (schema, origin/CSRF chạy
  *   bên trong endpoint, sau before hook). Chỉ ghi nhớ hash để after hook dùng.
  */
+const LINK_SOCIAL_PATH = "/link-social";
 const UNLINK_ACCOUNT_PATH = "/unlink-account";
 
 /**
- * Hủy liên kết Google chỉ cho phiên vừa đăng nhập (10 phút): `freshAge: 0` (auth.ts) làm Better Auth bỏ kiểm tra này.
- * Chưa đăng nhập thì để endpoint tự trả 401.
+ * Liên kết / hủy liên kết Google chỉ cho phiên vừa đăng nhập (10 phút, AUTH-33): `freshAge: 0` (auth.ts) làm Better Auth
+ * bỏ kiểm tra này ở `/unlink-account`, còn `/link-social` vốn không kiểm tra. Trả phiên để dùng tiếp; chưa đăng nhập thì
+ * trả `null` để endpoint tự trả 401.
  */
-async function beforeUnlinkAccount(ctx: HookContext) {
+async function assertFreshSession(ctx: HookContext) {
 	const current = await getSessionFromCtx(ctx);
 	if (current && !isSessionFresh(new Date(current.session.createdAt), FRESH_SESSION_MAX_AGE_SECONDS)) {
 		throw new APIError("FORBIDDEN", { code: SESSION_NOT_FRESH, message: "Vì an toàn, hãy đăng nhập lại" });
 	}
+	return current;
+}
+
+/**
+ * Ngoài kiểm tra fresh: chỉ cho liên kết qua chuyển trang tới Google. Đường `idToken` của Better Auth gắn tài khoản ngay
+ * không qua OAuth state, nên không có thư báo "đã liên kết" (googleLinkNotice.ts); web không dùng đường này.
+ */
+async function beforeLinkSocial(ctx: HookContext) {
+	await assertFreshSession(ctx);
+	if ((ctx.body as { idToken?: unknown } | undefined)?.idToken !== undefined) {
+		throw new APIError("BAD_REQUEST", { code: "ID_TOKEN_LINK_DISABLED", message: "Liên kết qua Google" });
+	}
+}
+
+/**
+ * Ngoài kiểm tra fresh: không cho hủy tài khoản `credential` (gỡ mật khẩu là tính năng khác). Chỉ xét tài khoản của
+ * chính user, nên `accountId` của người khác vẫn ra `ACCOUNT_NOT_FOUND` của Better Auth (không lộ đó là mật khẩu).
+ * Hủy cách đăng nhập cuối cùng do Better Auth chặn (`FAILED_TO_UNLINK_LAST_ACCOUNT`).
+ */
+async function beforeUnlinkAccount(ctx: HookContext) {
+	const current = await assertFreshSession(ctx);
+	if (!current) return;
+	const { accountId } = (ctx.body ?? {}) as { accountId?: unknown };
+	if (typeof accountId !== "string") return;
+	const accounts = await ctx.context.internalAdapter.findAccounts(current.user.id);
+	const target = accounts.find((a) => a.id === accountId);
+	if (target?.providerId === "credential") {
+		throw new APIError("BAD_REQUEST", { code: "CANNOT_UNLINK_PASSWORD", message: "Không hủy được mật khẩu" });
+	}
+	if (target?.providerId === "google") {
+		pendingGoogleUnlinks.set(ctx.context, { email: current.user.email, name: current.user.name });
+	}
+}
+
+/** Chủ tài khoản của lần hủy liên kết Google, chuyển từ before hook sang after hook (khóa `ctx.context` như trên). */
+const pendingGoogleUnlinks = new WeakMap<object, { email: string; name: string }>();
+
+/** Hủy liên kết Google thành công thì gửi thư báo; lỗi (cách cuối cùng...) thì không. */
+function afterUnlinkAccount(ctx: HookContext) {
+	const owner = pendingGoogleUnlinks.get(ctx.context);
+	if (!owner) return;
+	pendingGoogleUnlinks.delete(ctx.context);
+	if (isAPIError(ctx.context.returned)) return;
+	sendInBackground(googleUnlinkedMessage(owner));
 }
 
 export const authBeforeHook = createAuthMiddleware(async (ctx) => {
@@ -117,6 +163,7 @@ export const authBeforeHook = createAuthMiddleware(async (ctx) => {
 	if (ctx.method === "POST" && ctx.path === SIGN_IN_PATH) return beforeSignIn(ctx);
 	if (ctx.method === "POST" && ctx.path === CHANGE_PASSWORD_PATH) return beforeChangePassword(ctx);
 	if (ctx.path === SIGN_UP_PATH) return beforeSignUp(ctx);
+	if (ctx.method === "POST" && ctx.path === LINK_SOCIAL_PATH) return beforeLinkSocial(ctx);
 	if (ctx.method === "POST" && ctx.path === UNLINK_ACCOUNT_PATH) return beforeUnlinkAccount(ctx);
 });
 
@@ -257,6 +304,7 @@ export const authAfterHook = createAuthMiddleware(async (ctx) => {
 	if (ctx.path === SIGN_IN_PATH) return afterSignIn(ctx);
 	if (ctx.path === CHANGE_PASSWORD_PATH) return afterChangePassword(ctx);
 	if (ctx.path === SIGN_UP_PATH) return afterSignUp(ctx);
+	if (ctx.path === UNLINK_ACCOUNT_PATH) return afterUnlinkAccount(ctx);
 });
 
 /**

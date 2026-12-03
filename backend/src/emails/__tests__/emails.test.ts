@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+	googleLinkedMessage,
+	googleUnlinkedMessage,
 	passwordChangedMessage,
 	resetPasswordMessage,
 	signupAttemptMessage,
@@ -113,5 +115,25 @@ describe("khung thư", () => {
 		expect(m.html).toMatch(new RegExp(`<a[^>]*href="${url.replace(/[.#]/g, "\\$&")}"[^>]*>Kích hoạt tài khoản</a>`));
 		// Đoạn xem trước không lặp lại trong bản text
 		expect(m.text).not.toContain("Kích hoạt tài khoản TOX của bạn");
+	});
+});
+
+describe("thư liên kết / hủy liên kết Google", () => {
+	const securityUrl = "http://localhost:5173/settings/security";
+
+	it("thư đã liên kết Google có lời chào và link trang Bảo mật", async () => {
+		const m = await googleLinkedMessage({ email: "an@example.com", name: "An" });
+		expect(m.subject).toBe("Tài khoản Google vừa được liên kết với TOX");
+		expect(m.text).toContain("Chào An");
+		expect(m.text).toContain(securityUrl);
+		expect(m.html).toContain(`href="${securityUrl}"`);
+	});
+
+	it("thư đã hủy liên kết Google có lời chào và link trang Bảo mật", async () => {
+		const m = await googleUnlinkedMessage({ email: "an@example.com", name: "An" });
+		expect(m.subject).toBe("Tài khoản Google vừa được hủy liên kết khỏi TOX");
+		expect(m.text).toContain("Chào An");
+		expect(m.text).toContain(securityUrl);
+		expect(m.html).toContain(`href="${securityUrl}"`);
 	});
 });

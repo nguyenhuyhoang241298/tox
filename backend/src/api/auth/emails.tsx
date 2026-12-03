@@ -1,5 +1,7 @@
 import type { MailMessage } from "@/common/mailer";
 import { env } from "@/common/utils/envConfig";
+import { GoogleLinked } from "@/emails/GoogleLinked";
+import { GoogleUnlinked } from "@/emails/GoogleUnlinked";
 import { PasswordChanged } from "@/emails/PasswordChanged";
 import { ResetPassword } from "@/emails/ResetPassword";
 import { renderMail } from "@/emails/render";
@@ -39,4 +41,16 @@ export async function passwordChangedMessage(user: MailUser): Promise<MailMessag
 	const forgotPasswordUrl = `${env.CORS_ORIGIN}/forgot-password`;
 	const { html, text } = await renderMail(<PasswordChanged name={user.name} forgotPasswordUrl={forgotPasswordUrl} />);
 	return { to: user.email, subject: "Mật khẩu TOX của bạn vừa được thay đổi", html, text };
+}
+
+const securityUrl = () => `${env.CORS_ORIGIN}/settings/security`;
+
+export async function googleLinkedMessage(user: MailUser): Promise<MailMessage> {
+	const { html, text } = await renderMail(<GoogleLinked name={user.name} securityUrl={securityUrl()} />);
+	return { to: user.email, subject: "Tài khoản Google vừa được liên kết với TOX", html, text };
+}
+
+export async function googleUnlinkedMessage(user: MailUser): Promise<MailMessage> {
+	const { html, text } = await renderMail(<GoogleUnlinked name={user.name} securityUrl={securityUrl()} />);
+	return { to: user.email, subject: "Tài khoản Google vừa được hủy liên kết khỏi TOX", html, text };
 }

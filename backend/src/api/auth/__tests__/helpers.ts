@@ -1,9 +1,9 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import request from "supertest";
 import type { MockInstance } from "vitest";
 import { CAPTCHA_HEADER } from "@/api/auth/captcha";
 import type { Mailer } from "@/common/mailer";
-import { account, user } from "@/db/schema";
+import { account, session, user } from "@/db/schema";
 
 // Dùng chung cho test tích hợp auth. File test phải tự `vi.mock("@/db", ...)` (vi.mock được hoist theo file).
 
@@ -126,4 +126,24 @@ export async function changePassword(ip: string, cookie: string | null, body: Re
 	const req = request(app).post(CHANGE_PASSWORD).set("Origin", ORIGIN).set("X-Forwarded-For", ip);
 	if (cookie) req.set("Cookie", cookie);
 	return req.send(body);
+}
+
+/** POST tới API auth kèm cookie phiên (`null` = không đăng nhập). */
+export async function post(path: string, cookie: string | null, body: object = {}, ip = "203.0.113.90") {
+	const req = request((await import("@/server")).app)
+		.post(path)
+		.set("Origin", ORIGIN)
+		.set("X-Forwarded-For", ip);
+	return (cookie ? req.set("Cookie", cookie) : req).send(body);
+}
+
+/** Lùi `createdAt` mọi phiên của user `seconds` giây (thử phiên không còn fresh). */
+export async function ageSessions(email: string, seconds: number) {
+	const { db } = await import("@/db");
+	const [row] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
+	if (!row) throw new Error(`Không có user ${email}`);
+	await db
+		.update(session)
+		.set({ createdAt: sql`now() - make_interval(secs => ${seconds})` })
+		.where(eq(session.userId, row.id));
 }

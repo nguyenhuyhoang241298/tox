@@ -308,6 +308,25 @@ Quy tắc của TOX:
 - Hệ quả phụ: khi có `validateUserInfo`, `internalAdapter.createUser` gọi ngoài một request bị từ chối
   (`validation_context_missing`). Script/test cần tạo user thì chèn thẳng vào DB hoặc đi qua endpoint.
 
+**Liên kết / hủy liên kết thủ công (AUTH-33, đã triển khai):**
+
+- Trang `/settings/security`, khối "Tài khoản liên kết" (`web/src/features/linked-accounts`). Dùng endpoint có sẵn:
+  `/list-accounts`, `/link-social` (`callbackURL` `/settings/security?linked=google`, `errorCallbackURL`
+  `/settings/security`), `/unlink-account`. Khối ẩn khi `VITE_GOOGLE_ENABLED` khác `true`.
+- Before hook (`hooks.ts`) chặn **cả** `/link-social` và `/unlink-account` khi phiên tạo từ 10 phút trở lên: 403
+  `SESSION_NOT_FRESH`. `/link-social` kèm `idToken` (liên kết thẳng, không chuyển trang) bị từ chối, 400
+  `ID_TOKEN_LINK_DISABLED`, vì đường đó không có OAuth state nên không gửi được thư báo. Web hiện "Vì an toàn, hãy đăng nhập lại" với nút đăng xuất rồi về
+  `/login?redirectTo=/settings/security`.
+- `/unlink-account` không cho hủy tài khoản `credential` (400 `CANNOT_UNLINK_PASSWORD`; chỉ xét tài khoản của chính
+  user, `accountId` của người khác vẫn ra `ACCOUNT_NOT_FOUND`). Cách đăng nhập cuối cùng do Better Auth chặn
+  (`FAILED_TO_UNLINK_LAST_ACCOUNT`); tài khoản chỉ có Google không hủy được (đặt mật khẩu lần đầu là AUTH-45).
+- Quy tắc của Better Auth giữ nguyên: Google phải báo `email_verified`, email Google trùng email TOX
+  (`allowDifferentEmails: false`), tài khoản Google chưa gắn user khác. Lỗi về `/settings/security?error=<mã>`
+  (`email_does_not_match`, `account_already_linked_to_different_user`, `unable_to_link_account`, `access_denied`).
+- Thư báo: hủy liên kết Google thành công (after hook `/unlink-account`); liên kết thủ công thành công
+  (`databaseHooks.account.create.after` → `googleLinkNotice.ts`, chỉ khi `getOAuthState().link`, nên đăng ký mới và
+  tự gộp không gửi). Rate limit mỗi đường 10/phút/IP.
+
 ### 4.4 Lỗi cần tránh
 
 - Không kiểm tra `state`, hoặc tin ID token do client gửi lên mà không verify.
