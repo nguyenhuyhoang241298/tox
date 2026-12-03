@@ -23,3 +23,13 @@ export function isPasskeyCancel(err: unknown): boolean {
   const { code } = err as Partial<AuthApiError>
   return typeof code === 'string' && CANCEL_CODES.has(code)
 }
+
+/** Máy có authenticator tích hợp (vân tay, khuôn mặt, khóa màn hình); `false` khi không hỗ trợ hoặc kiểm tra lỗi. */
+export async function isPlatformAuthenticatorAvailable(): Promise<boolean> {
+  if (!isWebAuthnSupported()) return false
+  try {
+    return await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+  } catch {
+    return false
+  }
+}

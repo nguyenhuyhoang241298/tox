@@ -1,4 +1,8 @@
-import { isPasskeyCancel, isWebAuthnSupported } from './webauthn'
+import {
+  isPasskeyCancel,
+  isPlatformAuthenticatorAvailable,
+  isWebAuthnSupported,
+} from './webauthn'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -31,4 +35,22 @@ test.each([
   'ERROR_CEREMONY_ABORTED',
 ])('%o is not a cancel', (err) => {
   expect(isPasskeyCancel(err)).toBe(false)
+})
+
+test('platform authenticator: true only when the browser says so', async () => {
+  const stub = (check: () => Promise<boolean>) =>
+    vi.stubGlobal(
+      'PublicKeyCredential',
+      Object.assign(function () {}, {
+        isUserVerifyingPlatformAuthenticatorAvailable: check,
+      }),
+    )
+  stub(() => Promise.resolve(true))
+  expect(await isPlatformAuthenticatorAvailable()).toBe(true)
+  stub(() => Promise.resolve(false))
+  expect(await isPlatformAuthenticatorAvailable()).toBe(false)
+  stub(() => Promise.reject(new Error('x')))
+  expect(await isPlatformAuthenticatorAvailable()).toBe(false)
+  vi.stubGlobal('PublicKeyCredential', undefined)
+  expect(await isPlatformAuthenticatorAvailable()).toBe(false)
 })

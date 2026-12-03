@@ -38,4 +38,8 @@ export {
 export { formatTimeAgo } from './format/time-ago'
 export { useActionNotice, type Notice } from './hooks/use-action-notice'
 export { usePendingVariables } from './hooks/use-pending-variables'
-export { isPasskeyCancel, isWebAuthnSupported } from './webauthn'
+export {
+  isPasskeyCancel,
+  isPlatformAuthenticatorAvailable,
+  isWebAuthnSupported,
+} from './webauthn'

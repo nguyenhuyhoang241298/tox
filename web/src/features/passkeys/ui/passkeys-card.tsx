@@ -19,17 +19,15 @@ import {
   Skeleton,
 } from '@/shared/ui'
 import {
-  ADDED_MESSAGE,
   DELETED_MESSAGE,
   RENAMED_MESSAGE,
-  toAddPasskeyErrorMessage,
   toDeletePasskeyErrorMessage,
   toRenamePasskeyErrorMessage,
   validatePasskeyName,
 } from '../model/messages'
+import { useAddPasskeyAction } from '../model/use-add-passkey-action'
 import {
   type Passkey,
-  useAddPasskey,
   useDeletePasskey,
   usePasskeysQuery,
   usePendingDeleteIds,
@@ -59,23 +57,14 @@ type Editing = { id: string; draft: string; error: string | null }
 export function PasskeysCard() {
   const { user } = useSession()
   const passkeys = usePasskeysQuery(user?.id ?? null)
-  const addPasskey = useAddPasskey()
   const renamePasskey = useRenamePasskey()
   const deletePasskey = useDeletePasskey()
   const pendingDeleteIds = usePendingDeleteIds()
-  const { notice, run } = useActionNotice()
+  const notices = useActionNotice()
+  const { notice, run } = notices
+  const addPasskey = useAddPasskeyAction({ announce: true, notices })
   const [editing, setEditing] = useState<Editing | null>(null)
   const supported = isWebAuthnSupported()
-
-  function add() {
-    void run('add', () => addPasskey.mutateAsync(), {
-      done: ADDED_MESSAGE,
-      onError: (err) => {
-        const text = toAddPasskeyErrorMessage(err)
-        return text === null ? null : toErrorNotice(err, text)
-      },
-    })
-  }
 
   async function saveName(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -225,7 +214,7 @@ export function PasskeysCard() {
             variant="secondary"
             className="self-start"
             disabled={addPasskey.isPending}
-            onClick={add}
+            onClick={() => void addPasskey.add()}
           >
             {addPasskey.isPending ? 'Đang thêm…' : 'Thêm passkey'}
           </Button>
