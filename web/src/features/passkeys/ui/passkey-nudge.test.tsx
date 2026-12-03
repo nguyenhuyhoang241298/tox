@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Link, MemoryRouter } from 'react-router'
 import { useSession } from '@/entities/session'
 import { authClient } from '@/shared/api'
 import { PasskeyNudge } from './passkey-nudge'
@@ -25,6 +25,16 @@ const fail = (status: number, code?: string) =>
 const NOW = new Date('2026-12-03T10:00:00Z')
 const minutesAgo = (m: number) => new Date(NOW.getTime() - m * 60_000)
 const TITLE = 'Đăng nhập nhanh hơn bằng passkey'
+const DONE = 'Đã tạo passkey. Lần sau bạn có thể đăng nhập bằng passkey.'
+
+/** Giả cả `setTimeout` (đồng hồ vẫn chạy theo thời gian thật để `waitFor` và TanStack Query hoạt động). */
+function fakeTimeouts() {
+  vi.useFakeTimers({
+    toFake: ['Date', 'setTimeout', 'clearTimeout'],
+    now: NOW,
+    shouldAdvanceTime: true,
+  })
+}
 
 function setSession(createdAt: Date | null = minutesAgo(1)) {
   vi.mocked(useSession).mockReturnValue({
@@ -44,7 +54,7 @@ function stubPlatform(available: boolean) {
   vi.stubGlobal('PublicKeyCredential', PublicKeyCredential)
 }
 
-function renderNudge(path = '/') {
+function renderNudge(path = '/', withLink = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
@@ -52,6 +62,7 @@ function renderNudge(path = '/') {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <PasskeyNudge />
+        {withLink && <Link to="/other">Trang khác</Link>}
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -179,7 +190,7 @@ test('"Để sau" still hides when storage throws', async () => {
   expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
 })
 
-test('double click on "Tạo passkey" sends one request; success hides it', async () => {
+test('double click on "Tạo passkey" sends one request', async () => {
   add.mockResolvedValue(ok({}))
   renderNudge()
   const button = await screen.findByRole('button', { name: 'Tạo passkey' })
@@ -188,9 +199,57 @@ test('double click on "Tạo passkey" sends one request; success hides it', asyn
   )
   fireEvent.click(button)
   fireEvent.click(button)
-  await waitFor(() => expect(add).toHaveBeenCalled())
+  expect(await screen.findByText(DONE)).toBeInTheDocument()
   expect(add).toHaveBeenCalledTimes(1)
-  await waitFor(() => expect(screen.queryByText(TITLE)).not.toBeInTheDocument())
+})
+
+test('hides when the session stops being fresh, without navigation', async () => {
+  fakeTimeouts()
+  const createdAt = minutesAgo(9)
+  setSession(createdAt)
+  renderNudge()
+  expect(await screen.findByText(TITLE)).toBeInTheDocument()
+
+  const expiresAt = createdAt.getTime() + 10 * 60_000
+  act(() => vi.advanceTimersByTime(expiresAt - 1 - Date.now()))
+  expect(screen.getByText(TITLE)).toBeInTheDocument()
+
+  act(() => vi.advanceTimersByTime(1))
+  expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
+})
+
+test('success replaces the buttons with a short message, then hides after 5 s', async () => {
+  fakeTimeouts()
+  add.mockResolvedValue(ok({}))
+  renderNudge()
+  fireEvent.click(await screen.findByRole('button', { name: 'Tạo passkey' }))
+  list.mockResolvedValue(
+    ok([{ id: 'pk1', name: 'x', createdAt: NOW.toISOString() }]),
+  )
+
+  expect(await screen.findByRole('status')).toHaveTextContent(DONE)
+  expect(screen.queryByRole('button', { name: 'Tạo passkey' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Để sau' })).toBeNull()
+  // Danh sách tải lại (đã có passkey) không làm mất câu báo ngay
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
+  expect(screen.getByText(DONE)).toBeInTheDocument()
+
+  act(() => vi.advanceTimersByTime(4_900))
+  expect(screen.getByText(DONE)).toBeInTheDocument()
+  act(() => vi.advanceTimersByTime(200))
+  expect(screen.queryByText(DONE)).not.toBeInTheDocument()
+  expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
+})
+
+test('the success message hides on route change', async () => {
+  add.mockResolvedValue(ok({}))
+  renderNudge('/', true)
+  fireEvent.click(await screen.findByRole('button', { name: 'Tạo passkey' }))
+  expect(await screen.findByText(DONE)).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('link', { name: 'Trang khác' }))
+  expect(screen.queryByText(DONE)).not.toBeInTheDocument()
+  expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
 })
 
 test('shows a pending label while creating', async () => {

@@ -265,4 +265,4 @@ Passkey chỉ là cách đăng nhập thêm, nên mất passkey thì dùng mật
 | Ngày | Thay đổi |
 | --- | --- |
 | 03/12/2026 | Tạo thiết kế |
-| 03/12/2026 | Đã triển khai AUTH-40 → 46; chỗ lệch (SimpleWebAuthn v13, `PASSKEY_RP_ID=tox.io.vn`, thư báo khi xóa, nudge không có thông báo thành công) ghi ở [tasks/auth.md](../../tasks/auth.md#phase-3-passkey-34-ngày) |
+| 03/12/2026 | Đã triển khai AUTH-40 → 46; chỗ lệch (SimpleWebAuthn v13, `PASSKEY_RP_ID=tox.io.vn`, thư báo khi xóa) ghi ở [tasks/auth.md](../../tasks/auth.md#phase-3-passkey-34-ngày) |

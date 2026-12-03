@@ -370,7 +370,7 @@ Thời điểm gợi ý tạo passkey: ngay sau lần đăng nhập bằng mật
 - Mất passkey: khôi phục qua email (luồng quên mật khẩu để đặt mật khẩu, rồi thêm passkey mới) hoặc qua Google nếu đã liên kết. Không dùng câu hỏi bảo mật.
 - Không cho xóa phương thức đăng nhập cuối cùng: passkey chỉ tồn tại bên cạnh mật khẩu hoặc Google nên xóa passkey không bao giờ gỡ phương thức cuối. Xóa không có hộp thoại xác nhận.
 - Khôi phục (AUTH-45) có test: tài khoản chỉ có Google đặt được mật khẩu lần đầu qua quên mật khẩu; thư đặt lại ghi "đặt mật khẩu" và "tài khoản của bạn không thay đổi".
-- **Gợi ý tạo passkey (AUTH-44):** hiện sau đăng nhập khi phiên < 10 phút, chưa có passkey, trình duyệt có platform authenticator, không ở `/settings/security`. "Để sau" lưu `localStorage` theo user trong 30 ngày. Tạo xong thì ẩn ngay, không có thông báo thành công.
+- **Gợi ý tạo passkey (AUTH-44):** hiện sau đăng nhập khi phiên < 10 phút, chưa có passkey, trình duyệt có platform authenticator, không ở `/settings/security`. "Để sau" lưu `localStorage` theo user trong 30 ngày. Phiên hết fresh thì tự ẩn (hẹn giờ tới `sessionCreatedAt` + 10 phút, không cần chuyển trang). Tạo xong thì thay các nút bằng câu báo ngắn "Đã tạo passkey. Lần sau bạn có thể đăng nhập bằng passkey.", ẩn sau 5 giây hoặc khi chuyển trang.
 
 ### 5.4 Kiểm thử
 

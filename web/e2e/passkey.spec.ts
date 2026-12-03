@@ -12,6 +12,7 @@ import {
 // passkey) và gắn một authenticator ảo mới, nên các test độc lập với nhau.
 
 const NUDGE_TITLE = 'Đăng nhập nhanh hơn bằng passkey'
+const NUDGE_DONE = 'Đã tạo passkey. Lần sau bạn có thể đăng nhập bằng passkey.'
 const PASSKEY_SIGN_IN_FAILED =
   'Không đăng nhập được bằng passkey. Hãy thử lại hoặc dùng mật khẩu.'
 
@@ -44,8 +45,10 @@ test('1. đăng nhập mật khẩu → lời mời → Tạo passkey → trang 
   await expect(nudge(page)).toBeVisible()
 
   await page.getByRole('button', { name: 'Tạo passkey' }).click()
-  // Tạo xong thì user đã có passkey nên lời mời tự ẩn
-  await expect(nudge(page)).toBeHidden()
+  // Tạo xong: câu báo ngắn thay các nút, rồi lời mời tự ẩn (sau 5 giây)
+  await expect(page.getByText(NUDGE_DONE)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Tạo passkey' })).toBeHidden()
+  await expect(nudge(page)).toBeHidden({ timeout: 10_000 })
 
   await openSecurityPage(page)
   await expect(renameButtons(page)).toHaveCount(1)

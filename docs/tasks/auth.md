@@ -88,7 +88,7 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 - [x] **AUTH-43** (FE) `/login`: nút "Đăng nhập bằng passkey" và conditional UI (`autoFill: true` khi `isConditionalMediationAvailable()`).
   - Xong. `PasskeySignInButton` (`features/passkey-sign-in`) ở `/login`, kèm conditional UI (autofill, im lặng khi lỗi). Không CAPTCHA; không đặt lại bộ đếm sai mật khẩu. Sửa kèm: `GuestOnly` không còn gỡ trang `/login` khi session tải lại.
 - [x] **AUTH-44** (FE) Gợi ý tạo passkey sau khi đăng nhập bằng mật khẩu hoặc Google (có nút "Để sau", không hỏi lại liên tục).
-  - Xong. `PasskeyNudge`: hiện sau đăng nhập khi phiên < 10 phút, chưa có passkey, có platform authenticator, không ở `/settings/security`; "Để sau" lưu `localStorage` theo user 30 ngày. Lệch: tạo xong thì ẩn ngay, không có thông báo thành công ngắn.
+  - Xong. `PasskeyNudge`: hiện sau đăng nhập khi phiên < 10 phút, chưa có passkey, có platform authenticator, không ở `/settings/security`; "Để sau" lưu `localStorage` theo user 30 ngày. Phiên hết fresh (đủ 10 phút) thì lời mời tự ẩn ngay cả khi không chuyển trang. Tạo xong thì thay các nút bằng câu "Đã tạo passkey. Lần sau bạn có thể đăng nhập bằng passkey.", ẩn sau 5 giây hoặc khi chuyển trang.
 - [x] **AUTH-45** (BE+FE) Khôi phục khi mất passkey: tài khoản chỉ có passkey/Google vẫn dùng được quên mật khẩu để đặt mật khẩu lần đầu.
   - Xong. Có test chứng minh người chỉ có Google đặt được mật khẩu đầu tiên qua quên mật khẩu; sửa lời thư thành "đặt mật khẩu" và "tài khoản của bạn không thay đổi".
 - [x] **AUTH-46** (FE) E2E Playwright + virtual authenticator: tạo, đăng nhập (nút và autofill), xóa passkey.

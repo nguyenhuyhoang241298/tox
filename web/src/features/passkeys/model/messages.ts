@@ -7,6 +7,9 @@ import {
 // Câu báo cho khối "Passkey" trong Cài đặt › Bảo mật (AUTH-41).
 
 export const ADDED_MESSAGE = 'Đã thêm passkey.'
+/** Lời mời sau đăng nhập (AUTH-44) tạo xong. */
+export const NUDGE_ADDED_MESSAGE =
+  'Đã tạo passkey. Lần sau bạn có thể đăng nhập bằng passkey.'
 export const RENAMED_MESSAGE = 'Đã đổi tên passkey.'
 export const DELETED_MESSAGE = 'Đã xóa passkey.'
 export const ALREADY_REGISTERED_MESSAGE = 'Thiết bị này đã có passkey cho TOX.'
