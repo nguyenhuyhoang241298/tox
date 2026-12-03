@@ -51,6 +51,7 @@ export function fakeAnthropic(opts: FakeOptions = {}) {
 			stream: (params: unknown, options?: { signal?: AbortSignal }) => {
 				calls.push([params, options]);
 				const signal = options?.signal;
+				if (signal?.aborted) aborted = true;
 				signal?.addEventListener("abort", () => {
 					aborted = true;
 				});
