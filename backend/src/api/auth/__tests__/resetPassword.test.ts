@@ -2,6 +2,7 @@ import { and, eq, like } from "drizzle-orm";
 import request from "supertest";
 import type { MockInstance } from "vitest";
 import {
+	insertGoogleAccount,
 	isEmailVerified,
 	latestResetToken,
 	mailsTo,
@@ -354,6 +355,31 @@ describe("đặt lại mật khẩu", () => {
 
 		expect(result).toBe("changed");
 		expect(await isEmailVerified(email)).toBe(false);
+	});
+
+	it("user chỉ có Google đặt được mật khẩu lần đầu", async () => {
+		const ip = "203.0.113.66";
+		const email = "r-google-only@example.com";
+		const { db } = await import("@/db");
+		await db.insert(user).values({ name: "An", email, emailVerified: true });
+		await insertGoogleAccount(email);
+		await requestReset(ip, email);
+		const token = await latestResetToken(send, email);
+
+		const res = await resetPassword(ip, { token, newPassword: NEW_PASSWORD });
+
+		expect(res.status).toBe(200);
+		const [row] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
+		const providers = (
+			await db
+				.select({ providerId: account.providerId })
+				.from(account)
+				.where(eq(account.userId, row?.id ?? ""))
+		)
+			.map((a) => a.providerId)
+			.sort();
+		expect(providers).toEqual(["credential", "google"]);
+		expect((await signIn(ip, { email, password: NEW_PASSWORD })).status).toBe(200);
 	});
 
 	function mailsToText(email: string): string {
