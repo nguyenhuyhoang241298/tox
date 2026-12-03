@@ -6,6 +6,7 @@ Thư mục này chứa toàn bộ tài liệu của dự án.
 docs/
 ├── spec/           # Yêu cầu của dự án (chức năng, phi chức năng, user story)
 ├── architecture/   # Kiến trúc của dự án (cấu trúc code, quyết định kỹ thuật)
+├── conventions/    # Quy ước làm việc (đặt tên branch, commit)
 ├── tasks/          # Kế hoạch triển khai từng tính năng (danh sách task theo phase)
 └── design/         # Phong cách thiết kế giao diện (design system)
 ```
@@ -19,3 +20,4 @@ docs/
 - [Task triển khai xác thực](./tasks/auth.md)
 - [Deploy lên VPS (Docker Compose, Caddy, CI/CD)](../deploy/README.md)
 - [Design system (phong cách thiết kế)](./design/README.md)
+- [Quy ước Git: tên branch, commit theo Conventional Commits 1.0.0](./conventions/git.md)

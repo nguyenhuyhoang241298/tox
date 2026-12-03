@@ -6,7 +6,8 @@
 		"customManagers:dockerfileVersions",
 		"customManagers:githubActionsVersions",
 		":automergeRequireAllStatusChecks",
-		"helpers:pinGitHubActionDigests"
+		"helpers:pinGitHubActionDigests",
+		":semanticCommits"
 	],
 	"timezone": "Asia/Ho_Chi_Minh",
 	"labels": ["dependencies"],
@@ -44,6 +45,5 @@
 	"prConcurrentLimit": 10,
 	"rangeStrategy": "pin",
 	"separateMajorMinor": true,
-	"separateMultipleMajor": true,
-	"commitMessagePrefix": "⬆️ "
+	"separateMultipleMajor": true
 }
