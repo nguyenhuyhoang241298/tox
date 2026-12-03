@@ -23,13 +23,16 @@ function stubWebAuthn(conditional: boolean | 'missing' = true) {
   vi.stubGlobal('PublicKeyCredential', PKC)
 }
 
-function renderButton(strict = false) {
+function renderButton(
+  strict = false,
+  signedIn: () => Promise<void> = onSignedIn,
+) {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false } },
   })
   const ui = (
     <QueryClientProvider client={client}>
-      <PasskeySignInButton onSignedIn={onSignedIn} />
+      <PasskeySignInButton onSignedIn={signedIn} />
     </QueryClientProvider>
   )
   render(strict ? <StrictMode>{ui}</StrictMode> : ui)
@@ -39,6 +42,17 @@ const button = () => screen.getByRole('button', { name: /passkey/ })
 const ok = { data: {}, error: null } as never
 const fail = (code: string, status = 400) =>
   ({ data: null, error: { code, status } }) as never
+
+// Test chạy trên Node; tsconfig của web không có kiểu Node nên khai báo phần cần dùng
+type Listener = (reason: unknown) => void
+const nodeProcess = (
+  globalThis as unknown as {
+    process: {
+      on(event: 'unhandledRejection', listener: Listener): void
+      off(event: 'unhandledRejection', listener: Listener): void
+    }
+  }
+).process
 
 beforeEach(() => {
   passkey.mockReset()
@@ -78,6 +92,26 @@ test('a successful autofill signs in', async () => {
   passkey.mockResolvedValue(ok)
   renderButton()
   await waitFor(() => expect(onSignedIn).toHaveBeenCalledTimes(1))
+})
+
+test('a failing onSignedIn after autofill leaves no unhandled rejection', async () => {
+  const unhandled = vi.fn()
+  nodeProcess.on('unhandledRejection', unhandled)
+  try {
+    passkey.mockResolvedValue(ok)
+    // Hàm thường, không phải vi.fn: spy của Vitest tự gắn `.then` vào promise trả về nên che mất lỗi
+    let calls = 0
+    const failing = () => {
+      calls += 1
+      return Promise.reject(new Error('navigate failed'))
+    }
+    renderButton(false, failing)
+    await waitFor(() => expect(calls).toBe(1))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(unhandled).not.toHaveBeenCalled()
+  } finally {
+    nodeProcess.off('unhandledRejection', unhandled)
+  }
 })
 
 test('the button starts a ceremony without autoFill', async () => {

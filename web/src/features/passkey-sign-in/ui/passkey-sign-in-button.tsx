@@ -35,7 +35,13 @@ export function PasskeySignInButton({
       const available =
         await window.PublicKeyCredential.isConditionalMediationAvailable?.()
       if (available) {
-        autofill.mutate({ autoFill: true }, { onSuccess: () => onSignedIn() })
+        autofill.mutate(
+          { autoFill: true },
+          {
+            // TanStack Query bỏ qua promise do onSuccess trả về: tự nuốt lỗi như nút bấm, kẻo thành unhandled rejection
+            onSuccess: () => onSignedIn().catch(() => {}),
+          },
+        )
       }
     })().catch(() => {})
     // Chỉ chạy một lần khi mount.
