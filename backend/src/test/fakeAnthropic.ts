@@ -10,6 +10,8 @@ type FakeOptions = {
 	failAfter?: number;
 	/** Sau sự kiện đầu thì chờ tới khi signal bị abort. */
 	hold?: boolean;
+	/** Chờ tới khi signal bị abort ngay từ trước sự kiện đầu tiên (rồi kết thúc stream). */
+	holdBeforeFirst?: boolean;
 };
 
 const usage = { input_tokens: 10, output_tokens: 0 };
@@ -58,6 +60,13 @@ export function fakeAnthropic(opts: FakeOptions = {}) {
 				return {
 					async *[Symbol.asyncIterator]() {
 						if (opts.failBeforeFirst) throw opts.failBeforeFirst;
+						if (opts.holdBeforeFirst) {
+							await new Promise<void>((resolve) => {
+								if (signal?.aborted) return resolve();
+								signal?.addEventListener("abort", () => resolve());
+							});
+							throw new Error("aborted");
+						}
 						for (const [i, event] of events.entries()) {
 							if (opts.failAfter !== undefined && i === opts.failAfter) throw new Error("fake stream failure");
 							yield event;

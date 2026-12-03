@@ -1,5 +1,6 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import Anthropic from "@anthropic-ai/sdk";
 import request from "supertest";
 import { aiChatLogger } from "@/api/ai/aiChatController";
 import { aiClient } from "@/api/ai/aiChatService";
@@ -67,6 +68,47 @@ async function post(body: unknown) {
 		.send(body as object);
 }
 
+/** Gửi request thật qua cổng ngẫu nhiên; `onResponse` chạy khi nhận header, ngược lại hủy sau khi gửi xong. */
+async function rawRequest(destroyOn: "headers" | "sent") {
+	const srv = (await server()).listen(0);
+	try {
+		const { port } = srv.address() as AddressInfo;
+		const body = JSON.stringify(VALID);
+		await new Promise<void>((resolve, reject) => {
+			const req = http.request(
+				{
+					port,
+					path: URL_PATH,
+					method: "POST",
+					headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body), cookie },
+				},
+				(res) => {
+					res.on("data", () => {});
+					res.on("error", () => {});
+					if (destroyOn === "headers") {
+						req.destroy();
+						resolve();
+					}
+				},
+			);
+			req.on("error", (err) => {
+				if ((err as NodeJS.ErrnoException).code !== "ECONNRESET") reject(err);
+			});
+			req.end(body, () => {
+				if (destroyOn === "sent")
+					setTimeout(() => {
+						req.destroy();
+						resolve();
+					}, 50);
+			});
+		});
+	} finally {
+		await new Promise((resolve) => srv.close(resolve));
+	}
+}
+const abortAfterHeaders = () => rawRequest("headers");
+const destroyAfterSend = () => rawRequest("sent");
+
 describe("POST /api/v1/ai/v1/messages", () => {
 	it("không có cookie thì 401", async () => {
 		const res = await request(await server())
@@ -133,36 +175,22 @@ describe("POST /api/v1/ai/v1/messages", () => {
 		const fake = fakeAnthropic({ hold: true });
 		aiClient.current = fake.client;
 		const info = vi.spyOn(aiChatLogger, "info");
-		const srv = (await server()).listen(0);
-		try {
-			const { port } = srv.address() as AddressInfo;
-			const body = JSON.stringify(VALID);
-			await new Promise<void>((resolve, reject) => {
-				const req = http.request(
-					{
-						port,
-						path: URL_PATH,
-						method: "POST",
-						headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body), cookie },
-					},
-					(res) => {
-						res.on("data", () => {});
-						res.on("error", () => {});
-						req.destroy();
-						resolve();
-					},
-				);
-				req.on("error", (err) => {
-					if ((err as NodeJS.ErrnoException).code !== "ECONNRESET") reject(err);
-				});
-				req.end(body);
-			});
-			await vi.waitFor(() => expect(fake.wasAborted()).toBe(true));
-			await vi.waitFor(() => expect(info).toHaveBeenCalled());
-			expect(info.mock.calls[0]?.[0]).toMatchObject({ aborted: true });
-		} finally {
-			await new Promise((resolve) => srv.close(resolve));
-		}
+		await abortAfterHeaders();
+		await vi.waitFor(() => expect(fake.wasAborted()).toBe(true));
+		await vi.waitFor(() => expect(info).toHaveBeenCalled());
+		expect(info.mock.calls[0]?.[0]).toMatchObject({ aborted: true });
+	});
+
+	it("client hủy trước sự kiện đầu thì vẫn log info aborted, không log lỗi", async () => {
+		const fake = fakeAnthropic({ holdBeforeFirst: true });
+		aiClient.current = fake.client;
+		const info = vi.spyOn(aiChatLogger, "info");
+		const error = vi.spyOn(aiChatLogger, "error");
+		await destroyAfterSend();
+		await vi.waitFor(() => expect(fake.wasAborted()).toBe(true));
+		await vi.waitFor(() => expect(info).toHaveBeenCalled());
+		expect(info.mock.calls[0]?.[0]).toMatchObject({ aborted: true });
+		expect(error).not.toHaveBeenCalled();
 	});
 
 	it("preflight CORS cho header của Anthropic SDK", async () => {
@@ -194,6 +222,24 @@ describe("POST /api/v1/ai/v1/messages", () => {
 		await post({ messages: [{ role: "user", content: secret }] });
 		const logged = JSON.stringify(spies.flatMap((s) => s.mock.calls));
 		expect(logged).not.toContain(secret);
+		aiClient.current = fakeAnthropic({
+			failBeforeFirst: new Anthropic.APIError(
+				529,
+				{ type: "error", error: { type: "overloaded_error", message: "x" } },
+				"overloaded",
+				new Headers({ "request-id": "req_123" }),
+			),
+		}).client;
+		await post({ messages: [{ role: "user", content: secret }] });
+		expect(spies[2].mock.calls.length + spies[1].mock.calls.length).toBeGreaterThan(0);
+		expect(spies[1].mock.calls.at(-1)?.[0]).toMatchObject({
+			errorName: "APIError",
+			status: 529,
+			anthropicErrorType: "overloaded_error",
+			requestId: "req_123",
+		});
+		const logged2 = JSON.stringify(spies.flatMap((s) => s.mock.calls));
+		expect(logged2).not.toContain(secret);
 		expect(spies[0].mock.calls[0]?.[0]).toMatchObject({ inputTokens: 10, outputTokens: 3, stopReason: "end_turn" });
 	});
 });
