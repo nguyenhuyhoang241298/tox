@@ -5,7 +5,7 @@
 | Ngày | 03/12/2026 |
 | Task | AI-01 → (đặt trong plan, ghi vào `docs/tasks/ai.md`) |
 | Liên quan spec | [yeu-cau-ban-dau.md](../../spec/yeu-cau-ban-dau.md) NC-03 (AI Tutor) — bản này là trợ lý chat chung, chưa phải AI Tutor theo câu hỏi |
-| Trạng thái | Chờ duyệt (đã chốt trần chi tiêu và thông báo dữ liệu) |
+| Trạng thái | Đã duyệt (03/12/2026) |
 
 ## 1. Mục đích
 
@@ -274,8 +274,8 @@ Desktop (≥ md)                                   Mobile (< md, useIsMobile)
 - Vùng tin nhắn `aria-live="polite"` cho trình đọc màn hình (đọc khi một tin hoàn tất, không đọc từng token).
 - Dòng nhỏ dưới ô nhập: "AI có thể sai. Hãy kiểm tra lại thông tin quan trọng."
 - **Thông báo dữ liệu (người dùng chốt, Nghị định 13/2023):** chat vẫn bật mặc định, không xin đồng ý. Lần đầu mở
-  khung chat trên trình duyệt đó, hiện một thông báo ngắn trên đầu hội thoại: "Tin nhắn của bạn được gửi tới
-  Anthropic (Mỹ) để AI trả lời và không được TOX lưu lại. Đừng gửi thông tin cá nhân như số điện thoại, địa chỉ."
+  khung chat trên trình duyệt đó, hiện một thông báo ngắn trên đầu hội thoại: "Đừng gửi thông tin cá nhân như
+  họ tên đầy đủ, số điện thoại, địa chỉ trong cuộc trò chuyện." Không nêu tên nhà cung cấp AI (người dùng chốt).
   Có nút "Đã hiểu"; nhớ đã xem bằng `localStorage` (bọc try/catch; mất thì hiện lại, không sao). Trang chính sách
   quyền riêng tư (đang soạn) cần có đoạn tương ứng — ghi vào `docs/tasks/ai.md` như việc phụ thuộc.
 
