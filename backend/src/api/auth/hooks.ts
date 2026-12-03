@@ -91,16 +91,36 @@ function isPlausibleEmail(value: unknown): value is string {
  * - KHÔNG ghi gì vào DB: lúc này body chưa được Better Auth kiểm tra (schema, origin/CSRF chạy
  *   bên trong endpoint, sau before hook). Chỉ ghi nhớ hash để after hook dùng.
  */
+const LINK_SOCIAL_PATH = "/link-social";
 const UNLINK_ACCOUNT_PATH = "/unlink-account";
 
 /**
- * Hủy liên kết Google chỉ cho phiên vừa đăng nhập (10 phút): `freshAge: 0` (auth.ts) làm Better Auth bỏ kiểm tra này.
- * Chưa đăng nhập thì để endpoint tự trả 401.
+ * Liên kết / hủy liên kết Google chỉ cho phiên vừa đăng nhập (10 phút, AUTH-33): `freshAge: 0` (auth.ts) làm Better Auth
+ * bỏ kiểm tra này ở `/unlink-account`, còn `/link-social` vốn không kiểm tra. Trả phiên để dùng tiếp; chưa đăng nhập thì
+ * trả `null` để endpoint tự trả 401.
  */
-async function beforeUnlinkAccount(ctx: HookContext) {
+async function assertFreshSession(ctx: HookContext) {
 	const current = await getSessionFromCtx(ctx);
 	if (current && !isSessionFresh(new Date(current.session.createdAt), FRESH_SESSION_MAX_AGE_SECONDS)) {
 		throw new APIError("FORBIDDEN", { code: SESSION_NOT_FRESH, message: "Vì an toàn, hãy đăng nhập lại" });
+	}
+	return current;
+}
+
+/**
+ * Ngoài kiểm tra fresh: không cho hủy tài khoản `credential` (gỡ mật khẩu là tính năng khác). Chỉ xét tài khoản của
+ * chính user, nên `accountId` của người khác vẫn ra `ACCOUNT_NOT_FOUND` của Better Auth (không lộ đó là mật khẩu).
+ * Hủy cách đăng nhập cuối cùng do Better Auth chặn (`FAILED_TO_UNLINK_LAST_ACCOUNT`).
+ */
+async function beforeUnlinkAccount(ctx: HookContext) {
+	const current = await assertFreshSession(ctx);
+	if (!current) return;
+	const { accountId } = (ctx.body ?? {}) as { accountId?: unknown };
+	if (typeof accountId !== "string") return;
+	const accounts = await ctx.context.internalAdapter.findAccounts(current.user.id);
+	const target = accounts.find((a) => a.id === accountId);
+	if (target?.providerId === "credential") {
+		throw new APIError("BAD_REQUEST", { code: "CANNOT_UNLINK_PASSWORD", message: "Không hủy được mật khẩu" });
 	}
 }
 
@@ -117,6 +137,7 @@ export const authBeforeHook = createAuthMiddleware(async (ctx) => {
 	if (ctx.method === "POST" && ctx.path === SIGN_IN_PATH) return beforeSignIn(ctx);
 	if (ctx.method === "POST" && ctx.path === CHANGE_PASSWORD_PATH) return beforeChangePassword(ctx);
 	if (ctx.path === SIGN_UP_PATH) return beforeSignUp(ctx);
+	if (ctx.method === "POST" && ctx.path === LINK_SOCIAL_PATH) return void (await assertFreshSession(ctx));
 	if (ctx.method === "POST" && ctx.path === UNLINK_ACCOUNT_PATH) return beforeUnlinkAccount(ctx);
 });
 
