@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "ai_chat_enabled" boolean DEFAULT true NOT NULL;
