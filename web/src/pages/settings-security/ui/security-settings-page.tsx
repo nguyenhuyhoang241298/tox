@@ -1,9 +1,10 @@
 import { ChangePasswordCard } from '@/features/change-password'
+import { LinkedAccountsCard } from '@/features/linked-accounts'
 import { SessionsCard } from '@/features/sessions'
 
 /**
- * Cài đặt › Bảo mật. Mỗi khối là một card của feature riêng; khối mới (phiên đăng nhập, liên kết Google, passkey)
- * thêm vào danh sách bên dưới.
+ * Cài đặt › Bảo mật. Mỗi khối là một card của feature riêng (đổi mật khẩu, phiên đăng nhập, tài khoản liên kết);
+ * khối mới (passkey) thêm vào danh sách bên dưới.
  */
 export function SecuritySettingsPage() {
   return (
@@ -19,6 +20,7 @@ export function SecuritySettingsPage() {
       <div className="flex flex-col gap-6">
         <ChangePasswordCard />
         <SessionsCard />
+        <LinkedAccountsCard />
       </div>
     </section>
   )

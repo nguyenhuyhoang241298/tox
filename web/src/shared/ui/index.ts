@@ -13,6 +13,7 @@ export {
 } from './card'
 export { FormAlert } from './form-alert'
 export { FormField, type FormFieldProps } from './form-field'
+export { GoogleIcon } from './google-icon'
 export { Input } from './input'
 export { Label } from './label'
 export { Logo, type LogoProps } from './logo'
