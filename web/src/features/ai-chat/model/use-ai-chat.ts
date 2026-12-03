@@ -1,7 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { useMutation } from '@tanstack/react-query'
-import { useCallback, useReducer, useRef } from 'react'
+import { useCallback, useEffect, useReducer, useRef } from 'react'
 import { AI_CHAT_PLACEHOLDER_MODEL, anthropicClient } from '@/shared/api'
+import { useInFlightGuard } from '@/shared/lib'
 import { toApiHistory, type ChatMessage } from './conversation'
 import { AI_CHAT_COPY, toAiChatErrorMessage } from './messages'
 
@@ -38,13 +39,18 @@ export function useAiChat() {
   const controllerRef = useRef<AbortController | null>(null)
   // Phiên hiện hành: reset() tăng số này để bỏ qua kết quả của stream cũ.
   const generationRef = useRef(0)
-  // Chặn gửi hai lần đồng bộ trong cùng một lượt render (isPending chưa kịp cập nhật).
-  const inFlightRef = useRef(false)
+  const guard = useInFlightGuard()
 
-  const { mutate, isPending } = useMutation({
-    onSettled: () => {
-      inFlightRef.current = false
+  // Rời khỏi chat (vd. đăng xuất làm AppShell unmount): hủy stream đang chạy.
+  useEffect(
+    () => () => {
+      generationRef.current += 1
+      controllerRef.current?.abort()
     },
+    [],
+  )
+
+  const { mutateAsync, isPending } = useMutation({
     mutationFn: async ({ history, assistantId }: SendVariables) => {
       const generation = generationRef.current
       const controller = new AbortController()
@@ -102,7 +108,7 @@ export function useAiChat() {
   })
 
   const submit = useCallback(
-    (text: string, base: ChatMessage[]) => {
+    (text: string, base: ChatMessage[], isRetry = false) => {
       const user: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'user',
@@ -115,24 +121,29 @@ export function useAiChat() {
         content: '',
         status: 'streaming',
       }
-      inFlightRef.current = true
-      dispatch({ type: 'start', user, assistant })
-      mutate({ history: toApiHistory(base, text), assistantId: assistant.id })
+      // Key theo phiên: reset() đổi key nên lượt gửi mới không bị chặn bởi stream cũ đang hủy.
+      void guard(`ai-chat-${generationRef.current}`, () => {
+        if (isRetry) dispatch({ type: 'truncateTo', length: base.length })
+        dispatch({ type: 'start', user, assistant })
+        return mutateAsync({
+          history: toApiHistory(base, text),
+          assistantId: assistant.id,
+        })
+      })
     },
-    [mutate],
+    [guard, mutateAsync],
   )
 
   const send = useCallback(
     (text: string) => {
       const trimmed = text.trim()
-      if (inFlightRef.current || trimmed === '') return
+      if (trimmed === '') return
       submit(trimmed, messages)
     },
     [messages, submit],
   )
 
   const retry = useCallback(() => {
-    if (inFlightRef.current) return
     const last = messages.at(-1)
     const user = messages.at(-2)
     if (
@@ -142,8 +153,7 @@ export function useAiChat() {
     )
       return
     const base = messages.slice(0, -2)
-    dispatch({ type: 'truncateTo', length: base.length })
-    submit(user.content, base)
+    submit(user.content, base, true)
   }, [messages, submit])
 
   const stop = useCallback(() => {
@@ -154,7 +164,6 @@ export function useAiChat() {
     generationRef.current += 1
     controllerRef.current?.abort()
     controllerRef.current = null
-    inFlightRef.current = false
     dispatch({ type: 'reset' })
   }, [])
 

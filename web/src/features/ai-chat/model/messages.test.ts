@@ -20,4 +20,14 @@ describe('toAiChatErrorMessage', () => {
       AI_CHAT_COPY.errors.generic,
     )
   })
+
+  it('maps a streamed api_error event (no HTTP status) to the unavailable message', () => {
+    const error = new Anthropic.APIError(
+      undefined,
+      { type: 'error', error: { type: 'api_error', message: 'x' } },
+      'x',
+      new Headers(),
+    )
+    expect(toAiChatErrorMessage(error)).toBe(AI_CHAT_COPY.errors.unavailable)
+  })
 })

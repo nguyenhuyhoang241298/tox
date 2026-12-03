@@ -65,11 +65,34 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('useAiChat', () => {
   it('streams text and posts to the backend with credentials', async () => {
-    fetchMock.mockImplementation(async () =>
-      sseResponse(okEvents('Xin', ' chào')),
+    const enc = new TextEncoder()
+    const frame = (e: { type: string }) =>
+      enc.encode(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`)
+    let ctrl!: ReadableStreamDefaultController<Uint8Array>
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(c) {
+              ctrl = c
+              ;[start, blockStart, delta('Xin')].forEach((e) =>
+                c.enqueue(frame(e)),
+              )
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'text/event-stream' } },
+        ),
     )
     const { result } = renderHook(() => useAiChat(), { wrapper })
     act(() => result.current.send('hi'))
+    await waitFor(() => expect(lastMessage(result).content).toBe('Xin'))
+    expect(lastMessage(result).status).toBe('streaming')
+    act(() => {
+      ;[delta(' chào'), blockStop, ...end('end_turn')].forEach((e) =>
+        ctrl.enqueue(frame(e)),
+      )
+      ctrl.close()
+    })
     await waitFor(() => expect(lastMessage(result).status).toBe('done'))
     expect(lastMessage(result).content).toBe('Xin chào')
     expect(result.current.messages[0]).toMatchObject({
@@ -217,5 +240,56 @@ describe('useAiChat', () => {
     act(() => result.current.reset())
     await waitFor(() => expect(result.current.isPending).toBe(false))
     expect(result.current.messages).toEqual([])
+  })
+
+  it('blocks a second send while the post-reset request runs, even when the old one settles', async () => {
+    const aborts: Array<() => void> = []
+    fetchMock.mockImplementation(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          aborts.push(() => reject(new DOMException('Aborted', 'AbortError')))
+          init.signal?.addEventListener('abort', () => {
+            // Giữ request cũ "chưa xong" thêm một nhịp để dựng đúng thứ tự đua.
+            setTimeout(
+              () => reject(new DOMException('Aborted', 'AbortError')),
+              20,
+            )
+          })
+        }),
+    )
+    const { result } = renderHook(() => useAiChat(), { wrapper })
+    act(() => result.current.send('a'))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    act(() => {
+      result.current.reset()
+      result.current.send('b')
+    })
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    // đợi request cũ settle
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    act(() => result.current.send('c'))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(result.current.messages.map((m) => m.content)).toEqual(['b', ''])
+    act(() => result.current.reset())
+  })
+
+  it('aborts the in-flight request on unmount', async () => {
+    let signal: AbortSignal | undefined | null
+    fetchMock.mockImplementation(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          signal = init.signal
+          init.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          )
+        }),
+    )
+    const { result, unmount } = renderHook(() => useAiChat(), { wrapper })
+    act(() => result.current.send('hi'))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    unmount()
+    expect(signal?.aborted).toBe(true)
   })
 })

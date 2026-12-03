@@ -49,6 +49,14 @@ export function toAiChatErrorMessage(error: unknown): string {
     if (error.status === 401) return errors.unauthorized
     if (error.status === 429) return errors.rateLimited
     if (error.status === 503) return errors.unavailable
+    // Lỗi giữa stream (`event: error`) không có HTTP status; backend gửi api_error/overloaded_error.
+    const type = (error.error as { error?: { type?: string } } | undefined)
+      ?.error?.type
+    if (
+      error.status === undefined &&
+      (type === 'api_error' || type === 'overloaded_error')
+    )
+      return errors.unavailable
   }
   return errors.generic
 }
