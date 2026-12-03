@@ -8,7 +8,14 @@ import {
 import { and, eq } from "drizzle-orm";
 import pino from "pino";
 import { changePasswordThrottle } from "@/api/auth/changePasswordThrottle";
-import { buildVerifyUrl, googleUnlinkedMessage, passwordChangedMessage, verifyEmailMessage } from "@/api/auth/emails";
+import {
+	buildVerifyUrl,
+	googleUnlinkedMessage,
+	passkeyAddedMessage,
+	passkeyRemovedMessage,
+	passwordChangedMessage,
+	verifyEmailMessage,
+} from "@/api/auth/emails";
 import { isValidPasskeyName } from "@/api/auth/passkey";
 import { assertPasswordAllowed, hashPassword } from "@/api/auth/password";
 import { pendingResetPasswords, RESET_PASSWORD_PREFIX, resetRequestLimiter } from "@/api/auth/resetPassword";
@@ -180,6 +187,53 @@ async function beforeVerifyPasskeyRegistration(ctx: HookContext) {
 	return withValidPasskeyName(body);
 }
 
+/** Tên hiển thị trong thư khi passkey không có tên. */
+const UNNAMED_PASSKEY = "không tên";
+
+/** Chủ và tên passkey sắp xóa, chuyển từ before hook sang after hook (khóa `ctx.context` như trên). */
+const pendingPasskeyDeletes = new WeakMap<object, { email: string; name: string; passkeyName: string }>();
+
+/**
+ * Ngoài kiểm tra fresh: ghi nhớ tên passkey trước khi xóa (sau đó không tra được nữa) để gửi thư báo. Tra theo `id` VÀ
+ * `userId` của phiên nên passkey của người khác không bao giờ được ghi nhớ (endpoint tự từ chối việc xóa).
+ */
+async function beforeDeletePasskey(ctx: HookContext) {
+	const current = await assertFreshSession(ctx);
+	if (!current) return;
+	const { id } = (ctx.body ?? {}) as { id?: unknown };
+	if (typeof id !== "string") return;
+	const [row] = await db
+		.select({ name: passkey.name })
+		.from(passkey)
+		.where(and(eq(passkey.id, id), eq(passkey.userId, current.user.id)));
+	if (!row) return;
+	pendingPasskeyDeletes.set(ctx.context, {
+		email: current.user.email,
+		name: current.user.name,
+		passkeyName: row.name || UNNAMED_PASSKEY,
+	});
+}
+
+/** Xóa passkey thành công thì gửi thư báo; lỗi thì không. */
+function afterDeletePasskey(ctx: HookContext) {
+	const pending = pendingPasskeyDeletes.get(ctx.context);
+	if (!pending) return;
+	pendingPasskeyDeletes.delete(ctx.context);
+	if (isAPIError(ctx.context.returned)) return;
+	sendInBackground(passkeyRemovedMessage(pending, pending.passkeyName));
+}
+
+/** Đăng ký passkey thành công thì gửi thư báo kèm tên passkey vừa tạo (có trong `returned`); lỗi thì không. */
+async function afterVerifyPasskeyRegistration(ctx: HookContext) {
+	const returned = ctx.context.returned;
+	if (!returned || isAPIError(returned) || returned instanceof Response) return;
+	const current = await getSessionFromCtx(ctx);
+	if (!current) return;
+	const { name } = returned as { name?: unknown };
+	const passkeyName = typeof name === "string" && name !== "" ? name : UNNAMED_PASSKEY;
+	sendInBackground(passkeyAddedMessage(current.user, passkeyName));
+}
+
 /** Đổi tên không cần phiên fresh (không đổi được cách đăng nhập), chỉ kiểm tra tên. */
 function beforeUpdatePasskey(ctx: HookContext) {
 	return withValidPasskeyName((ctx.body ?? {}) as Record<string, unknown>);
@@ -200,7 +254,8 @@ export const authBeforeHook = createAuthMiddleware(async (ctx) => {
 	if (ctx.path === SIGN_UP_PATH) return beforeSignUp(ctx);
 	if (ctx.method === "POST" && ctx.path === LINK_SOCIAL_PATH) return beforeLinkSocial(ctx);
 	if (ctx.method === "POST" && ctx.path === UNLINK_ACCOUNT_PATH) return beforeUnlinkAccount(ctx);
-	if (ctx.path === PASSKEY_REGISTER_OPTIONS_PATH || ctx.path === PASSKEY_DELETE_PATH) {
+	if (ctx.path === PASSKEY_DELETE_PATH) return beforeDeletePasskey(ctx);
+	if (ctx.path === PASSKEY_REGISTER_OPTIONS_PATH) {
 		await assertFreshSession(ctx);
 		return;
 	}
@@ -347,6 +402,8 @@ export const authAfterHook = createAuthMiddleware(async (ctx) => {
 	if (ctx.path === SIGN_UP_PATH) return afterSignUp(ctx);
 	if (ctx.path === UNLINK_ACCOUNT_PATH) return afterUnlinkAccount(ctx);
 	if (ctx.path === PASSKEY_VERIFY_AUTHENTICATION_PATH) return afterVerifyPasskeyAuthentication(ctx);
+	if (ctx.path === PASSKEY_VERIFY_REGISTRATION_PATH) return afterVerifyPasskeyRegistration(ctx);
+	if (ctx.path === PASSKEY_DELETE_PATH) return afterDeletePasskey(ctx);
 });
 
 /**

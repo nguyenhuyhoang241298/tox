@@ -2,6 +2,8 @@ import type { MailMessage } from "@/common/mailer";
 import { env } from "@/common/utils/envConfig";
 import { GoogleLinked } from "@/emails/GoogleLinked";
 import { GoogleUnlinked } from "@/emails/GoogleUnlinked";
+import { PasskeyAdded } from "@/emails/PasskeyAdded";
+import { PasskeyRemoved } from "@/emails/PasskeyRemoved";
 import { PasswordChanged } from "@/emails/PasswordChanged";
 import { ResetPassword } from "@/emails/ResetPassword";
 import { renderMail } from "@/emails/render";
@@ -53,4 +55,18 @@ export async function googleLinkedMessage(user: MailUser): Promise<MailMessage> 
 export async function googleUnlinkedMessage(user: MailUser): Promise<MailMessage> {
 	const { html, text } = await renderMail(<GoogleUnlinked name={user.name} securityUrl={securityUrl()} />);
 	return { to: user.email, subject: "Tài khoản Google vừa được hủy liên kết khỏi TOX", html, text };
+}
+
+export async function passkeyAddedMessage(user: MailUser, passkeyName: string): Promise<MailMessage> {
+	const { html, text } = await renderMail(
+		<PasskeyAdded name={user.name} passkeyName={passkeyName} securityUrl={securityUrl()} />,
+	);
+	return { to: user.email, subject: "Tài khoản TOX vừa được thêm passkey", html, text };
+}
+
+export async function passkeyRemovedMessage(user: MailUser, passkeyName: string): Promise<MailMessage> {
+	const { html, text } = await renderMail(
+		<PasskeyRemoved name={user.name} passkeyName={passkeyName} securityUrl={securityUrl()} />,
+	);
+	return { to: user.email, subject: "Một passkey đã bị xóa khỏi tài khoản TOX", html, text };
 }

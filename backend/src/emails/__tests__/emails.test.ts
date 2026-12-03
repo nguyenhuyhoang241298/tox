@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
 	googleLinkedMessage,
 	googleUnlinkedMessage,
+	passkeyAddedMessage,
+	passkeyRemovedMessage,
 	passwordChangedMessage,
 	resetPasswordMessage,
 	signupAttemptMessage,
@@ -135,5 +137,38 @@ describe("thư liên kết / hủy liên kết Google", () => {
 		expect(m.text).toContain("Chào An");
 		expect(m.text).toContain(securityUrl);
 		expect(m.html).toContain(`href="${securityUrl}"`);
+	});
+});
+
+describe("thư thêm / xóa passkey", () => {
+	const securityUrl = "http://localhost:5173/settings/security";
+	const user = { email: "an@example.com", name: "An" };
+
+	it("thư thêm passkey có tên passkey và link trang Bảo mật", async () => {
+		const m = await passkeyAddedMessage(user, "Laptop");
+		expect(m.to).toBe(user.email);
+		expect(m.subject).toBe("Tài khoản TOX vừa được thêm passkey");
+		expect(m.text).toContain("Chào An");
+		expect(m.text).toContain("Laptop");
+		expect(m.text).toContain(securityUrl);
+		expect(m.html).toContain(`href="${securityUrl}"`);
+	});
+
+	it("thư xóa passkey có tên passkey và link trang Bảo mật", async () => {
+		const m = await passkeyRemovedMessage(user, "Laptop");
+		expect(m.to).toBe(user.email);
+		expect(m.subject).toBe("Một passkey đã bị xóa khỏi tài khoản TOX");
+		expect(m.text).toContain("Chào An");
+		expect(m.text).toContain("Laptop");
+		expect(m.text).toContain(securityUrl);
+		expect(m.html).toContain(`href="${securityUrl}"`);
+	});
+
+	it("escape tên passkey có thẻ HTML", async () => {
+		const name = "<script>alert(1)</script>";
+		for (const m of [await passkeyAddedMessage(user, name), await passkeyRemovedMessage(user, name)]) {
+			expect(m.html).not.toContain("<script>");
+			expect(m.html).toContain("&lt;script&gt;");
+		}
 	});
 });

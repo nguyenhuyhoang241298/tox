@@ -1,6 +1,7 @@
 import request from "supertest";
 import {
 	ageSessions,
+	mailsTo,
 	markVerified,
 	ORIGIN,
 	post,
@@ -310,5 +311,91 @@ describe("ràng buộc của TOX trên endpoint passkey", () => {
 		const list = await listPasskeys(owner.cookie);
 		expect(list).toHaveLength(1);
 		expect(list[0]?.name).toBe("Laptop");
+	});
+});
+
+describe("thư báo thêm/xóa passkey", () => {
+	const ADDED = "Tài khoản TOX vừa được thêm passkey";
+	const REMOVED = "Một passkey đã bị xóa khỏi tài khoản TOX";
+	const sent = (email: string, subject: string) =>
+		mailsTo(vi.mocked(mailer.send), email).filter((m) => m.subject === subject);
+	/** Chờ thư nền (nếu có) được gửi trước khi khẳng định không có thư. */
+	const settle = () => new Promise((r) => setTimeout(r, 100));
+
+	it("đăng ký passkey gửi đúng một thư thêm có tên passkey", async () => {
+		const email = "pk-mail-add@example.com";
+		const cookie = await signedInUser("203.0.113.220", email);
+
+		const res = await registerPasskey(cookie, createSoftAuthenticator(), "Laptop", "203.0.113.220");
+
+		expect(res.status).toBe(200);
+		await vi.waitFor(() => expect(sent(email, ADDED)).toHaveLength(1));
+		await settle();
+		expect(sent(email, ADDED)).toHaveLength(1);
+		expect(sent(email, ADDED)[0]?.text).toContain("Laptop");
+		expect(sent(email, REMOVED)).toHaveLength(0);
+	});
+
+	it("passkey không tên: thư vẫn đọc được", async () => {
+		const email = "pk-mail-noname@example.com";
+		const cookie = await signedInUser("203.0.113.221", email);
+
+		const res = await registerPasskey(cookie, createSoftAuthenticator(), undefined, "203.0.113.221");
+
+		expect(res.status).toBe(200);
+		await vi.waitFor(() => expect(sent(email, ADDED)).toHaveLength(1));
+		expect(sent(email, ADDED)[0]?.text).toContain("không tên");
+	});
+
+	it("đăng ký thất bại không gửi thư", async () => {
+		const email = "pk-mail-add-fail@example.com";
+		const cookie = await signedInUser("203.0.113.222", email);
+		const prepared = await prepareRegistration(cookie, createSoftAuthenticator(), "203.0.113.222");
+		await ageSessions(email, STALE_SECONDS);
+
+		const res = await post(VERIFY_REGISTRATION, prepared.cookie, { response: prepared.response }, "203.0.113.222");
+
+		expect(res.status).toBe(403);
+		await settle();
+		expect(sent(email, ADDED)).toHaveLength(0);
+	});
+
+	it("xóa passkey gửi đúng một thư xóa có tên passkey", async () => {
+		const email = "pk-mail-remove@example.com";
+		const { cookie, passkey } = await userWithPasskey("203.0.113.223", email, "Điện thoại");
+
+		const res = await post(DELETE, cookie, { id: passkey.id }, "203.0.113.223");
+
+		expect(res.status).toBe(200);
+		await vi.waitFor(() => expect(sent(email, REMOVED)).toHaveLength(1));
+		await settle();
+		expect(sent(email, REMOVED)).toHaveLength(1);
+		expect(sent(email, REMOVED)[0]?.text).toContain("Điện thoại");
+	});
+
+	it("xóa thất bại (phiên cũ) không gửi thư xóa", async () => {
+		const email = "pk-mail-remove-stale@example.com";
+		const { cookie, passkey } = await userWithPasskey("203.0.113.224", email);
+		await ageSessions(email, STALE_SECONDS);
+
+		const res = await post(DELETE, cookie, { id: passkey.id }, "203.0.113.224");
+
+		expect(res.status).toBe(403);
+		await settle();
+		expect(sent(email, REMOVED)).toHaveLength(0);
+	});
+
+	it("xóa passkey của người khác không gửi thư cho ai", async () => {
+		const ownerEmail = "pk-mail-owner@example.com";
+		const otherEmail = "pk-mail-other@example.com";
+		const owner = await userWithPasskey("203.0.113.225", ownerEmail);
+		const other = await signedInUser("203.0.113.225", otherEmail);
+
+		const res = await post(DELETE, other, { id: owner.passkey.id }, "203.0.113.225");
+
+		expect(res.status).toBeGreaterThanOrEqual(400);
+		await settle();
+		expect(sent(ownerEmail, REMOVED)).toHaveLength(0);
+		expect(sent(otherEmail, REMOVED)).toHaveLength(0);
 	});
 });
