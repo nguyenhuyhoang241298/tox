@@ -34,7 +34,16 @@ AI agent viết. Commit theo đặc tả [Conventional Commits 1.0.0](https://ww
 | --- | --- | --- |
 | `main` | — | Nhánh chính, được bảo vệ. Không commit trực tiếp, chỉ merge qua pull request. Push lên `main` sẽ deploy. |
 | `renovate/*` | Renovate | Tên do bot đặt; commit của bot vẫn theo Conventional Commits (xem `.github/renovate.json`). |
-| `claude/*` | Claude Code trên web | Nền tảng tự tạo tên nhánh. Commit và tiêu đề PR vẫn phải theo quy ước này. |
+
+### AI agent (Claude Code, …)
+
+Quy ước áp dụng cho AI agent **giống hệt** người, không có ngoại lệ:
+
+- Không dùng tên branch tự sinh như `claude/charming-cannon-xlq4z3`. Claude Code trên web tạo sẵn branch
+  `claude/*` khi mở phiên; agent phải tạo branch đúng định dạng ở trên trước khi commit đầu tiên
+  (`git switch -c feat/auth-34-passkey`), chỉ push và mở PR từ branch đó.
+- Lỡ commit trên branch `claude/*` thì đổi tên trước khi push: `git branch -m feat/auth-34-passkey`.
+- Commit, footer và tiêu đề PR theo [mục 2](#2-commit-conventional-commits-100) và [mục 3](#3-pull-request).
 
 ### Vòng đời
 
