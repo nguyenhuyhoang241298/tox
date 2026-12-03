@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
 	googleLinkedMessage,
 	googleUnlinkedMessage,
+	passkeyAddedMessage,
+	passkeyRemovedMessage,
 	passwordChangedMessage,
 	resetPasswordMessage,
 	signupAttemptMessage,
@@ -25,7 +27,7 @@ describe("thư đặt lại mật khẩu", () => {
 
 	it("có câu bỏ qua nếu không yêu cầu", async () => {
 		const m = await resetPasswordMessage({ email: "an@example.com", name: "An" }, resetUrl);
-		expect(m.text).toContain("mật khẩu của bạn không thay đổi");
+		expect(m.text).toContain("tài khoản của bạn không thay đổi");
 	});
 });
 
@@ -135,5 +137,57 @@ describe("thư liên kết / hủy liên kết Google", () => {
 		expect(m.text).toContain("Chào An");
 		expect(m.text).toContain(securityUrl);
 		expect(m.html).toContain(`href="${securityUrl}"`);
+	});
+});
+
+describe("thư thêm / xóa passkey", () => {
+	const securityUrl = "http://localhost:5173/settings/security";
+	const user = { email: "an@example.com", name: "An" };
+	// 07:05 UTC = 14:05 giờ Việt Nam (UTC+7)
+	const at = new Date("2026-12-03T07:05:00Z");
+
+	it("thư thêm passkey có tên passkey và link trang Bảo mật", async () => {
+		const m = await passkeyAddedMessage(user, "Laptop", { at, ipAddress: "203.0.113.9" });
+		expect(m.to).toBe(user.email);
+		expect(m.subject).toBe("Tài khoản TOX vừa được thêm passkey");
+		expect(m.text).toContain("Chào An");
+		expect(m.text).toContain("Laptop");
+		expect(m.text).toContain(securityUrl);
+		expect(m.html).toContain(`href="${securityUrl}"`);
+	});
+
+	it("thư thêm passkey có thời gian giờ Việt Nam và IP trong html lẫn text", async () => {
+		const m = await passkeyAddedMessage(user, "Laptop", { at, ipAddress: "203.0.113.9" });
+		for (const body of [m.html, m.text]) {
+			expect(body).toContain("14:05 ngày 03/12/2026");
+			expect(body).toContain("203.0.113.9");
+		}
+	});
+
+	it("thư thêm passkey bỏ dòng IP khi không có IP", async () => {
+		for (const ipAddress of [null, undefined]) {
+			const m = await passkeyAddedMessage(user, "Laptop", { at, ipAddress });
+			expect(m.html).not.toContain("Địa chỉ IP");
+			expect(m.text).not.toContain("Địa chỉ IP");
+			expect(m.text).toContain("14:05 ngày 03/12/2026");
+		}
+	});
+
+	it("thư xóa passkey có tên passkey và link trang Bảo mật", async () => {
+		const m = await passkeyRemovedMessage(user, "Laptop");
+		expect(m.to).toBe(user.email);
+		expect(m.subject).toBe("Một passkey đã bị xóa khỏi tài khoản TOX");
+		expect(m.text).toContain("Chào An");
+		expect(m.text).toContain("Laptop");
+		expect(m.text).toContain(securityUrl);
+		expect(m.html).toContain(`href="${securityUrl}"`);
+	});
+
+	it("escape tên passkey có thẻ HTML", async () => {
+		const name = "<script>alert(1)</script>";
+		for (const m of [await passkeyAddedMessage(user, name, { at }), await passkeyRemovedMessage(user, name)]) {
+			expect(m.html).not.toContain("<script>");
+			expect(m.html).toContain("&lt;script&gt;");
+		}
 	});
 });

@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import {
 	ageSessions,
+	insertGoogleAccount,
 	mailsTo,
 	markVerified,
 	ORIGIN,
@@ -8,11 +9,12 @@ import {
 	sessionCookie,
 	signIn,
 	signUp,
+	userId,
 	WARM_UP_TIMEOUT_MS,
 	warmUpServer,
 } from "@/api/auth/__tests__/helpers";
 import { mailer } from "@/common/mailer";
-import { account, user } from "@/db/schema";
+import { account } from "@/db/schema";
 
 // env được đọc lúc import server, nên đặt biến Google trước mọi import động
 vi.hoisted(() => {
@@ -45,24 +47,6 @@ async function signedInUser(ip: string, email: string): Promise<string> {
 	const res = await signIn(ip, { email, password: PASSWORD });
 	expect(res.status).toBe(200);
 	return sessionCookie(res);
-}
-
-async function userId(email: string): Promise<string> {
-	const { db } = await import("@/db");
-	const [row] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
-	if (!row) throw new Error(`Không có user ${email}`);
-	return row.id;
-}
-
-/** Chèn tài khoản Google cho user, trả id (cột `account.id`). */
-async function insertGoogleAccount(email: string): Promise<string> {
-	const { db } = await import("@/db");
-	const [row] = await db
-		.insert(account)
-		.values({ accountId: `g-${email}`, providerId: "google", userId: await userId(email) })
-		.returning({ id: account.id });
-	if (!row) throw new Error("Không chèn được tài khoản Google");
-	return row.id;
 }
 
 async function accountIdOf(email: string, providerId: string): Promise<string | undefined> {

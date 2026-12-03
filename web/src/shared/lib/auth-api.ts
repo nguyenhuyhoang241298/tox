@@ -46,6 +46,11 @@ export function isRateLimited(err: unknown): boolean {
   return ((err ?? {}) as Partial<AuthApiError>).status === 429
 }
 
+/** Server từ chối vì phiên tạo từ 10 phút trở lên (403 `SESSION_NOT_FRESH`): phải đăng nhập lại. */
+export function isSessionNotFresh(err: unknown): boolean {
+  return (err as Partial<AuthApiError> | null)?.code === 'SESSION_NOT_FRESH'
+}
+
 /** Header chứa token Turnstile; server (plugin `captcha` của Better Auth) đọc header này. */
 export const CAPTCHA_HEADER = 'x-captcha-response'
 
@@ -71,6 +76,14 @@ export function toCaptchaErrorMessage(err: unknown): string | null {
     return CAPTCHA_FAILED_MESSAGE
   if (code === 'UNKNOWN_ERROR') return CAPTCHA_UNAVAILABLE_MESSAGE
   return null
+}
+
+/**
+ * Như `toAuthErrorMessage` nhưng bỏ qua ánh xạ CAPTCHA: dùng cho endpoint không có CAPTCHA (passkey), vì client
+ * passkey trả `UNKNOWN_ERROR` cho lỗi trình duyệt, trùng mã lỗi CAPTCHA "không kiểm tra bảo mật được".
+ */
+export function toRateLimitedOr(err: unknown, fallback: string): string {
+  return isRateLimited(err) ? RATE_LIMITED_MESSAGE : fallback
 }
 
 /** Câu báo lỗi chung: lỗi CAPTCHA, rồi 429 (RATE_LIMITED_MESSAGE), còn lại dùng `fallback`. */

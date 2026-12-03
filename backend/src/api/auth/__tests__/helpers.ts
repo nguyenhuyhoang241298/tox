@@ -147,3 +147,21 @@ export async function ageSessions(email: string, seconds: number) {
 		.set({ createdAt: sql`now() - make_interval(secs => ${seconds})` })
 		.where(eq(session.userId, row.id));
 }
+
+export async function userId(email: string): Promise<string> {
+	const { db } = await import("@/db");
+	const [row] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
+	if (!row) throw new Error(`Không có user ${email}`);
+	return row.id;
+}
+
+/** Chèn tài khoản Google cho user, trả id (cột `account.id`). */
+export async function insertGoogleAccount(email: string): Promise<string> {
+	const { db } = await import("@/db");
+	const [row] = await db
+		.insert(account)
+		.values({ accountId: `g-${email}`, providerId: "google", userId: await userId(email) })
+		.returning({ id: account.id });
+	if (!row) throw new Error("Không chèn được tài khoản Google");
+	return row.id;
+}

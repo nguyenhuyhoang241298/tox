@@ -8,6 +8,8 @@ export function useSession(): {
   user: SessionUser | null
   /** Id của phiên đang dùng (để đánh dấu "Thiết bị này" trong danh sách phiên). */
   sessionId: string | null
+  /** Lúc tạo phiên đang dùng (phiên "fresh" trong 10 phút đầu), hoặc `null` khi chưa đăng nhập. */
+  sessionCreatedAt: Date | null
   isPending: boolean
   refetch: () => Promise<void>
 } {
@@ -16,6 +18,7 @@ export function useSession(): {
   return {
     user: user ? { id: user.id, name: user.name, email: user.email } : null,
     sessionId: data?.session.id ?? null,
+    sessionCreatedAt: data ? new Date(data.session.createdAt) : null,
     isPending,
     refetch: async () => {
       await refetch()

@@ -1,3 +1,4 @@
+import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { captcha } from "better-auth/plugins/captcha";
@@ -7,6 +8,7 @@ import { buildVerifyUrl, signupAttemptMessage, verifyEmailMessage } from "@/api/
 import { validateUserInfo } from "@/api/auth/googleLinking";
 import { notifyManualGoogleLink } from "@/api/auth/googleLinkNotice";
 import { authAfterHook, authBeforeHook, VERIFY_EMAIL_EXPIRES_IN } from "@/api/auth/hooks";
+import { passkeyOptions, passkeyUsage } from "@/api/auth/passkey";
 import { hashPassword, verifyPassword } from "@/api/auth/password";
 import {
 	hashResetIdentifier,
@@ -123,6 +125,14 @@ export const auth = betterAuth({
 			// Thay mặc định 3 lần/10 giây: người dùng thử lại sau lỗi (email Google khác, phải đăng nhập lại) (AUTH-33)
 			"/link-social": { window: 60, max: 10 },
 			"/unlink-account": { window: 60, max: 10 },
+			// Passkey: Conditional UI gọi generate-authenticate-options mỗi lần mở /login (lớp học dùng chung IP);
+			// verify-authentication tương đương /sign-in/email; đăng ký giống /link-social; sửa/xóa thoải mái hơn
+			"/passkey/generate-authenticate-options": { window: 60, max: 60 },
+			"/passkey/verify-authentication": { window: 60, max: 20 },
+			"/passkey/generate-register-options": { window: 60, max: 10 },
+			"/passkey/verify-registration": { window: 60, max: 10 },
+			"/passkey/update-passkey": { window: 60, max: 30 },
+			"/passkey/delete-passkey": { window: 60, max: 30 },
 		},
 	},
 	hooks: { before: authBeforeHook, after: authAfterHook },
@@ -133,5 +143,8 @@ export const auth = betterAuth({
 		// sau rate limit theo IP, trước before hook, nên CAPTCHA sai không bị tính là lần đăng nhập sai.
 		captcha(captchaOptions(env)),
 		verifyEmailWithPassword(),
+		// Passkey (AUTH-40); passkeyUsage thêm cột last_used_at (ghi giá trị ở after hook)
+		passkey(passkeyOptions(env)),
+		passkeyUsage(),
 	],
 });

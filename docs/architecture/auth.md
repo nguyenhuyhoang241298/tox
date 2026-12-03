@@ -51,7 +51,7 @@ Khi có app mobile hoặc bên thứ ba gọi API, bật thêm plugin `bearer`/`
 | CAPTCHA | Cloudflare Turnstile | Gói free không giới hạn lượt; thường không bắt giải ảnh; không cần chuyển DNS sang Cloudflare. reCAPTCHA chỉ miễn phí 10.000 lượt/tháng, dễ vượt vào mùa thi. |
 | Email | Resend + React Email | API gọn. Gói free 3.000 email/tháng, tối đa 100/ngày: khi lượng đăng ký tăng thì lên gói trả phí hoặc chuyển Amazon SES. |
 | Google | Redirect flow phía server (Authorization Code + PKCE) | Server giữ client secret, có sẵn trong Better Auth. Google One Tap để sau (đã chốt, AUTH-50). |
-| Passkey | `@better-auth/passkey` (SimpleWebAuthn v14, cần Node ≥ 22; repo đang dùng Node 24) | |
+| Passkey | `@better-auth/passkey` (chạy trên SimpleWebAuthn, cần Node ≥ 22; repo đang dùng Node 24) | SimpleWebAuthn là v13 (bản plugin kéo vào), không phải v14 như thiết kế ban đầu |
 | Độ dài mật khẩu tối thiểu | **12 ký tự** (đã chốt, AUTH-01) | NIST SP 800-63B-4 yêu cầu 15 khi mật khẩu là yếu tố duy nhất. TOX chọn 12 để dễ dùng, bù lại bằng kiểm tra HIBP, thanh đo độ mạnh và khuyến khích passkey/Google. Nếu muốn theo đúng NIST thì đặt 15. |
 
 ## 2. Tổng quan hệ thống
@@ -150,6 +150,7 @@ export const auth = betterAuth({
     captcha({ provider: "cloudflare-turnstile", secretKey: env.TURNSTILE_SECRET_KEY }),
     haveIBeenPwned(),
     passkey({ rpID: env.PASSKEY_RP_ID, rpName: "TOX", origin: env.CORS_ORIGIN }),
+    passkeyUsage(), // plugin nhỏ của TOX: ghi last_used_at sau khi đăng nhập passkey thành công
   ],
 });
 ```
@@ -171,7 +172,7 @@ Tên tùy chọn có thể khác giữa các phiên bản. Đối chiếu với 
 | `VITE_TURNSTILE_SITE_KEY` | web | Site key công khai, nhúng lúc build (biến repo `TURNSTILE_SITE_KEY`); mặc định site key test luôn pass `1x00000000000000000000AA` |
 | `RESEND_API_KEY`, `MAIL_FROM` | backend | **Bắt buộc** khi `NODE_ENV=production` (thiếu thì không khởi động). `MAIL_FROM` dạng `TOX <no-reply@mail.tox.io.vn>`; dev/test mặc định `TOX <no-reply@localhost>`. Key Resend chỉ cần quyền gửi |
 | `SMTP_URL` | backend | Chỉ đọc ở development: gửi thư tới Mailpit (`smtp://localhost:1025`, chạy bằng `backend/compose.dev.yaml`). Không đặt thì thư in ra log |
-| `PASSKEY_RP_ID` | backend | `tox.vn` ở production, `localhost` ở local. Không đổi sau khi chạy thật, đổi là mất toàn bộ passkey. |
+| `PASSKEY_RP_ID` | backend | **Bắt buộc** khi `NODE_ENV=production`, giá trị `tox.io.vn`; ở nơi khác mặc định là hostname của `CORS_ORIGIN` (`localhost`). **Không đổi sau khi chạy thật, đổi là mất toàn bộ passkey.** |
 
 ## 3. Đăng nhập bằng email + mật khẩu
 
@@ -343,17 +344,23 @@ Plugin `one-tap` của Better Auth. Server vẫn phải verify ID token và cook
 ### 5.1 Tạo passkey (người dùng đã đăng nhập)
 
 1. Web gọi `authClient.passkey.addPasskey({ name })`.
-2. Server sinh registration options: `rpID`, `rpName: "TOX"`, `userID` là ID ngẫu nhiên (**không** dùng email), `attestationType: "none"`, `excludeCredentials` là các passkey đã có, `residentKey: "required"`, `userVerification: "preferred"`.
+2. Server (qua before hook) kiểm tra **fresh session** (10 phút, 403 `SESSION_NOT_FRESH`; kiểm tra của plugin bị `freshAge: 0` vô hiệu nên TOX tự làm) rồi sinh registration options: `rpID`, `rpName: "TOX"`, `userID` là ID ngẫu nhiên (**không** dùng email), `attestationType: "none"`, `excludeCredentials` là các passkey đã có, `residentKey: "required"`, `userVerification: "preferred"`.
 3. Challenge lưu ở server, sống ~5 phút, **chỉ dùng một lần**.
 4. Trình duyệt tạo passkey, gửi kết quả về. Server verify với `expectedOrigin` và `expectedRPID` lấy từ cấu hình (**không** lấy từ header request).
-5. Lưu: `credentialID`, `publicKey`, `counter`, `transports`, `deviceType`, `backedUp`, `aaguid`, tên. Gửi email "Tài khoản của bạn vừa được thêm passkey mới".
+5. Lưu: `credentialID`, `publicKey`, `counter`, `transports`, `deviceType`, `backedUp`, `aaguid`, tên. Gửi email "Tài khoản của bạn vừa được thêm passkey mới" (tên passkey, giờ theo `Asia/Ho_Chi_Minh`, IP nếu có).
+
+Hành vi thật (AUTH-40, 42):
+
+- `verify-registration` cũng cần fresh session; `createSession: true` bị từ chối (400 `CREATE_SESSION_DISABLED`). Tên passkey: cắt khoảng trắng đầu/cuối, 1–50 ký tự, không ký tự điều khiển (400 `INVALID_PASSKEY_NAME`). Origin lấy từ `CORS_ORIGIN`.
+- Rate limit theo IP: `generate-authenticate-options` 60/phút (Conditional UI gọi mỗi lần mở `/login`, lớp học dùng chung IP), `verify-authentication` 20/phút, `generate-register-options` và `verify-registration` 10/phút, `update-passkey` và `delete-passkey` 30/phút.
+- Xóa passkey cũng cần fresh session và gửi thư báo (thêm so với mô tả ban đầu); đổi tên không cần fresh. Chưa ghi `auth_event` (để AUTH-20).
 
 Thời điểm gợi ý tạo passkey: ngay sau lần đăng nhập bằng mật khẩu hoặc Google, và trong trang Bảo mật.
 
 ### 5.2 Đăng nhập bằng passkey
 
-- **Nút "Đăng nhập bằng passkey":** `authClient.signIn.passkey()`, `allowCredentials` rỗng (discoverable credential), người dùng không cần nhập email.
-- **Conditional UI (passkey hiện trong gợi ý autofill của ô email):** khi trang đăng nhập tải xong, nếu `PublicKeyCredential.isConditionalMediationAvailable()` trả true thì gọi `authClient.signIn.passkey({ autoFill: true })`. Ô email cần `autocomplete="username webauthn"`. Trình duyệt không hỗ trợ thì form vẫn chạy bình thường.
+- **Nút "Đăng nhập bằng passkey":** `authClient.signIn.passkey()`, `allowCredentials` rỗng (discoverable credential), người dùng không cần nhập email. Không CAPTCHA (có chữ ký trình duyệt và thử thách dùng một lần) và không đặt lại bộ đếm sai mật khẩu.
+- **Conditional UI (passkey hiện trong gợi ý autofill của ô email):** khi trang đăng nhập tải xong, nếu `PublicKeyCredential.isConditionalMediationAvailable()` trả true thì gọi `authClient.signIn.passkey({ autoFill: true })`. Ô email cần `autocomplete="username webauthn"`. Trình duyệt không hỗ trợ thì form vẫn chạy bình thường; lỗi của autofill bị bỏ qua, không hiện gì.
 - Server tra `credentialID` ra người dùng, verify chữ ký, cập nhật `counter`, `backedUp`, `lastUsedAt`, tạo session mới.
 - **Counter:** passkey đồng bộ (iCloud Keychain, Google Password Manager) thường luôn trả `0`. Chỉ cảnh báo khi counter giảm từ một giá trị khác 0, không bắt buộc counter phải tăng.
 
@@ -361,11 +368,14 @@ Thời điểm gợi ý tạo passkey: ngay sau lần đăng nhập bằng mật
 
 - Mỗi người dùng có thể có nhiều passkey. Trang Bảo mật hiển thị tên (gợi ý từ AAGUID), ngày tạo, lần dùng cuối; cho đổi tên và xóa (xóa cần fresh session).
 - Mất passkey: khôi phục qua email (luồng quên mật khẩu để đặt mật khẩu, rồi thêm passkey mới) hoặc qua Google nếu đã liên kết. Không dùng câu hỏi bảo mật.
-- Không cho xóa phương thức đăng nhập cuối cùng.
+- Không cho xóa phương thức đăng nhập cuối cùng: passkey chỉ tồn tại bên cạnh mật khẩu hoặc Google nên xóa passkey không bao giờ gỡ phương thức cuối. Xóa không có hộp thoại xác nhận.
+- **Rủi ro chấp nhận: passkey sống qua đặt lại mật khẩu.** Đặt lại mật khẩu thu hồi mọi session nhưng không xóa passkey. Ai từng có mật khẩu (và phiên fresh) đều thêm được passkey, nên sau khi chủ tài khoản đặt lại mật khẩu, passkey đó vẫn đăng nhập được. Giảm thiểu: mỗi lần thêm passkey đều có thư "Tài khoản của bạn vừa được thêm passkey" để chủ tài khoản vào trang Bảo mật xóa passkey lạ. Chưa sửa code (có thể liệt kê passkey trong thư đặt lại/đã đổi mật khẩu sau này).
+- Khôi phục (AUTH-45) có test: tài khoản chỉ có Google đặt được mật khẩu lần đầu qua quên mật khẩu; thư đặt lại ghi "đặt mật khẩu" và "tài khoản của bạn không thay đổi".
+- **Gợi ý tạo passkey (AUTH-44):** hiện sau đăng nhập khi phiên < 10 phút, chưa có passkey, trình duyệt có platform authenticator, không ở `/settings/security`. "Để sau" lưu `localStorage` theo user trong 30 ngày. Phiên hết fresh thì tự ẩn (hẹn giờ tới `sessionCreatedAt` + 10 phút, không cần chuyển trang). Tạo xong thì thay các nút bằng câu báo ngắn "Đã tạo passkey. Lần sau bạn có thể đăng nhập bằng passkey.", ẩn sau 5 giây hoặc khi chuyển trang.
 
 ### 5.4 Kiểm thử
 
-Chrome DevTools có virtual authenticator (tab WebAuthn). E2E dùng Playwright + CDP `WebAuthn.addVirtualAuthenticator`.
+Chrome DevTools có virtual authenticator (tab WebAuthn). E2E dùng Playwright 1.63 + CDP `WebAuthn.addVirtualAuthenticator` (AUTH-46): `pnpm e2e` trong `web/`, 5 kịch bản (đăng nhập mật khẩu → lời mời → tạo passkey; đăng nhập bằng nút passkey; autofill; đổi tên → xóa → đăng nhập passkey báo lỗi chung; "Để sau" ở lời mời → tải lại không còn lời mời). Dữ liệu mồi: `E2E_SEED=1 pnpm e2e:seed` trong `backend/` (từ chối chạy nếu thiếu `E2E_SEED=1` hoặc `NODE_ENV=production`). CI có job `e2e` (postgres:16), chặn deploy khi lỗi. Chromium headless không có dropdown autofill nên kịch bản autofill chỉ kiểm tra mở `/login` là đăng nhập được.
 
 ## 6. Đăng ký bằng email + mật khẩu (có CAPTCHA)
 
@@ -573,6 +583,7 @@ erDiagram
         string transports
         string aaguid
         string name
+        timestamp last_used_at "NULL nếu chưa dùng; plugin passkeyUsage ghi"
         timestamp created_at
     }
     VERIFICATION {
@@ -612,6 +623,7 @@ backend/src/
 │   ├── hooks.ts            # ghi auth_event, chặn domain email rác
 │   └── emails.tsx          # dựng thư (MailMessage) từ template
 ├── emails/                 # template React Email dùng chung: Layout, VerifyEmail, SignupAttempt (sau: reset, password-changed, passkey-added)
+│                           # api/auth/passkey.ts: hook fresh/tên, thư thêm/xóa, plugin passkeyUsage (last_used_at)
 ├── common/mailer/          # Mailer: ResendMailer (production), SmtpMailer (Mailpit ở local), ConsoleMailer; sendInBackground
 ├── common/middleware/
 │   └── requireSession.ts   # requireSession, requireFreshSession, isSessionFresh (AUTH-06)
@@ -630,7 +642,8 @@ web/src/
 │   ├── reset-password/              # quên mật khẩu, đặt lại mật khẩu
 │   ├── change-password/             # khối đổi mật khẩu (AUTH-18)
 │   ├── sessions/                    # khối phiên đăng nhập: danh sách, đăng xuất thiết bị khác (AUTH-19)
-│   └── manage-passkeys/
+│   ├── passkeys/                    # khối Passkey ở trang Bảo mật (PasskeysCard), lời mời tạo passkey (PasskeyNudge)
+│   └── passkey-sign-in/             # nút "Đăng nhập bằng passkey" (PasskeySignInButton), conditional UI
 ├── pages/
 │   ├── login/  register/  forgot-password/  reset-password/  verify-email/
 │   ├── settings/                    # layout Cài đặt: menu các mục (SETTINGS_SECTIONS), mỗi mục một route con
@@ -665,7 +678,7 @@ UI tuân theo [design system](../design/DESIGN.md): dùng component trong `share
 | Unit | Vitest | Chính sách mật khẩu, hash/verify, mock HIBP |
 | Integration | Vitest + Supertest + Postgres thật (Testcontainers hoặc Docker Compose) | Đăng ký → xác minh → đăng nhập; thông điệp giống nhau khi email tồn tại/không tồn tại; lockout và 429; token reset hết hạn, dùng lại, token cũ sau khi có token mới; reset thu hồi session; captcha bằng key test |
 | OAuth | `oauth2-mock-server` | `state` sai, `aud` sai, `email_verified=false`, liên kết khi email TOX chưa xác minh (phải bị từ chối) |
-| E2E | Playwright + virtual authenticator | Tạo passkey, đăng nhập passkey, conditional UI, xóa passkey |
+| E2E | Playwright + virtual authenticator | Tạo passkey, đăng nhập passkey, conditional UI, xóa passkey (đã có, AUTH-46; CI job `e2e`) |
 | Bảo mật | OWASP ZAP baseline, `pnpm audit` | Cờ cookie, CSRF, open redirect, dependency có lỗ hổng |
 
 ## 12. Câu hỏi cần chốt
@@ -700,3 +713,4 @@ UI tuân theo [design system](../design/DESIGN.md): dùng component trong `share
 | 02/12/2026 | AUTH-18: đổi mật khẩu (mục 7.4, dòng `/change-password` ở bảng 3.3); cấu trúc web: `pages/settings`, `pages/settings-security`, `features/change-password`, `widgets/app-shell` |
 | 02/12/2026 | AUTH-31, 32: đăng nhập Google; bỏ `trustedProviders` khỏi mục 2.3 (làm Better Auth bỏ qua `email_verified`), thêm `validateUserInfo` và cách thực thi ở mục 4.3; `encryptOAuthTokens`; biến `VITE_GOOGLE_ENABLED` |
 | 03/12/2026 | AUTH-06, AUTH-19: middleware phiên thật ở mục 2.2; `session.freshAge: 0` (mục 2.3) để danh sách phiên luôn xem được, kiểm tra fresh do `requireFreshSession` (10 phút); mục 9 thêm `features/sessions` |
+| 03/12/2026 | AUTH-40 → 46: passkey đã triển khai. SimpleWebAuthn v13 (không phải v14); `PASSKEY_RP_ID=tox.io.vn`, bắt buộc ở production; mục 5 ghi hành vi thật (fresh qua before hook, `residentKey: required`, rate limit, thư thêm/xóa, nudge, E2E); cột `last_used_at` (plugin `passkeyUsage`); `auth_event` để AUTH-20 |

@@ -1,11 +1,10 @@
-import {
-  useMutation,
-  useMutationState,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { authClient } from '@/shared/api'
-import { throwIfAuthError, type AuthApiError } from '@/shared/lib'
+import {
+  throwIfAuthError,
+  usePendingVariables,
+  type AuthApiError,
+} from '@/shared/lib'
 
 export const SESSIONS_QUERY_KEY = ['auth', 'sessions'] as const
 const REVOKE_SESSION_KEY = ['auth', 'revoke-session'] as const
@@ -62,10 +61,7 @@ export function useRevokeSession() {
 
 /** Token của các phiên đang được đăng xuất (mỗi dòng khóa nút riêng). */
 export function usePendingRevokeTokens(): string[] {
-  return useMutationState({
-    filters: { mutationKey: REVOKE_SESSION_KEY, status: 'pending' },
-    select: (mutation) => mutation.state.variables as string,
-  })
+  return usePendingVariables<string>(REVOKE_SESSION_KEY)
 }
 
 /** Đăng xuất mọi phiên trừ phiên đang dùng. */

@@ -5,24 +5,15 @@ import { authClient } from '@/shared/api'
 import { env } from '@/shared/config'
 import { LinkedAccountsCard } from './linked-accounts-card'
 
-vi.mock('@/entities/session', async () => {
-  const { authClient } = await import('@/shared/api')
-  const { useMutation } = await import('@tanstack/react-query')
-  return {
-    useSession: () => ({
-      user: { id: 'u1', name: 'Lan', email: 'lan@example.vn' },
-      sessionId: 's1',
-      isPending: false,
-      refetch: vi.fn(),
-    }),
-    useSignOut: () =>
-      useMutation({
-        mutationFn: async () => {
-          await authClient.signOut()
-        },
-      }),
-  }
-})
+vi.mock('@/entities/session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/entities/session')>()),
+  useSession: () => ({
+    user: { id: 'u1', name: 'Lan', email: 'lan@example.vn' },
+    sessionId: 's1',
+    isPending: false,
+    refetch: vi.fn(),
+  }),
+}))
 vi.mock('@/shared/api', () => ({
   authClient: {
     listAccounts: vi.fn(),

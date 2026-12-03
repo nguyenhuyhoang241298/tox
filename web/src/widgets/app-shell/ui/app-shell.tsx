@@ -2,6 +2,7 @@ import { LogOut, Settings } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useSession, useSignOut } from '@/entities/session'
+import { PasskeyNudge } from '@/features/passkeys'
 import { ROUTES } from '@/shared/config'
 import { useInFlightGuard } from '@/shared/lib'
 import {
@@ -74,6 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Logo variant="mark" title="" className="h-8" />
           </Link>
         </header>
+        <PasskeyNudge />
         {children}
       </SidebarInset>
     </SidebarProvider>

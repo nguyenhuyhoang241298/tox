@@ -6,7 +6,7 @@ export default defineConfig([
   {
     // Spec chủ đích đặt các luồng xác thực trong features/ để tái sử dụng sau này
     // (đăng nhập, đặt lại mật khẩu), dù hiện mỗi luồng chỉ có một trang dùng.
-    // change-password, sessions, linked-accounts: các khối của Cài đặt › Bảo mật; khối sau (passkey) cũng là feature riêng.
+    // change-password, sessions, linked-accounts, passkeys, passkey-sign-in: các khối của Cài đặt › Bảo mật, mỗi khối một feature.
     files: [
       './src/features/sign-in/**',
       './src/features/sign-up/**',
@@ -16,6 +16,8 @@ export default defineConfig([
       './src/features/change-password/**',
       './src/features/sessions/**',
       './src/features/linked-accounts/**',
+      './src/features/passkeys/**',
+      './src/features/passkey-sign-in/**',
     ],
     rules: { 'fsd/insignificant-slice': 'off' },
   },

@@ -148,6 +148,19 @@ Cloudflare lỗi hoặc không kết nối được thì server từ chối (fai
 
 Đổi secret: Turnstile → widget → Rotate secret key, sửa `backend.env`, `docker compose up -d backend`.
 
+## Passkey
+
+Đăng nhập bằng passkey (AUTH-40 → 46) cần `PASSKEY_RP_ID`, **bắt buộc** ở production (thiếu thì backend không khởi động):
+
+1. Đặt `PASSKEY_RP_ID=tox.io.vn` trong `/srv/tox/backend.env`, rồi `docker compose up -d backend`.
+2. **Không bao giờ đổi sau khi chạy thật.** Passkey gắn với RP ID; đổi là mọi passkey đã tạo hết dùng được (người dùng vẫn vào bằng mật khẩu/Google và phải tạo lại).
+
+**Phải đặt `PASSKEY_RP_ID=tox.io.vn` trong `/srv/tox/backend.env` trước khi merge thay đổi này.** Push lên `main` tự
+deploy backend: thiếu biến thì container mới khởi động lỗi và khởi động lại liên tục (migration đã chạy xong trước đó),
+API chết cho tới khi có người sửa `backend.env`.
+
+Origin lấy từ `CORS_ORIGIN` (`https://tox.io.vn`), nên hai giá trị phải cùng domain.
+
 ## Đăng nhập Google
 
 Không bắt buộc (AUTH-31). Chưa cấu hình thì backend tắt Google và web ẩn nút, các cách đăng nhập khác vẫn chạy.

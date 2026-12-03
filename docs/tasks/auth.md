@@ -23,8 +23,8 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 - [~] **AUTH-01** (Docs) Chốt các câu hỏi ở [mục 12 của thiết kế](../architecture/auth.md#12-câu-hỏi-cần-chốt). Cập nhật PF-05 trong spec và dòng "Xác thực" trong [v1](../architecture/v1.md).
   - Xong khi: thiết kế chuyển trạng thái `Đã chốt`.
   - Một phần (02/12/2026): đã chốt Better Auth + session cookie (đã sửa PF-05 và v1), proxy cùng origin, liên kết Google phương án chặt. Mật khẩu tối thiểu chốt 12; Argon2id giữ tham số hiện tại; không cho làm bài trước khi xác minh email; One Tap để sau (AUTH-50). Còn: đo Argon2id trên VPS (p95 băm < 250 ms thì giữ nguyên, xem mục 12 của thiết kế), xong thì chuyển thiết kế sang `Đã chốt`.
-- [~] **AUTH-02** (Infra) Docker Compose cho local: PostgreSQL + Mailpit.
-  - Một phần (nhánh feat/auth-mailer): có Mailpit (`backend/compose.dev.yaml`). Còn: PostgreSQL local.
+- [x] **AUTH-02** (Infra) Docker Compose cho local: PostgreSQL + Mailpit.
+  - Xong (nhánh feat/auth-40-passkey, [PR #18](https://github.com/nguyenhuyhoang241298/tox/pull/18)). Mailpit có từ nhánh feat/auth-mailer; thêm PostgreSQL 16 vào `backend/compose.dev.yaml` (127.0.0.1:5432, user/mật khẩu/DB `tox`, khớp `.env.template`) khi làm E2E của AUTH-46.
   - Xong khi: `docker compose up` chạy được DB và xem được email ở Mailpit.
 - [x] **AUTH-03** (BE) Thêm Drizzle (`db/`, migration, script `db:migrate`), kết nối qua `DATABASE_URL`.
 - [x] **AUTH-04** (BE) Cài `better-auth` (≥ 1.6.11, pin phiên bản), tạo `api/auth/auth.ts`, `basePath: "/api/v1/auth"`. Sinh schema Better Auth + bảng `auth_event`, chạy migration.
@@ -79,13 +79,20 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 
 ## Phase 3: Passkey (3–4 ngày)
 
-- [ ] **AUTH-40** (BE) Cài `@better-auth/passkey` (rpID từ `PASSKEY_RP_ID`, rpName "TOX", origin từ cấu hình), migration bảng `passkey`.
-- [ ] **AUTH-41** (FE) Trang Bảo mật: thêm passkey (đặt tên), danh sách (tên, ngày tạo, lần dùng cuối), đổi tên, xóa (fresh session). Ẩn tính năng nếu trình duyệt không hỗ trợ WebAuthn.
-- [ ] **AUTH-42** (BE) Email thông báo khi thêm passkey; ghi `auth_event`.
-- [ ] **AUTH-43** (FE) `/login`: nút "Đăng nhập bằng passkey" và conditional UI (`autoFill: true` khi `isConditionalMediationAvailable()`).
-- [ ] **AUTH-44** (FE) Gợi ý tạo passkey sau khi đăng nhập bằng mật khẩu hoặc Google (có nút "Để sau", không hỏi lại liên tục).
-- [ ] **AUTH-45** (BE+FE) Khôi phục khi mất passkey: tài khoản chỉ có passkey/Google vẫn dùng được quên mật khẩu để đặt mật khẩu lần đầu.
-- [ ] **AUTH-46** (FE) E2E Playwright + virtual authenticator: tạo, đăng nhập (nút và autofill), xóa passkey.
+- [x] **AUTH-40** (BE) Cài `@better-auth/passkey` (rpID từ `PASSKEY_RP_ID`, rpName "TOX", origin từ cấu hình), migration bảng `passkey`.
+  - Xong (nhánh feat/auth-40-passkey, [PR #18](https://github.com/nguyenhuyhoang241298/tox/pull/18)). Lệch so với mô tả: SimpleWebAuthn là v13 (thiết kế ghi v14); `PASSKEY_RP_ID` production là `tox.io.vn` (thiết kế ghi tox.vn), bắt buộc ở production, nơi khác mặc định hostname `CORS_ORIGIN`, đổi là mất hết passkey. `residentKey: "required"`, `userVerification: "preferred"`. Fresh session 10 phút do before hook của TOX chặn `generate-register-options`, `verify-registration`, `delete-passkey` (kiểm tra của plugin tắt vì `freshAge: 0`); đổi tên không cần fresh; `createSession: true` bị 400 `CREATE_SESSION_DISABLED`; tên passkey cắt khoảng trắng, 1–50 ký tự, không ký tự điều khiển (400 `INVALID_PASSKEY_NAME`). Thêm cột `last_used_at` qua plugin nhỏ `passkeyUsage` (ghi sau đăng nhập passkey thành công). Rate limit theo IP: generate-authenticate-options 60/phút, verify-authentication 20/phút, đăng ký (options/verify) 10/phút, đổi tên/xóa 30/phút. Build: tắt `dts` của tsup (không ai dùng `.d.ts`, plugin gây TS2742); `backend/.pnpmfile.cjs` ghim zod 4.6.7 cho better-call (Dockerfile có chép). Thiết kế: [specs/2026-12-03-passkey-design.md](../superpowers/specs/2026-12-03-passkey-design.md).
+- [x] **AUTH-41** (FE) Trang Bảo mật: thêm passkey (đặt tên), danh sách (tên, ngày tạo, lần dùng cuối), đổi tên, xóa (fresh session). Ẩn tính năng nếu trình duyệt không hỗ trợ WebAuthn.
+  - Xong. Khối "Passkey" (`features/passkeys`, `PasskeysCard`) ở `/settings/security`: thêm (đặt tên), danh sách (tên, ngày tạo, lần dùng cuối), đổi tên, xóa; ẩn khi trình duyệt không hỗ trợ WebAuthn. Phiên quá 10 phút thì mời đăng nhập lại (`ReauthAction`). Không hộp thoại xác nhận khi xóa. Xóa passkey không bao giờ gỡ phương thức đăng nhập cuối (passkey chỉ có cùng mật khẩu/Google). Đưa ra `shared`: `describeUserAgent`, `isSessionNotFresh`, `ReauthAction` và các helper thông báo.
+- [x] **AUTH-42** (BE) Email thông báo khi thêm passkey; ghi `auth_event`.
+  - Xong. Thư báo khi thêm passkey (tên, giờ `Asia/Ho_Chi_Minh`, IP nếu có). Lệch: thêm thư báo khi **xóa** passkey (ngoài mô tả); **chưa ghi `auth_event`** (bảng chưa có, để AUTH-20).
+- [x] **AUTH-43** (FE) `/login`: nút "Đăng nhập bằng passkey" và conditional UI (`autoFill: true` khi `isConditionalMediationAvailable()`).
+  - Xong. `PasskeySignInButton` (`features/passkey-sign-in`) ở `/login`, kèm conditional UI (autofill, im lặng khi lỗi). Không CAPTCHA; không đặt lại bộ đếm sai mật khẩu. Sửa kèm: `GuestOnly` không còn gỡ trang `/login` khi session tải lại.
+- [x] **AUTH-44** (FE) Gợi ý tạo passkey sau khi đăng nhập bằng mật khẩu hoặc Google (có nút "Để sau", không hỏi lại liên tục).
+  - Xong. `PasskeyNudge`: hiện sau đăng nhập khi phiên < 10 phút, chưa có passkey, có platform authenticator, không ở `/settings/security`; "Để sau" lưu `localStorage` theo user 30 ngày. Phiên hết fresh (đủ 10 phút) thì lời mời tự ẩn ngay cả khi không chuyển trang. Tạo xong thì thay các nút bằng câu "Đã tạo passkey. Lần sau bạn có thể đăng nhập bằng passkey.", ẩn sau 5 giây hoặc khi chuyển trang.
+- [x] **AUTH-45** (BE+FE) Khôi phục khi mất passkey: tài khoản chỉ có passkey/Google vẫn dùng được quên mật khẩu để đặt mật khẩu lần đầu.
+  - Xong. Có test chứng minh người chỉ có Google đặt được mật khẩu đầu tiên qua quên mật khẩu; sửa lời thư thành "đặt mật khẩu" và "tài khoản của bạn không thay đổi".
+- [x] **AUTH-46** (FE) E2E Playwright + virtual authenticator: tạo, đăng nhập (nút và autofill), xóa passkey.
+  - Xong. Playwright 1.63 + CDP virtual authenticator, 5 kịch bản, `pnpm e2e` trong `web/`; seed `E2E_SEED=1 pnpm e2e:seed` (từ chối nếu thiếu cờ hoặc ở production). Job CI `e2e` (postgres:16) chặn deploy. Lệch: kịch bản autofill chỉ kiểm tra mở `/login` là đăng nhập bằng autofill (headless không có dropdown để bấm).
 
 ## Phase 4: Hoàn thiện (3–4 ngày)
 
@@ -129,3 +136,4 @@ Phase 2 và 3 làm song song được. AUTH-32 (linking) phụ thuộc AUTH-14 (
 | 03/12/2026 | Xong AUTH-30 (cấu hình Google Cloud Console) |
 | 03/12/2026 | Xong AUTH-06 (middleware phiên) và AUTH-19 (phiên đăng nhập); lệch: `freshAge: 0` (bù bằng hook chặn `/unlink-account`), token phiên lộ ra JS qua `/list-sessions` |
 | 03/12/2026 | Xong AUTH-33 (liên kết/hủy liên kết Google); thêm: `/link-social` cũng cần phiên fresh, chặn hủy mật khẩu, thư báo |
+| 03/12/2026 | Xong AUTH-40 → 46 (Phase 3 passkey) và phần PostgreSQL của AUTH-02 (xong hẳn); lệch: SimpleWebAuthn v13, `PASSKEY_RP_ID=tox.io.vn`, thêm thư báo khi xóa, AUTH-42 chưa ghi `auth_event` (để AUTH-20), autofill E2E chỉ kiểm tra đăng nhập |

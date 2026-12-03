@@ -12,6 +12,7 @@ function mockSession(value: {
   vi.mocked(useSession).mockReturnValue({
     user: value.user ? { id: '1', email: 'a@b.vn', ...value.user } : null,
     sessionId: null,
+    sessionCreatedAt: null,
     isPending: value.isPending,
     refetch: vi.fn(),
   })

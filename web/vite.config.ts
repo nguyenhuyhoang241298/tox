@@ -10,5 +10,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/shared/config/test-setup.ts'],
     globals: true,
+    // e2e/ là test Playwright (pnpm e2e), không chạy bằng vitest
+    exclude: ['**/node_modules/**', 'e2e/**'],
   },
 })

@@ -1,7 +1,12 @@
 import { Monitor, Smartphone, Tablet } from 'lucide-react'
-import { useState } from 'react'
 import { useSession } from '@/entities/session'
-import { toAuthErrorMessage, useInFlightGuard } from '@/shared/lib'
+import {
+  describeUserAgent,
+  formatTimeAgo,
+  toAuthErrorMessage,
+  useActionNotice,
+  type DeviceKind,
+} from '@/shared/lib'
 import {
   Badge,
   Button,
@@ -11,10 +16,10 @@ import {
   CardHeader,
   CardTitle,
   FormAlert,
+  LoadErrorAlert,
   Separator,
   Skeleton,
 } from '@/shared/ui'
-import { describeUserAgent, type DeviceKind } from '../lib/describe-user-agent'
 import {
   type SessionItem,
   usePendingRevokeTokens,
@@ -30,21 +35,6 @@ const DEVICE_ICONS: Record<DeviceKind, typeof Monitor> = {
   desktop: Monitor,
   phone: Smartphone,
   tablet: Tablet,
-}
-
-type Notice = { variant: 'error' | 'success'; text: string }
-
-const relativeTime = new Intl.RelativeTimeFormat('vi', { numeric: 'always' })
-
-/** "Hoạt động 5 phút trước" / "… 3 giờ trước" / "… 2 ngày trước". */
-function lastActive(date: Date, now = Date.now()): string {
-  const minutes = Math.floor((now - date.getTime()) / 60_000)
-  if (minutes < 1) return 'Hoạt động vừa xong'
-  if (minutes < 60)
-    return `Hoạt động ${relativeTime.format(-minutes, 'minute')}`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `Hoạt động ${relativeTime.format(-hours, 'hour')}`
-  return `Hoạt động ${relativeTime.format(-Math.floor(hours / 24), 'day')}`
 }
 
 /** Phiên hiện tại lên đầu, còn lại theo hoạt động gần nhất. */
@@ -66,22 +56,16 @@ export function SessionsCard() {
   const revoke = useRevokeSession()
   const revokeOthers = useRevokeOtherSessions()
   const pendingTokens = usePendingRevokeTokens()
-  const guard = useInFlightGuard()
-  const [notice, setNotice] = useState<Notice | null>(null)
+  const { notice, run: runAction } = useActionNotice()
 
-  async function run(key: string, call: () => Promise<void>, done: string) {
-    const sending = guard(key, call)
-    if (!sending) return
-    setNotice(null)
-    try {
-      await sending
-      setNotice({ variant: 'success', text: done })
-    } catch (err) {
-      setNotice({
+  function run(key: string, call: () => Promise<void>, done: string) {
+    return runAction(key, call, {
+      done,
+      onError: (err) => ({
         variant: 'error',
         text: toAuthErrorMessage(err, REVOKE_FAILED),
-      })
-    }
+      }),
+    })
   }
 
   const ordered = orderSessions(sessions.data ?? [], sessionId)
@@ -108,20 +92,12 @@ export function SessionsCard() {
         )}
 
         {sessions.isError && (
-          <FormAlert
-            action={
-              <Button
-                variant="link"
-                className="h-auto p-0"
-                onClick={() => void sessions.refetch()}
-                disabled={sessions.isFetching}
-              >
-                Thử lại
-              </Button>
-            }
+          <LoadErrorAlert
+            onRetry={() => void sessions.refetch()}
+            retrying={sessions.isFetching}
           >
             Không tải được danh sách phiên.
-          </FormAlert>
+          </LoadErrorAlert>
         )}
 
         {sessions.isSuccess && (
@@ -133,7 +109,7 @@ export function SessionsCard() {
               const Icon = DEVICE_ICONS[device.kind]
               const activity = current
                 ? 'Đang hoạt động'
-                : lastActive(item.updatedAt)
+                : `Hoạt động ${formatTimeAgo(item.updatedAt)}`
               return (
                 <li key={item.id} className="flex flex-col">
                   {index > 0 && <Separator className="my-3" />}
