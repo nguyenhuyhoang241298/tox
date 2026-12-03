@@ -103,6 +103,63 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  # E2E passkey (AUTH-46): Playwright + authenticator ảo của Chromium, chạy backend và bản build của web (vite preview)
+  # trên PostgreSQL thật. Playwright tự chạy hai server (web/playwright.config.ts); Turnstile dùng key test luôn pass.
+  e2e:
+    name: E2E (Playwright)
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: tox
+          POSTGRES_PASSWORD: tox
+          POSTGRES_DB: tox
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tox -d tox"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    # NODE_ENV=development chỉ đặt cho backend (mặc định của envConfig là production); web build ở production
+    env:
+      DATABASE_URL: postgresql://tox:tox@127.0.0.1:5432/tox
+      BETTER_AUTH_SECRET: e2e-secret-chi-dung-cho-e2e-khong-dung-that
+      BETTER_AUTH_URL: http://localhost:8080
+      HIBP_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: ./.github/actions/setup-pnpm
+        with:
+          working-directory: backend
+      - uses: ./.github/actions/setup-pnpm
+        with:
+          working-directory: web
+      - name: Migrate + seed
+        working-directory: backend
+        env:
+          NODE_ENV: development
+        run: |
+          pnpm db:migrate
+          pnpm e2e:seed
+      - name: Cài Chromium cho Playwright
+        working-directory: web
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Chạy E2E
+        working-directory: web
+        run: pnpm e2e --trace off
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report/
+            web/test-results/
+          retention-days: 7
+
   # Build image song song với job kiểm tra để rút ngắn thời gian; deploy chỉ chạy khi cả hai đều qua.
   image:
     name: Docker image (${{ matrix.app }})
@@ -160,7 +217,7 @@ jobs:
 
   deploy:
     name: Deploy lên VPS
-    needs: [changes, web, backend, image]
+    needs: [changes, web, backend, e2e, image]
     # Job bị bỏ qua (phần không đổi) vẫn cho deploy; job lỗi hoặc bị hủy thì không
     if: >-
       always()
