@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | --- | --- |
 | Ngày | 03/12/2026 |
-| Trạng thái | Chờ duyệt |
+| Trạng thái | Đã duyệt, đã triển khai |
 | Thiết kế gốc | [docs/architecture/auth.md](../../architecture/auth.md) (mục 2.2 "Gắn vào Express", mục 9 cấu trúc code) |
 | Task | [docs/tasks/auth.md](../../tasks/auth.md): AUTH-06, AUTH-19 |
 

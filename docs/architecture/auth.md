@@ -105,6 +105,8 @@ IP client: Better Auth không đọc `req.ip` của Express, nên server gắn h
 
 `requireFreshSession` giống trên, nhưng chỉ nhận session vừa tạo gần đây (ví dụ trong 10 phút). Dùng cho thao tác nhạy cảm: đổi email, đổi mật khẩu, thêm/xóa passkey, liên kết/hủy liên kết Google.
 
+Đã triển khai (AUTH-06) ở `backend/src/common/middleware/requireSession.ts`: `requireSession` trả 401 (`ServiceResponse.failure`) hoặc gắn `res.locals.session`; `requireFreshSession({ maxAgeSeconds = 600 })` trả 403 `responseObject.code = "SESSION_NOT_FRESH"`; `isSessionFresh(createdAt, maxAgeSeconds)` dùng lại được trong before hook. Ngưỡng này **riêng**: Better Auth đặt `session.freshAge: 0` (AUTH-19) để `/list-sessions` luôn dùng được, nên các endpoint có sẵn dùng `freshSessionMiddleware` của Better Auth (ví dụ `/unlink-account`) không còn tự kiểm tra fresh, phải tự chặn.
+
 ### 2.3 Cấu hình trung tâm (phác thảo)
 
 ```ts
@@ -142,7 +144,7 @@ export const auth = betterAuth({
     },
   },
   user: { validateUserInfo },              // quy tắc @gmail.com / hd (googleLinking.ts, mục 4.3)
-  session: { expiresIn: 30 * 24 * 60 * 60, updateAge: 24 * 60 * 60, freshAge: 10 * 60 },
+  session: { freshAge: 0 },              // AUTH-19: fresh do requireFreshSession kiểm tra; expiresIn 7 ngày, updateAge 1 ngày (mặc định)
   rateLimit: { enabled: true, storage: "database", customRules: { /* mục 3.3 */ } },
   plugins: [
     captcha({ provider: "cloudflare-turnstile", secretKey: env.TURNSTILE_SECRET_KEY }),
@@ -593,8 +595,7 @@ backend/src/
 ├── emails/                 # template React Email dùng chung: Layout, VerifyEmail, SignupAttempt (sau: reset, password-changed, passkey-added)
 ├── common/mailer/          # Mailer: ResendMailer (production), SmtpMailer (Mailpit ở local), ConsoleMailer; sendInBackground
 ├── common/middleware/
-│   ├── requireSession.ts
-│   └── requireFreshSession.ts
+│   └── requireSession.ts   # requireSession, requireFreshSession, isSessionFresh (AUTH-06)
 └── db/                     # Drizzle: schema, migration
 ```
 
@@ -609,11 +610,12 @@ web/src/
 │   ├── sign-up/                     # form + Turnstile + thanh đo độ mạnh
 │   ├── reset-password/              # quên mật khẩu, đặt lại mật khẩu
 │   ├── change-password/             # khối đổi mật khẩu (AUTH-18)
+│   ├── sessions/                    # khối phiên đăng nhập: danh sách, đăng xuất thiết bị khác (AUTH-19)
 │   └── manage-passkeys/
 ├── pages/
 │   ├── login/  register/  forgot-password/  reset-password/  verify-email/
 │   ├── settings/                    # layout Cài đặt: menu các mục (SETTINGS_SECTIONS), mỗi mục một route con
-│   └── settings-security/           # /settings/security: các khối đổi mật khẩu, (sau) phiên, Google, passkey
+│   └── settings-security/           # /settings/security: các khối đổi mật khẩu, phiên, (sau) Google, passkey
 └── app/router.tsx                   # thay coming-soon ở /login, /register; thêm route guard
 ```
 
@@ -678,3 +680,4 @@ UI tuân theo [design system](../design/DESIGN.md): dùng component trong `share
 | 02/12/2026 | AUTH-01 (một phần): chốt Better Auth + session cookie thay JWT (theo code đã chạy); chốt phương án chặt cho liên kết Google (`@gmail.com` hoặc `hd`), thêm vào mục 12 và sửa mục 4.3; chốt mật khẩu tối thiểu 12 ký tự; chốt Argon2id kèm ngưỡng đo trên VPS, không cho làm bài trước khi xác minh email, Google One Tap để sau |
 | 02/12/2026 | AUTH-18: đổi mật khẩu (mục 7.4, dòng `/change-password` ở bảng 3.3); cấu trúc web: `pages/settings`, `pages/settings-security`, `features/change-password`, `widgets/app-shell` |
 | 02/12/2026 | AUTH-31, 32: đăng nhập Google; bỏ `trustedProviders` khỏi mục 2.3 (làm Better Auth bỏ qua `email_verified`), thêm `validateUserInfo` và cách thực thi ở mục 4.3; `encryptOAuthTokens`; biến `VITE_GOOGLE_ENABLED` |
+| 03/12/2026 | AUTH-06, AUTH-19: middleware phiên thật ở mục 2.2; `session.freshAge: 0` (mục 2.3) để danh sách phiên luôn xem được, kiểm tra fresh do `requireFreshSession` (10 phút); mục 9 thêm `features/sessions` |
