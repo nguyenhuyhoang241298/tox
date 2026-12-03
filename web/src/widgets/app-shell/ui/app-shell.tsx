@@ -39,6 +39,7 @@ const SETTINGS_ITEM: NavItem = {
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const { user } = useSession()
+  const chatShown = Boolean(user?.aiChatEnabled)
   return (
     <SidebarProvider>
       <Sidebar collapsible="icon">
@@ -78,10 +79,19 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
         </header>
         <PasskeyNudge />
-        {children}
+        {/* chừa chỗ cho bong bóng chat (size-14 + lề) để nội dung cuộn qua khỏi nút */}
+        <div
+          className={
+            chatShown
+              ? 'pb-[calc(5rem+env(safe-area-inset-bottom))]'
+              : undefined
+          }
+        >
+          {children}
+        </div>
       </SidebarInset>
       {/* key theo user: đổi tài khoản thì khung chat và hội thoại cũ không còn */}
-      {user?.aiChatEnabled && <AiChatWidget key={user.id} />}
+      {user && chatShown && <AiChatWidget key={user.id} />}
     </SidebarProvider>
   )
 }

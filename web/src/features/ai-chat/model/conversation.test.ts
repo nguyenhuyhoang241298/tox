@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { AI_CHAT_MAX_ASSISTANT_CHARS } from './messages'
 import { toApiHistory, type ChatMessage } from './conversation'
 
 let n = 0
@@ -29,6 +30,11 @@ describe('toApiHistory', () => {
       { role: 'assistant', content: 'b' },
       { role: 'user', content: 'c' },
     ])
+  })
+
+  it('clips long assistant answers to the backend limit', () => {
+    const history = toApiHistory([user('a'), ai('x'.repeat(9000))], 'c')
+    expect(history[1]?.content).toHaveLength(AI_CHAT_MAX_ASSISTANT_CHARS)
   })
 
   it('drops pairs whose assistant is error, refused or empty-stopped; keeps stopped with text', () => {

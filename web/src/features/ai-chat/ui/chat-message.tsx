@@ -66,7 +66,11 @@ export function ChatMessage({
           </span>
         ) : (
           message.content !== '' && (
-            <Markdown components={MARKDOWN_COMPONENTS}>
+            <Markdown
+              components={MARKDOWN_COMPONENTS}
+              disallowedElements={['img']}
+              unwrapDisallowed
+            >
               {message.content}
             </Markdown>
           )

@@ -8,6 +8,7 @@ import {
   CardTitle,
   Switch,
 } from '@/shared/ui'
+import { AI_CHAT_COPY } from '../model/messages'
 import { useSetAiChatEnabled } from '../model/use-set-ai-chat-enabled'
 
 const SAVE_FAILED_MESSAGE = 'Không lưu được cài đặt. Vui lòng thử lại.'
@@ -21,16 +22,16 @@ export function AiChatToggleCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Bong bóng chat AI</CardTitle>
+        <CardTitle>{AI_CHAT_COPY.settings.cardTitle}</CardTitle>
         <CardDescription>
-          Hiện nút trợ lý AI ở góc dưới bên phải màn hình.
+          {AI_CHAT_COPY.settings.cardDescription}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <NoticeAlert notice={notice} reauthRedirectTo="/settings/ai" />
         <div className="flex items-center gap-3">
           <Switch
-            aria-label="Hiện bong bóng chat AI"
+            aria-label={AI_CHAT_COPY.settings.switchLabel}
             checked={user?.aiChatEnabled ?? true}
             disabled={setEnabled.isPending}
             onCheckedChange={(checked) =>
@@ -41,7 +42,9 @@ export function AiChatToggleCard() {
             }
           />
           {setEnabled.isPending && (
-            <span className="text-label text-muted-foreground">Đang lưu…</span>
+            <span className="text-label text-muted-foreground">
+              {AI_CHAT_COPY.settings.saving}
+            </span>
           )}
         </div>
       </CardContent>

@@ -116,6 +116,24 @@ describe('useAiChat', () => {
     expect(result.current.messages).toHaveLength(2)
   })
 
+  it('clips a long answer in the history so the next send succeeds', async () => {
+    fetchMock.mockImplementation(async () =>
+      sseResponse(okEvents('x'.repeat(9000))),
+    )
+    const { result } = renderHook(() => useAiChat(), { wrapper })
+    act(() => result.current.send('a'))
+    await waitFor(() => expect(lastMessage(result).status).toBe('done'))
+    act(() => result.current.send('b'))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(result.current.isPending).toBe(false))
+    const body = JSON.parse(fetchMock.mock.calls[1]![1].body as string)
+    const assistant = body.messages.find(
+      (m: { role: string }) => m.role === 'assistant',
+    )
+    expect(assistant.content.length).toBeLessThanOrEqual(8000)
+    expect(lastMessage(result).status).toBe('done')
+  })
+
   it('marks refusal', async () => {
     fetchMock.mockImplementation(async () =>
       sseResponse([

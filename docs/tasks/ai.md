@@ -38,10 +38,11 @@ Ký hiệu phần: **BE** backend, **FE** web, **Docs** tài liệu.
   - Xong (nhánh feat/ai-01-chat-ai).
   - Xong khi: tắt công tắc thì bong bóng biến mất ở mọi trang.
 - [x] **AI-08** (Docs) Tài liệu task, kiến trúc, README; chạy kiểm tra toàn bộ.
-  - Xong (nhánh feat/ai-01-chat-ai). Backend và web đều xanh (xem báo cáo của task).
+  - Xong (nhánh feat/ai-01-chat-ai). Backend: Biome sạch, 326 test pass (2 skipped), build OK. Web: lint, arch, check:tokens, typecheck sạch; 485 test pass.
 
 ## Việc phụ thuộc / còn lại
 
+- **Trước khi merge:** thêm `ANTHROPIC_API_KEY` vào `/srv/tox/backend.env` trên VPS. Push lên `main` tự deploy; thiếu key thì backend không khởi động và mọi API ngừng (xem `deploy/README.md`, mục "Trợ lý AI").
 - Trang chính sách quyền riêng tư (khi làm) cần thêm đoạn về chat AI: nội dung câu hỏi được gửi tới Anthropic để trả lời.
 - Trang thi thử sau này phải ẩn bong bóng chat khi người dùng đang làm bài.
 - Bộ đọc thông báo (announcer) đang đọc markdown thô của câu trả lời; cải thiện sau (nhỏ).

@@ -7,6 +7,7 @@ const apiError = (status: number) =>
 
 describe('toAiChatErrorMessage', () => {
   it.each([
+    [400, AI_CHAT_COPY.errors.tooLong],
     [401, AI_CHAT_COPY.errors.unauthorized],
     [429, AI_CHAT_COPY.errors.rateLimited],
     [503, AI_CHAT_COPY.errors.unavailable],

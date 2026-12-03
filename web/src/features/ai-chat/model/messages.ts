@@ -1,6 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk'
 
 export const AI_CHAT_MAX_USER_CHARS = 2000
+/** Phản chiếu giới hạn backend (`aiChatModel.ts`): tin AI dài hơn bị cắt trước khi gửi lại làm lịch sử. */
+export const AI_CHAT_MAX_ASSISTANT_CHARS = 8000
 
 export const AI_CHAT_COPY = {
   openLabel: 'Mở trợ lý AI',
@@ -31,6 +33,8 @@ export const AI_CHAT_COPY = {
     unauthorized: 'Phiên đăng nhập đã hết, hãy đăng nhập lại.',
     rateLimited: 'Bạn đã gửi quá nhiều tin nhắn, hãy thử lại sau ít phút.',
     unavailable: 'Trợ lý AI tạm thời chưa sẵn sàng.',
+    tooLong:
+      'Cuộc trò chuyện quá dài. Hãy bấm Cuộc trò chuyện mới để bắt đầu lại.',
     generic: 'Không kết nối được trợ lý AI, thử lại sau.',
   },
   settings: {
@@ -46,6 +50,7 @@ export const AI_CHAT_COPY = {
 export function toAiChatErrorMessage(error: unknown): string {
   const { errors } = AI_CHAT_COPY
   if (error instanceof Anthropic.APIError) {
+    if (error.status === 400) return errors.tooLong
     if (error.status === 401) return errors.unauthorized
     if (error.status === 429) return errors.rateLimited
     if (error.status === 503) return errors.unavailable

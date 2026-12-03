@@ -188,6 +188,14 @@ test('assistant markdown renders; raw HTML shows as text; links open in a new ta
   expect(link).toHaveAttribute('rel', 'noopener noreferrer')
 })
 
+test('markdown images are not rendered (no external loads)', () => {
+  mockChat([user('q'), assistant('Xem ![ảnh](https://evil.example/p.png) nhé')])
+  const { container } = render(<AiChatWidget />)
+  fireEvent.click(screen.getByRole('button', { name: AI_CHAT_COPY.openLabel }))
+  expect(container.ownerDocument.querySelector('img')).toBeNull()
+  expect(screen.getByText('Xem nhé')).toBeInTheDocument()
+})
+
 test('user messages render as plain text', () => {
   mockChat([user('**không đậm**'), assistant('ok')])
   openPanel()

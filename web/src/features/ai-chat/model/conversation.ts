@@ -1,4 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk'
+import { AI_CHAT_MAX_ASSISTANT_CHARS } from './messages'
 
 export type ChatMessage = {
   id: string
@@ -29,7 +30,10 @@ export function toApiHistory(
     ) {
       history.push(
         { role: 'user', content: user.content },
-        { role: 'assistant', content: assistant.content },
+        {
+          role: 'assistant',
+          content: assistant.content.slice(0, AI_CHAT_MAX_ASSISTANT_CHARS),
+        },
       )
     }
   }

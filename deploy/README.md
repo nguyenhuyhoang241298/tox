@@ -178,6 +178,9 @@ xóa biến repo rồi build lại web, sau đó xóa hai dòng trong `backend.e
 
 Chat AI gọi Anthropic API từ backend (AI-01).
 
+**Làm trước khi merge nhánh này vào `main`:** thêm `ANTHROPIC_API_KEY` vào `/srv/tox/backend.env` trên VPS (bước 1
+bên dưới). Push lên `main` tự động deploy; thiếu key thì backend không khởi động và toàn bộ API ngừng hoạt động.
+
 1. Anthropic Console → API keys → tạo key riêng cho TOX, đặt vào `ANTHROPIC_API_KEY` trong `/srv/tox/backend.env`,
    rồi `docker compose up -d backend`. Thiếu key thì backend không khởi động.
 2. **Đặt hạn mức chi tiêu hằng tháng trong Anthropic Console** (Settings → Limits, ví dụ $20/tháng). Code không có
