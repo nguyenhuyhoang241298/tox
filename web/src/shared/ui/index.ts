@@ -60,6 +60,7 @@ export {
 } from './sidebar'
 export { Skeleton } from './skeleton'
 export { StatusPanel } from './status-panel'
+export { Switch } from './switch'
 export {
   Tooltip,
   TooltipContent,

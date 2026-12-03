@@ -5,6 +5,7 @@ import { LoginPage } from '@/pages/login'
 import { RegisterPage } from '@/pages/register'
 import { ResetPasswordPage } from '@/pages/reset-password'
 import { SETTINGS_SECTIONS, SettingsLayout } from '@/pages/settings'
+import { AiSettingsPage } from '@/pages/settings-ai'
 import { SecuritySettingsPage } from '@/pages/settings-security'
 import { VerifyEmailPage } from '@/pages/verify-email'
 import { ROUTES } from '@/shared/config'
@@ -93,6 +94,7 @@ export const routes: RouteObject[] = [
             element: <Navigate to={SETTINGS_SECTIONS[0].path} replace />,
           },
           { path: 'security', element: <SecuritySettingsPage /> },
+          { path: 'ai', element: <AiSettingsPage /> },
         ],
       },
     ],

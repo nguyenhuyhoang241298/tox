@@ -63,3 +63,14 @@ test('signed-in users see the change password block inside the app shell', async
     screen.getByRole('button', { name: 'Mở/đóng thanh bên' }),
   ).toBeInTheDocument()
 })
+
+test('/settings/ai shows the AI assistant section and the menu lists it', async () => {
+  mockSession(true)
+  renderAt('/settings/ai')
+  expect(
+    await screen.findByRole('heading', { level: 2, name: 'Trợ lý AI' }),
+  ).toBeInTheDocument()
+  expect(
+    screen.getAllByRole('link', { name: /Trợ lý AI/ }).length,
+  ).toBeGreaterThan(0)
+})
