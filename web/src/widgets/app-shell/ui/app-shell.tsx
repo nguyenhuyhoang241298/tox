@@ -1,8 +1,9 @@
 import { LogOut, Settings } from 'lucide-react'
-import { type ReactNode, useRef } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useSession, useSignOut } from '@/entities/session'
 import { ROUTES } from '@/shared/config'
+import { useInFlightGuard } from '@/shared/lib'
 import {
   Logo,
   Sidebar,
@@ -122,20 +123,16 @@ function NavMenuItem({ item }: { item: NavItem }) {
 function UserBlock() {
   const { user, refetch } = useSession()
   const signOut = useSignOut()
-  // `isPending` của TanStack Query cập nhật sau một nhịp: lần bấm thứ hai ngay sau lần đầu vẫn thấy nút mở.
-  // Ref chặn lần gửi thứ hai trong lúc nút chưa kịp khóa.
-  const sending = useRef(false)
+  const guard = useInFlightGuard()
 
   async function onSignOut() {
-    if (sending.current) return
-    sending.current = true
+    const sending = guard('sign-out', () => signOut.mutateAsync())
+    if (!sending) return
     try {
-      await signOut.mutateAsync()
+      await sending
     } catch {
       // Lỗi mạng: vẫn đăng nhập, người dùng bấm lại được (nút mở khóa khi mutation kết thúc)
       return
-    } finally {
-      sending.current = false
     }
     // Better Auth tự cập nhật session sau signOut; refetch để chắc chắn giao diện chuyển sang khách
     await refetch()

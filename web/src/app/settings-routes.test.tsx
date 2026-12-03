@@ -15,6 +15,7 @@ vi.mock('@/shared/api', () => ({
 function mockSession(signedIn: boolean) {
   vi.mocked(useSession).mockReturnValue({
     user: signedIn ? { id: '1', name: 'Lan', email: 'lan@example.vn' } : null,
+    sessionId: null,
     isPending: false,
     refetch: vi.fn(),
   })

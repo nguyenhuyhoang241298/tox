@@ -83,6 +83,11 @@ export const auth = betterAuth({
 		accountLinking: { enabled: true, requireLocalEmailVerified: true, allowDifferentEmails: false },
 	},
 	user: { validateUserInfo },
+	// freshAge: 0 tắt kiểm tra "phiên vừa đăng nhập" của Better Auth để /list-sessions luôn dùng được (AUTH-19).
+	// Thao tác nhạy cảm tự kiểm tra bằng requireFreshSession / isSessionFresh (common/middleware/requireSession.ts).
+	// Hệ quả: /unlink-account của Better Auth không còn đòi phiên fresh, AUTH-33 phải tự chặn.
+	// expiresIn (7 ngày) và updateAge (1 ngày) giữ mặc định.
+	session: { freshAge: 0 },
 	// Lỗi OAuth trước khi có state (không có errorCallbackURL) cũng về trang đăng nhập của web
 	onAPIError: { errorURL: `${env.CORS_ORIGIN}/login` },
 	// Chỉ token đặt lại mật khẩu được băm khi lưu; token xác minh email là JWT nên giữ nguyên
@@ -108,6 +113,9 @@ export const auth = betterAuth({
 			// Thay mặc định 3 lần/10 giây của Better Auth; chặn theo user (nhập sai mật khẩu hiện tại) ở hooks.ts
 			"/change-password": { window: 900, max: 10 },
 			"/sign-in/social": { window: 60, max: 20 },
+			// Thay mặc định của Better Auth: người dùng có thể đăng xuất vài thiết bị liên tiếp trong trang Bảo mật
+			"/revoke-session": { window: 60, max: 30 },
+			"/revoke-other-sessions": { window: 60, max: 30 },
 		},
 	},
 	hooks: { before: authBeforeHook, after: authAfterHook },

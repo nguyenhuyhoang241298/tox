@@ -1,4 +1,5 @@
 import { ChangePasswordCard } from '@/features/change-password'
+import { SessionsCard } from '@/features/sessions'
 
 /**
  * Cài đặt › Bảo mật. Mỗi khối là một card của feature riêng; khối mới (phiên đăng nhập, liên kết Google, passkey)
@@ -17,6 +18,7 @@ export function SecuritySettingsPage() {
       </header>
       <div className="flex flex-col gap-6">
         <ChangePasswordCard />
+        <SessionsCard />
       </div>
     </section>
   )

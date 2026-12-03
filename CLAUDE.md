@@ -15,10 +15,13 @@
   `CaptchaField`, `captchaHeaders`, `toCaptchaErrorMessage`, `CAPTCHA_PENDING_LABEL`, `FormAlert variant="success"`,
   `GoogleSignInButton` + `toGoogleErrorMessage` (`features/google-sign-in`; `SignInForm`/`SignUpForm` nhận `aboveForm`),
   shadcn `Sidebar` (+ `Sheet`, `Tooltip`, `Separator`, `Skeleton`; add more with `pnpm dlx shadcn@latest add`, never
-  overwrite `button`/`input`), `useIsMobile`, `AppShell` (`widgets/app-shell`, menu in `MAIN_NAV`), settings sections
+  overwrite `button`/`input`), `useIsMobile`, `useInFlightGuard` (chặn gửi hai lần theo key), `AppShell` (`widgets/app-shell`, menu in `MAIN_NAV`), settings sections
   (`SETTINGS_SECTIONS` in `pages/settings`: new section = entry + page + child route); test helpers in
   `shared/lib/testing` (`captchaFormContract`, `turnstileMock`). Check `shared/` before writing
   something new.
+- Backend: API cần đăng nhập dùng `requireSession` / `requireFreshSession` (10 phút) / `isSessionFresh` ở
+  `backend/src/common/middleware/requireSession.ts`. Better Auth đặt `freshAge: 0`, nên endpoint nhạy cảm có sẵn của
+  Better Auth phải tự kiểm tra fresh trong before hook (`/unlink-account` đã có; `/delete-user` nếu bật).
 - Every API call goes through a TanStack Query `useMutation`/`useQuery`; never call `authClient`
   or `fetch` from a click handler with ad-hoc `useState` loading flags. Disable the triggering
   button while the call is in flight so a double click or a second Enter cannot send it twice:
