@@ -19,6 +19,7 @@ vi.mock('@/widgets/app-shell', () => ({
 function mockSession(user: { name: string } | null, isPending = false) {
   vi.mocked(useSession).mockReturnValue({
     user: user ? { id: '1', email: 'a@b.vn', ...user } : null,
+    sessionId: null,
     isPending,
     refetch: vi.fn(),
   })

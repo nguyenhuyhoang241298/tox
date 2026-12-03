@@ -6,6 +6,8 @@ export type SessionUser = { id: string; name: string; email: string }
 
 export function useSession(): {
   user: SessionUser | null
+  /** Id của phiên đang dùng (để đánh dấu "Thiết bị này" trong danh sách phiên). */
+  sessionId: string | null
   isPending: boolean
   refetch: () => Promise<void>
 } {
@@ -13,6 +15,7 @@ export function useSession(): {
   const user = data?.user
   return {
     user: user ? { id: user.id, name: user.name, email: user.email } : null,
+    sessionId: data?.session.id ?? null,
     isPending,
     refetch: async () => {
       await refetch()

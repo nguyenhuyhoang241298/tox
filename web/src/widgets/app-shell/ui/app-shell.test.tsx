@@ -25,6 +25,7 @@ beforeEach(() => {
   vi.mocked(useIsMobile).mockReturnValue(false)
   vi.mocked(useSession).mockReturnValue({
     user: { id: '1', name: 'Lan', email: 'lan@example.vn' },
+    sessionId: 'session-1',
     isPending: false,
     refetch,
   })
