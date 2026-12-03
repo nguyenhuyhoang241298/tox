@@ -27,7 +27,7 @@ describe("thư đặt lại mật khẩu", () => {
 
 	it("có câu bỏ qua nếu không yêu cầu", async () => {
 		const m = await resetPasswordMessage({ email: "an@example.com", name: "An" }, resetUrl);
-		expect(m.text).toContain("mật khẩu của bạn không thay đổi");
+		expect(m.text).toContain("tài khoản của bạn không thay đổi");
 	});
 });
 

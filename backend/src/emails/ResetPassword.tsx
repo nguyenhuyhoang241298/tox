@@ -9,10 +9,10 @@ interface ResetPasswordProps {
 
 export function ResetPassword({ name, url }: ResetPasswordProps) {
 	return (
-		<Layout preview="Đặt mật khẩu mới cho tài khoản TOX của bạn">
+		<Layout preview="Đặt mật khẩu cho tài khoản TOX của bạn">
 			<Text style={textStyle}>Chào {greetingName(name)},</Text>
 			<Text style={textStyle}>
-				Bấm vào nút dưới đây để đặt mật khẩu mới cho tài khoản TOX của bạn (hiệu lực trong 30 phút):
+				Bấm vào nút dưới đây để đặt mật khẩu cho tài khoản TOX của bạn (hiệu lực trong 30 phút):
 			</Text>
 			<Button
 				href={url}
@@ -25,7 +25,7 @@ export function ResetPassword({ name, url }: ResetPasswordProps) {
 					padding: "12px 20px",
 				}}
 			>
-				Đặt mật khẩu mới
+				Đặt mật khẩu
 			</Button>
 			<Text style={{ ...textStyle, margin: "24px 0 8px" }}>Nếu nút không bấm được, mở liên kết này:</Text>
 			<Text style={{ ...textStyle, wordBreak: "break-all" }}>
@@ -34,7 +34,7 @@ export function ResetPassword({ name, url }: ResetPasswordProps) {
 				</Link>
 			</Text>
 			<Text style={{ ...textStyle, color: colors.mutedForeground, margin: 0 }}>
-				Nếu bạn không yêu cầu, hãy bỏ qua email này, mật khẩu của bạn không thay đổi.
+				Nếu bạn không yêu cầu, hãy bỏ qua email này, tài khoản của bạn không thay đổi.
 			</Text>
 		</Layout>
 	);
