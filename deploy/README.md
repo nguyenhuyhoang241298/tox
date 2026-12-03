@@ -147,6 +147,94 @@ Cloudflare lỗi hoặc không kết nối được thì server từ chối (fai
 
 Đổi secret: Turnstile → widget → Rotate secret key, sửa `backend.env`, `docker compose up -d backend`.
 
+## Đăng nhập Google (Google Cloud Console, AUTH-30)
+
+Làm tay một lần trên <https://console.cloud.google.com>, trước khi merge AUTH-31 (backend bật
+`socialProviders.google`). Giao diện mới gom mọi thứ vào mục **Google Auth Platform** (menu ☰ → APIs & Services →
+OAuth consent screen cũng dẫn tới đó). Thiết kế: [docs/architecture/auth.md mục 4](../docs/architecture/auth.md#4-đăng-nhập-bằng-google).
+
+### Giá trị cần nhập
+
+| Môi trường | Authorized JavaScript origins | Authorized redirect URIs |
+| --- | --- | --- |
+| Production | `https://tox.io.vn` | `https://tox.io.vn/api/v1/auth/callback/google` |
+| Local | `http://localhost:5173` | `http://localhost:8080/api/v1/auth/callback/google` |
+| Staging | Chưa có môi trường staging. Khi có, tạo client riêng theo bước 4 với domain của staging |
+
+Redirect URI dựng từ `BETTER_AUTH_URL` + `/api/v1/auth/callback/google`, phải khớp **từng ký tự** (giao thức, cổng,
+không có `/` ở cuối); sai một ký tự là Google báo `redirect_uri_mismatch`. Không dùng `api.tox.io.vn` hay
+`www.tox.io.vn`: cookie phiên phải đặt trên `tox.io.vn`.
+
+### Các bước
+
+1. **Tạo project.** Thanh trên cùng → chọn project → New project. Tên `TOX`, Organization để "No organization"
+   (hoặc tổ chức của bạn nếu có). Đợi tạo xong rồi chọn project `TOX` ở thanh trên cùng; mọi bước sau làm trong
+   project này.
+2. **Mở Google Auth Platform** (menu ☰ → Google Auth Platform, hoặc tìm "Google Auth Platform") → Get started:
+   - App information: App name `TOX`, User support email: email của bạn (người dùng thấy email này khi bấm vào
+     tên app).
+   - Audience: **External** (mọi tài khoản Google đều đăng nhập được; Internal chỉ dành cho Google Workspace).
+   - Contact information: email nhận thông báo từ Google về project.
+   - Đồng ý chính sách dữ liệu người dùng → Create.
+3. **Branding** (menu trái → Branding):
+   - Application home page: `https://tox.io.vn`
+   - Application privacy policy link: `https://tox.io.vn/privacy`
+   - Application terms of service link: `https://tox.io.vn/terms`
+   - Authorized domains → Add domain: `tox.io.vn`
+   - App logo: **để trống**. Tải logo lên là app phải qua bước Google xác minh thương hiệu (vài ngày, cần chứng minh
+     sở hữu domain qua Google Search Console và trang privacy có nội dung thật). Thêm logo sau ở AUTH-50 hoặc khi
+     trang `/privacy` đã có nội dung.
+   - Save.
+4. **Tạo OAuth client** (menu trái → Clients → Create client). Tạo **hai client** để secret production không bao giờ
+   nằm trên máy dev:
+
+   | Trường | Client 1 | Client 2 |
+   | --- | --- | --- |
+   | Application type | Web application | Web application |
+   | Name | `TOX Web (production)` | `TOX Web (local)` |
+   | Authorized JavaScript origins | `https://tox.io.vn` | `http://localhost:5173` |
+   | Authorized redirect URIs | `https://tox.io.vn/api/v1/auth/callback/google` | `http://localhost:8080/api/v1/auth/callback/google` |
+
+   Bấm Create. Hộp thoại hiện **Client ID** và **Client secret**: bấm Download JSON hoặc chép ngay, vì Google chỉ cho
+   xem secret lúc tạo (mất thì phải thêm secret mới, xem "Đổi secret"). Lưu vào trình quản lý mật khẩu, không gửi qua
+   chat, không commit.
+
+   Đổi origin/redirect URI có thể mất 5 phút tới vài giờ mới có hiệu lực.
+5. **Data Access** (menu trái → Data Access → Add or remove scopes): chọn đúng ba scope `openid`,
+   `.../auth/userinfo.email`, `.../auth/userinfo.profile` → Update → Save. Đây là scope không nhạy cảm nên không cần
+   Google duyệt. **Không** thêm scope Gmail, Drive hay scope nào khác: thêm scope nhạy cảm là phải qua thẩm định của
+   Google và màn hình đồng ý hiện cảnh báo "Google chưa xác minh ứng dụng này".
+6. **Audience** (menu trái → Audience):
+   - Trong lúc làm AUTH-31 (app đang ở **Testing**): Test users → Add users, thêm các tài khoản Google dùng để thử.
+     Ở chế độ Testing chỉ test user đăng nhập được (tối đa 100).
+   - Khi AUTH-31 đã chạy đúng ở production: Publishing status → **Publish app** → Confirm. Trạng thái chuyển thành
+     **In production**. Vì chỉ dùng scope không nhạy cảm và không có logo nên không phải chờ Google duyệt; mọi tài
+     khoản Google đăng nhập được ngay.
+7. **Đặt khóa vào cấu hình:**
+   - Production: thêm vào `/srv/tox/backend.env` (mẫu: `backend.env.example`) rồi `docker compose up -d backend`:
+     ```
+     GOOGLE_CLIENT_ID=<client-id-cua-TOX-Web-production>.apps.googleusercontent.com
+     GOOGLE_CLIENT_SECRET=<secret-cua-TOX-Web-production>
+     ```
+   - Local: hai biến trên lấy từ client `TOX Web (local)`, đặt trong `backend/.env`.
+   - Client ID không phải bí mật (nằm trong URL chuyển hướng), nhưng client secret là bí mật như mật khẩu DB.
+
+### Kiểm tra (sau khi AUTH-31 deploy)
+
+- Mở `https://tox.io.vn/login` → "Tiếp tục với Google": màn hình Google ghi "đăng nhập vào **tox.io.vn**" hoặc
+  "**TOX**", chỉ xin tên, email, ảnh đại diện. Đăng nhập xong quay về TOX và đã có phiên.
+- Thử bằng một tài khoản Google **không** nằm trong Test users: được thì app đã In production; bị
+  `403 access_denied` thì app vẫn đang Testing (quay lại bước 6).
+- Lỗi `redirect_uri_mismatch`: trang lỗi của Google ghi redirect URI mà backend gửi lên; so với bảng trên và với
+  `BETTER_AUTH_URL` trong `compose.yaml`.
+- Lỗi `invalid_client`: sai Client ID/secret, hoặc dán client local vào production.
+
+### Đổi secret
+
+Clients → `TOX Web (production)` → Add secret → chép secret mới → sửa `GOOGLE_CLIENT_SECRET` trong `backend.env` →
+`docker compose up -d backend` → thử đăng nhập Google → quay lại client đó, Disable rồi Delete secret cũ. Làm ngay
+nếu nghi secret bị lộ.
+
 ## Còn thiếu
 
 - CSP (AUTH-51; khi thêm phải cho phép `https://challenges.cloudflare.com` ở `script-src` và `frame-src` cho Turnstile), backup DB định kỳ, giám sát.

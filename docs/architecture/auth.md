@@ -269,10 +269,12 @@ sequenceDiagram
 
 ### 4.2 Cấu hình Google Cloud Console
 
-1. Tạo project, cấu hình OAuth consent screen: tên "TOX", logo, link trang chủ, chính sách quyền riêng tư, điều khoản.
-2. Tạo OAuth client ID loại **Web application**.
-3. Authorized JavaScript origins: `https://tox.vn`, `http://localhost:5173`.
-4. Authorized redirect URIs: `https://tox.vn/api/v1/auth/callback/google`, `http://localhost:8080/api/v1/auth/callback/google`.
+Từng bước thao tác: [deploy/README.md mục "Đăng nhập Google"](../../deploy/README.md#đăng-nhập-google-google-cloud-console-auth-30). Tóm tắt:
+
+1. Tạo project, cấu hình consent screen (Branding): tên "TOX", link trang chủ, chính sách quyền riêng tư, điều khoản, authorized domain `tox.io.vn`. Chưa tải logo (logo buộc phải qua xác minh thương hiệu).
+2. Tạo OAuth client loại **Web application**, mỗi môi trường một client (`TOX Web (production)`, `TOX Web (local)`; staging thêm client riêng khi có).
+3. Authorized JavaScript origins: `https://tox.io.vn`, `http://localhost:5173`.
+4. Authorized redirect URIs: `https://tox.io.vn/api/v1/auth/callback/google`, `http://localhost:8080/api/v1/auth/callback/google`.
 5. Chỉ xin scope `openid email profile` (không cần Google duyệt). Không xin scope Gmail/Drive.
 6. Chuyển app sang **In production**. Ở chế độ Testing chỉ test user đăng nhập được.
 
