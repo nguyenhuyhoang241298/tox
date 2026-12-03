@@ -51,7 +51,7 @@ Khi có app mobile hoặc bên thứ ba gọi API, bật thêm plugin `bearer`/`
 | CAPTCHA | Cloudflare Turnstile | Gói free không giới hạn lượt; thường không bắt giải ảnh; không cần chuyển DNS sang Cloudflare. reCAPTCHA chỉ miễn phí 10.000 lượt/tháng, dễ vượt vào mùa thi. |
 | Email | Resend + React Email | API gọn. Gói free 3.000 email/tháng, tối đa 100/ngày: khi lượng đăng ký tăng thì lên gói trả phí hoặc chuyển Amazon SES. |
 | Google | Redirect flow phía server (Authorization Code + PKCE) | Server giữ client secret, có sẵn trong Better Auth. Google One Tap để sau (đã chốt, AUTH-50). |
-| Passkey | `@better-auth/passkey` (SimpleWebAuthn v13 (bản plugin kéo vào), cần Node ≥ 22; repo đang dùng Node 24) | |
+| Passkey | `@better-auth/passkey` (chạy trên SimpleWebAuthn, cần Node ≥ 22; repo đang dùng Node 24) | SimpleWebAuthn là v13 (bản plugin kéo vào), không phải v14 như thiết kế ban đầu |
 | Độ dài mật khẩu tối thiểu | **12 ký tự** (đã chốt, AUTH-01) | NIST SP 800-63B-4 yêu cầu 15 khi mật khẩu là yếu tố duy nhất. TOX chọn 12 để dễ dùng, bù lại bằng kiểm tra HIBP, thanh đo độ mạnh và khuyến khích passkey/Google. Nếu muốn theo đúng NIST thì đặt 15. |
 
 ## 2. Tổng quan hệ thống
@@ -374,7 +374,7 @@ Thời điểm gợi ý tạo passkey: ngay sau lần đăng nhập bằng mật
 
 ### 5.4 Kiểm thử
 
-Chrome DevTools có virtual authenticator (tab WebAuthn). E2E dùng Playwright 1.63 + CDP `WebAuthn.addVirtualAuthenticator` (AUTH-46): `pnpm e2e` trong `web/`, 5 kịch bản (tạo, đăng nhập bằng nút, autofill, đổi tên/xóa, phiên hết fresh). Dữ liệu mồi: `E2E_SEED=1 pnpm e2e:seed` (từ chối chạy nếu thiếu `E2E_SEED=1` hoặc `NODE_ENV=production`). CI có job `e2e` (postgres:16), chặn deploy khi lỗi. Chromium headless không có dropdown autofill nên kịch bản autofill chỉ kiểm tra mở `/login` là đăng nhập được.
+Chrome DevTools có virtual authenticator (tab WebAuthn). E2E dùng Playwright 1.63 + CDP `WebAuthn.addVirtualAuthenticator` (AUTH-46): `pnpm e2e` trong `web/`, 5 kịch bản (đăng nhập mật khẩu → lời mời → tạo passkey; đăng nhập bằng nút passkey; autofill; đổi tên → xóa → đăng nhập passkey báo lỗi chung; "Để sau" ở lời mời → tải lại không còn lời mời). Dữ liệu mồi: `E2E_SEED=1 pnpm e2e:seed` trong `backend/` (từ chối chạy nếu thiếu `E2E_SEED=1` hoặc `NODE_ENV=production`). CI có job `e2e` (postgres:16), chặn deploy khi lỗi. Chromium headless không có dropdown autofill nên kịch bản autofill chỉ kiểm tra mở `/login` là đăng nhập được.
 
 ## 6. Đăng ký bằng email + mật khẩu (có CAPTCHA)
 
