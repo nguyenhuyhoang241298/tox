@@ -95,6 +95,17 @@ describe("/link-social cần phiên fresh", () => {
 		expect(new URL(res.body.url).origin).toBe("https://accounts.google.com");
 	});
 
+	it("liên kết thẳng bằng idToken (không qua Google, không thư báo) bị từ chối", async () => {
+		const email = "la-link-idtoken@example.com";
+		const cookie = await signedInUser("203.0.113.116", email);
+
+		const res = await post(LINK, cookie, { provider: "google", idToken: { token: "x.y.z" } }, "203.0.113.116");
+
+		expect(res.status).toBe(400);
+		expect(res.body.code).toBe("ID_TOKEN_LINK_DISABLED");
+		expect(await accountIdOf(email, "google")).toBeUndefined();
+	});
+
 	it("chưa đăng nhập thì 401", async () => {
 		const res = await post(LINK, null, LINK_BODY, "203.0.113.103");
 		expect(res.status).toBe(401);

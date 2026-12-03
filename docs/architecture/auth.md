@@ -314,7 +314,8 @@ Quy tắc của TOX:
   `/list-accounts`, `/link-social` (`callbackURL` `/settings/security?linked=google`, `errorCallbackURL`
   `/settings/security`), `/unlink-account`. Khối ẩn khi `VITE_GOOGLE_ENABLED` khác `true`.
 - Before hook (`hooks.ts`) chặn **cả** `/link-social` và `/unlink-account` khi phiên tạo từ 10 phút trở lên: 403
-  `SESSION_NOT_FRESH`. Web hiện "Vì an toàn, hãy đăng nhập lại" với nút đăng xuất rồi về
+  `SESSION_NOT_FRESH`. `/link-social` kèm `idToken` (liên kết thẳng, không chuyển trang) bị từ chối, 400
+  `ID_TOKEN_LINK_DISABLED`, vì đường đó không có OAuth state nên không gửi được thư báo. Web hiện "Vì an toàn, hãy đăng nhập lại" với nút đăng xuất rồi về
   `/login?redirectTo=/settings/security`.
 - `/unlink-account` không cho hủy tài khoản `credential` (400 `CANNOT_UNLINK_PASSWORD`; chỉ xét tài khoản của chính
   user, `accountId` của người khác vẫn ra `ACCOUNT_NOT_FOUND`). Cách đăng nhập cuối cùng do Better Auth chặn

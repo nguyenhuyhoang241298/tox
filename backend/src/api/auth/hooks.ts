@@ -108,6 +108,17 @@ async function assertFreshSession(ctx: HookContext) {
 }
 
 /**
+ * Ngoài kiểm tra fresh: chỉ cho liên kết qua chuyển trang tới Google. Đường `idToken` của Better Auth gắn tài khoản ngay
+ * không qua OAuth state, nên không có thư báo "đã liên kết" (googleLinkNotice.ts); web không dùng đường này.
+ */
+async function beforeLinkSocial(ctx: HookContext) {
+	await assertFreshSession(ctx);
+	if ((ctx.body as { idToken?: unknown } | undefined)?.idToken !== undefined) {
+		throw new APIError("BAD_REQUEST", { code: "ID_TOKEN_LINK_DISABLED", message: "Liên kết qua Google" });
+	}
+}
+
+/**
  * Ngoài kiểm tra fresh: không cho hủy tài khoản `credential` (gỡ mật khẩu là tính năng khác). Chỉ xét tài khoản của
  * chính user, nên `accountId` của người khác vẫn ra `ACCOUNT_NOT_FOUND` của Better Auth (không lộ đó là mật khẩu).
  * Hủy cách đăng nhập cuối cùng do Better Auth chặn (`FAILED_TO_UNLINK_LAST_ACCOUNT`).
@@ -152,7 +163,7 @@ export const authBeforeHook = createAuthMiddleware(async (ctx) => {
 	if (ctx.method === "POST" && ctx.path === SIGN_IN_PATH) return beforeSignIn(ctx);
 	if (ctx.method === "POST" && ctx.path === CHANGE_PASSWORD_PATH) return beforeChangePassword(ctx);
 	if (ctx.path === SIGN_UP_PATH) return beforeSignUp(ctx);
-	if (ctx.method === "POST" && ctx.path === LINK_SOCIAL_PATH) return void (await assertFreshSession(ctx));
+	if (ctx.method === "POST" && ctx.path === LINK_SOCIAL_PATH) return beforeLinkSocial(ctx);
 	if (ctx.method === "POST" && ctx.path === UNLINK_ACCOUNT_PATH) return beforeUnlinkAccount(ctx);
 });
 

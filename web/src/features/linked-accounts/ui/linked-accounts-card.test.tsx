@@ -235,3 +235,20 @@ test('Google disabled: renders nothing', () => {
   expect(screen.queryByText('Tài khoản liên kết')).not.toBeInTheDocument()
   expect(list).not.toHaveBeenCalled()
 })
+
+test('two quick clicks on "Đăng nhập lại" sign out once', async () => {
+  list.mockResolvedValue(ok([credential]))
+  link.mockResolvedValue(fail(403, 'SESSION_NOT_FRESH'))
+  signOut.mockImplementation(never)
+  renderCard()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Liên kết' }))
+  const again = await screen.findByRole('button', { name: 'Đăng nhập lại' })
+  fireEvent.click(again)
+  fireEvent.click(again)
+
+  expect(
+    await screen.findByRole('button', { name: 'Đang đăng xuất…' }),
+  ).toBeDisabled()
+  expect(signOut).toHaveBeenCalledTimes(1)
+})

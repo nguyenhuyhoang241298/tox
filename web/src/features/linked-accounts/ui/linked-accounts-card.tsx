@@ -91,13 +91,16 @@ function LinkedAccountsCardContent() {
     }
   }
 
-  async function signInAgain() {
-    try {
-      await signOut.mutateAsync()
-    } catch {
-      // Đăng xuất lỗi thì vẫn sang /login: phiên cũ không dùng được cho thao tác này nữa
-    }
-    await navigate(REAUTH_URL, { replace: true })
+  function signInAgain() {
+    // guard chặn lần bấm thứ hai trước khi nút kịp render `disabled`
+    void guard('sign-out', async () => {
+      try {
+        await signOut.mutateAsync()
+      } catch {
+        // Đăng xuất lỗi thì vẫn sang /login: phiên cũ không dùng được cho thao tác này nữa
+      }
+      await navigate(REAUTH_URL, { replace: true })
+    })
   }
 
   const google = accounts.data?.google ?? null
@@ -119,9 +122,9 @@ function LinkedAccountsCardContent() {
                   variant="link"
                   className="h-auto p-0"
                   disabled={signOut.isPending}
-                  onClick={() => void signInAgain()}
+                  onClick={signInAgain}
                 >
-                  Đăng nhập lại
+                  {signOut.isPending ? 'Đang đăng xuất…' : 'Đăng nhập lại'}
                 </Button>
               ) : undefined
             }
