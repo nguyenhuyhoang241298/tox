@@ -12,4 +12,4 @@ Thư mục này chứa danh sách việc cần làm cho từng tính năng lớn
 
 | File | Tính năng | Trạng thái |
 | --- | --- | --- |
-| [auth.md](./auth.md) | Đăng ký, đăng nhập (email, Google, passkey), quên mật khẩu | Đang làm |
+| [auth.md](./auth.md) | Đăng ký, đăng nhập (email, Google, passkey), quên mật khẩu | Xong phần cốt lõi; còn nâng cấp làm sau |
