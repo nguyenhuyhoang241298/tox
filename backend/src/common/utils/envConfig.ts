@@ -74,6 +74,11 @@ export const envSchema = z
 		// dev/test mặc định là secret test luôn pass của Cloudflare
 		TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
 
+		// RP ID của WebAuthn (passkey): tên miền mà passkey gắn vào, production là tox.io.vn.
+		// Bắt buộc khi NODE_ENV=production; dev/test mặc định là hostname của CORS_ORIGIN.
+		// CẢNH BÁO: đổi giá trị này sau khi chạy thật thì mọi passkey đã tạo không dùng được nữa.
+		PASSKEY_RP_ID: emptyAsUnset(z.string().min(1).optional()),
+
 		// OAuth client của Google (AUTH-30). Có đủ cả hai thì bật đăng nhập Google, thiếu thì tắt.
 		// Chuỗi rỗng coi như chưa đặt (biến trống trong file env).
 		GOOGLE_CLIENT_ID: emptyAsUnset(z.string().min(1).optional()),
@@ -88,7 +93,7 @@ export const envSchema = z
 			});
 		}
 		if (e.NODE_ENV === "production") {
-			for (const key of ["RESEND_API_KEY", "MAIL_FROM", "TURNSTILE_SECRET_KEY"] as const) {
+			for (const key of ["RESEND_API_KEY", "MAIL_FROM", "TURNSTILE_SECRET_KEY", "PASSKEY_RP_ID"] as const) {
 				if (!e[key]) {
 					ctx.addIssue({
 						code: z.ZodIssueCode.custom,
@@ -99,13 +104,17 @@ export const envSchema = z
 			}
 		}
 	})
-	.transform((e) => ({
-		...e,
-		CORS_ORIGIN: e.CORS_ORIGIN ?? "http://localhost:5173",
-		MAIL_FROM: e.MAIL_FROM ?? "TOX <no-reply@localhost>",
-		TURNSTILE_SECRET_KEY: e.TURNSTILE_SECRET_KEY ?? TURNSTILE_TEST_SECRET_PASS,
-		googleEnabled: Boolean(e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET),
-	}));
+	.transform((e) => {
+		const corsOrigin = e.CORS_ORIGIN ?? "http://localhost:5173";
+		return {
+			...e,
+			CORS_ORIGIN: corsOrigin,
+			PASSKEY_RP_ID: e.PASSKEY_RP_ID ?? new URL(corsOrigin).hostname,
+			MAIL_FROM: e.MAIL_FROM ?? "TOX <no-reply@localhost>",
+			TURNSTILE_SECRET_KEY: e.TURNSTILE_SECRET_KEY ?? TURNSTILE_TEST_SECRET_PASS,
+			googleEnabled: Boolean(e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET),
+		};
+	});
 
 const parsedEnv = envSchema.safeParse(process.env);
 

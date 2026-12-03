@@ -13,6 +13,7 @@ const prod = {
 	RESEND_API_KEY: "re_test",
 	MAIL_FROM: "TOX <no-reply@mail.tox.io.vn>",
 	TURNSTILE_SECRET_KEY: "0x-secret",
+	PASSKEY_RP_ID: "tox.example",
 };
 
 function issuePaths(input: Record<string, unknown>) {
@@ -102,5 +103,27 @@ describe("envSchema Google", () => {
 	it("production không có Google vẫn khởi động được", () => {
 		expect(issuePaths(prod)).toEqual([]);
 		expect(envSchema.parse(prod).googleEnabled).toBe(false);
+	});
+});
+
+describe("envSchema PASSKEY_RP_ID", () => {
+	it("production thiếu PASSKEY_RP_ID thì lỗi đúng biến", () => {
+		const { PASSKEY_RP_ID: _id, ...noRpId } = prod;
+		expect(issuePaths(noRpId)).toContain("PASSKEY_RP_ID");
+		expect(issuePaths({ ...noRpId, PASSKEY_RP_ID: "tox.io.vn" })).toEqual([]);
+	});
+
+	it("ngoài production thiếu thì bằng hostname của CORS_ORIGIN", () => {
+		expect(envSchema.parse({ ...base, NODE_ENV: "development" }).PASSKEY_RP_ID).toBe("localhost");
+		expect(
+			envSchema.parse({ ...base, NODE_ENV: "development", CORS_ORIGIN: "https://app.tox.example:8443/" }).PASSKEY_RP_ID,
+		).toBe("app.tox.example");
+	});
+
+	it("có giá trị thì giữ nguyên", () => {
+		expect(envSchema.parse({ ...prod, PASSKEY_RP_ID: "tox.io.vn" }).PASSKEY_RP_ID).toBe("tox.io.vn");
+		expect(envSchema.parse({ ...base, NODE_ENV: "test", PASSKEY_RP_ID: "example.com" }).PASSKEY_RP_ID).toBe(
+			"example.com",
+		);
 	});
 });
