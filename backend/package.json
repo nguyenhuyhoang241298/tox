@@ -10,7 +10,7 @@
 	"main": "dist/index.js",
 	"private": true,
 	"scripts": {
-		"build": "tsc && tsup",
+		"build": "tsc && tsc -p scripts && tsup",
 		"dev": "node scripts/dev.mjs",
 		"start:dev": "node --import=tsx --watch src/index.ts",
 		"start:prod": "node dist/index.js",
