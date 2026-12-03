@@ -57,6 +57,11 @@ function openPanel() {
   fireEvent.click(screen.getByRole('button', { name: AI_CHAT_COPY.openLabel }))
 }
 
+// Tin nằm ngoài vùng đọc sr-only (vùng đó lặp lại tin hoàn tất cho trình đọc màn hình).
+const announcer = () => screen.getByTestId('ai-chat-announcer')
+const visible = (text: string) =>
+  screen.getAllByText(text).find((el) => !announcer().contains(el))!
+
 const box = () => screen.getByPlaceholderText(AI_CHAT_COPY.placeholder)
 
 test('opens the panel with greeting and three suggestions; a suggestion sends its text', () => {
@@ -135,7 +140,7 @@ test('shows a counter from 1800 characters and caps the input at 2000', () => {
 test('error message shows copy and Thử lại, which calls retry', () => {
   mockChat([user('hi'), assistant('', 'error', { error: 'Lỗi mạng.' })])
   openPanel()
-  expect(screen.getByText('Lỗi mạng.')).toBeInTheDocument()
+  expect(visible('Lỗi mạng.')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: AI_CHAT_COPY.retry }))
   expect(retry).toHaveBeenCalledTimes(1)
 })
@@ -199,12 +204,23 @@ test('message bubbles can wrap long words', () => {
   expect(bubble).toHaveClass('break-words', 'min-w-0')
 })
 
-test('the message area is a polite live region that is busy while streaming', () => {
+test('screen readers hear the AI message only once it completes', () => {
   mockChat([user('hi'), assistant('xin', 'streaming')], true)
+  const view = render(<AiChatWidget />)
+  fireEvent.click(screen.getByRole('button', { name: AI_CHAT_COPY.openLabel }))
+  expect(announcer()).toHaveAttribute('aria-live', 'polite')
+  expect(announcer()).toBeEmptyDOMElement()
+  // Không còn vùng live bao quanh tin đang stream
+  expect(screen.getByText('xin').closest('[aria-live]')).toBeNull()
+  mockChat([user('hi'), assistant('xin chào bạn', 'done')])
+  view.rerender(<AiChatWidget />)
+  expect(announcer()).toHaveTextContent('xin chào bạn')
+})
+
+test('the completion announcement includes the stopped note', () => {
+  mockChat([user('hi'), assistant('một nửa', 'stopped')])
   openPanel()
-  const live = screen.getByText('xin').closest('[aria-live]')
-  expect(live).toHaveAttribute('aria-live', 'polite')
-  expect(live).toHaveAttribute('aria-busy', 'true')
+  expect(announcer()).toHaveTextContent(`một nửa ${AI_CHAT_COPY.stopped}`)
 })
 
 test('Cuộc trò chuyện mới calls reset', () => {
@@ -229,14 +245,6 @@ test('Đóng closes the panel', () => {
     within(dialog).getByRole('button', { name: AI_CHAT_COPY.close }),
   )
   expect(screen.queryByRole('dialog')).toBeNull()
-})
-
-test('the conversation survives closing and reopening the panel', () => {
-  openPanel()
-  fireEvent.click(screen.getByRole('button', { name: AI_CHAT_COPY.close }))
-  fireEvent.click(screen.getByRole('button', { name: AI_CHAT_COPY.openLabel }))
-  expect(useAiChat).toHaveBeenCalled()
-  expect(vi.mocked(useAiChat).mock.calls.length).toBeGreaterThan(0)
 })
 
 test('mobile: the panel opens as a sheet dialog titled Trợ lý TOX', () => {

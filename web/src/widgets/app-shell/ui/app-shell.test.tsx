@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { useSession } from '@/entities/session'
 import { authClient } from '@/shared/api'
 import { useIsMobile } from '@/shared/lib'
+import { anthropicTextResponse } from '@/shared/lib/testing'
 import { AppShell } from './app-shell'
 
 vi.mock('@/entities/session', async (importOriginal) => ({
@@ -202,24 +203,41 @@ test('hides the AI chat bubble when aiChatEnabled is false', () => {
   expect(screen.queryByRole('button', { name: 'Mở trợ lý AI' })).toBeNull()
 })
 
-test('a different user gets a fresh chat panel', () => {
-  const client = new QueryClient()
-  const tree = () => (
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/']}>
-        <AppShell>
-          <main>nội dung trang</main>
-        </AppShell>
-      </MemoryRouter>
-    </QueryClientProvider>
+test('a different user does not see the previous user chat', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => anthropicTextResponse('Chào bạn!')),
   )
-  const view = render(tree())
-  fireEvent.click(screen.getByRole('button', { name: 'Mở trợ lý AI' }))
-  expect(screen.getByRole('dialog', { name: 'Trợ lý TOX' })).toBeInTheDocument()
-  mockUser('2', true)
-  view.rerender(tree())
-  expect(screen.queryByRole('dialog', { name: 'Trợ lý TOX' })).toBeNull()
-  expect(
-    screen.getByRole('button', { name: 'Mở trợ lý AI' }),
-  ).toBeInTheDocument()
+  try {
+    const client = new QueryClient()
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/']}>
+          <AppShell>
+            <main>nội dung trang</main>
+          </AppShell>
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const view = render(tree())
+    fireEvent.click(screen.getByRole('button', { name: 'Mở trợ lý AI' }))
+    const box = screen.getByPlaceholderText('Hỏi về tiếng Anh hoặc TOEIC…')
+    fireEvent.change(box, { target: { value: 'bí mật của Lan' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('ai-chat-announcer')).toHaveTextContent(
+        'Chào bạn!',
+      ),
+    )
+    expect(screen.getByText('bí mật của Lan')).toBeInTheDocument()
+
+    mockUser('2', true)
+    view.rerender(tree())
+    fireEvent.click(screen.getByRole('button', { name: 'Mở trợ lý AI' }))
+    expect(screen.queryByText('bí mật của Lan')).toBeNull()
+    expect(screen.queryByText('Chào bạn!')).toBeNull()
+    expect(screen.getByTestId('ai-chat-announcer')).toBeEmptyDOMElement()
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

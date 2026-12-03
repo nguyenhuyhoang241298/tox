@@ -77,7 +77,7 @@ export function ChatMessage({
         )}
         {message.status === 'error' && (
           <div className="mt-2 flex flex-col items-start gap-2">
-            <p role="alert" className="text-danger text-label">
+            <p className="text-danger text-label">
               {message.error ?? AI_CHAT_COPY.errors.generic}
             </p>
             {canRetry && (

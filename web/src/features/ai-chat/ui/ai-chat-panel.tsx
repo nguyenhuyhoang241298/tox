@@ -8,6 +8,7 @@ import {
 import { AI_CHAT_COPY } from '../model/messages'
 import type { useAiChat } from '../model/use-ai-chat'
 import { ChatComposer } from './chat-composer'
+import type { ChatMessage as ChatMessageModel } from '../model/conversation'
 import { ChatMessage } from './chat-message'
 import { PrivacyNotice } from './privacy-notice'
 
@@ -47,6 +48,11 @@ export function AiChatPanel({
   }
 
   const last = messages.at(-1)
+  // Trình đọc màn hình chỉ nghe tin AI khi nó hoàn tất (không đọc từng token): vùng sr-only này rỗng lúc đang stream.
+  const announcement =
+    last?.role === 'assistant' && last.status !== 'streaming'
+      ? [last.content, announcementNote(last)].filter(Boolean).join(' ')
+      : ''
 
   return (
     <>
@@ -79,8 +85,6 @@ export function AiChatPanel({
       <div
         ref={scrollRef}
         onScroll={onScroll}
-        aria-live="polite"
-        aria-busy={isPending}
         className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto p-4"
       >
         {showNotice && (
@@ -120,6 +124,13 @@ export function AiChatPanel({
           />
         ))}
       </div>
+      <div
+        aria-live="polite"
+        data-testid="ai-chat-announcer"
+        className="sr-only"
+      >
+        {announcement}
+      </div>
       <div className="border-border flex shrink-0 flex-col gap-2 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <ChatComposer isPending={isPending} onSend={send} onStop={stop} />
         <p className="text-caption text-muted-foreground">
@@ -128,4 +139,11 @@ export function AiChatPanel({
       </div>
     </>
   )
+}
+
+function announcementNote(m: ChatMessageModel): string {
+  if (m.status === 'stopped') return AI_CHAT_COPY.stopped
+  if (m.status === 'truncated') return AI_CHAT_COPY.truncated
+  if (m.status === 'error') return m.error ?? AI_CHAT_COPY.errors.generic
+  return ''
 }
