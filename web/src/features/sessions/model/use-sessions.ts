@@ -18,10 +18,15 @@ export type SessionItem = {
   updatedAt: Date
 }
 
-/** Các phiên còn hạn của người dùng (endpoint `/list-sessions` của Better Auth). */
-export function useSessionsQuery() {
+/**
+ * Các phiên còn hạn của người dùng (endpoint `/list-sessions` của Better Auth).
+ * Khóa theo `currentSessionId`: phiên hiện tại đổi (đổi mật khẩu cấp phiên mới, xóa mọi phiên cũ) thì tải lại danh
+ * sách, để không còn dòng cũ và không hiện nút "Đăng xuất" cho chính thiết bị đang dùng.
+ */
+export function useSessionsQuery(currentSessionId: string | null) {
   return useQuery<SessionItem[], AuthApiError>({
-    queryKey: SESSIONS_QUERY_KEY,
+    queryKey: [...SESSIONS_QUERY_KEY, currentSessionId],
+    enabled: currentSessionId !== null,
     queryFn: async () => {
       const { data, error } = await authClient.listSessions()
       throwIfAuthError(error)

@@ -60,8 +60,8 @@
 `auth.ts` thêm `session: { freshAge: 0 }`, kèm chú thích: tắt kiểm tra fresh của Better Auth để `/list-sessions` luôn
 dùng được; thao tác nhạy cảm tự kiểm tra bằng `requireFreshSession` hoặc hook. Hệ quả cần ghi lại:
 
-- `/unlink-account` của Better Auth (đang dùng `freshSessionMiddleware`) **không còn** đòi phiên fresh. AUTH-33 phải
-  tự chặn (before hook dùng chung hàm kiểm tra fresh của mục 4.2). Ghi vào dòng AUTH-33 trong file task.
+- `/unlink-account` của Better Auth (đang dùng `freshSessionMiddleware`) **không còn** đòi phiên fresh. Sau review:
+  before hook chặn luôn trong thay đổi này (403 `SESSION_NOT_FRESH`, 10 phút), không đợi AUTH-33.
 - `expiresIn`, `updateAge` giữ mặc định (7 ngày, 1 ngày).
 
 Rate limit: thêm `customRules` cho `/revoke-session` và `/revoke-other-sessions` (30 request/phút/IP) để mặc định của

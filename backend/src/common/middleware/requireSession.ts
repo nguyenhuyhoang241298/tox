@@ -2,6 +2,7 @@ import { fromNodeHeaders } from "better-auth/node";
 import type { RequestHandler } from "express";
 import { StatusCodes } from "http-status-codes";
 import { auth } from "@/api/auth/auth";
+import { FRESH_SESSION_MAX_AGE_SECONDS, isSessionFresh, SESSION_NOT_FRESH } from "@/api/auth/sessionFreshness";
 import { ServiceResponse } from "@/common/models/serviceResponse";
 
 // Middleware cho các API ngoài /api/v1/auth (AUTH-06).
@@ -10,6 +11,8 @@ import { ServiceResponse } from "@/common/models/serviceResponse";
 // TOX đặt freshAge: 0 để /list-sessions luôn dùng được (AUTH-19), nên kiểm tra "phiên vừa đăng nhập" cho thao tác
 // nhạy cảm (hủy liên kết Google, xóa passkey…) nằm ở đây hoặc ở hook dùng isSessionFresh.
 // Không bật cookie cache của Better Auth: getSession luôn đọc DB, phiên vừa bị thu hồi bị từ chối ngay.
+
+export { FRESH_SESSION_MAX_AGE_SECONDS, isSessionFresh, SESSION_NOT_FRESH };
 
 export type AuthSession = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
 
@@ -20,14 +23,6 @@ declare global {
 			session: AuthSession;
 		}
 	}
-}
-
-export const SESSION_NOT_FRESH = "SESSION_NOT_FRESH";
-export const FRESH_SESSION_MAX_AGE_SECONDS = 10 * 60;
-
-/** Phiên tạo chưa quá `maxAgeSeconds` giây tính tới `now`. */
-export function isSessionFresh(createdAt: Date, maxAgeSeconds: number, now: Date = new Date()): boolean {
-	return now.getTime() - createdAt.getTime() < maxAgeSeconds * 1000;
 }
 
 const unauthorized = () => ServiceResponse.failure("Bạn cần đăng nhập", null, StatusCodes.UNAUTHORIZED);

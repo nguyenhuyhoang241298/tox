@@ -33,7 +33,7 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
   - Xong (nhánh feat/auth-sign-up).
   - Xong khi: `GET /api/v1/auth/ok` trả 200; test hiện có vẫn pass.
 - [x] **AUTH-06** (BE) Middleware `requireSession` và `requireFreshSession`, có test.
-  - Xong (nhánh claude/keen-albattani-89mldt). `backend/src/common/middleware/requireSession.ts`: 401 khi chưa đăng nhập, gắn `res.locals.session`; `requireFreshSession({ maxAgeSeconds = 600 })` trả 403 `SESSION_NOT_FRESH` khi phiên tạo từ 10 phút trở lên, ngưỡng riêng (không dựa `freshAge` của Better Auth, đang là 0). Hàm `isSessionFresh` để hook của AUTH-33/41 dùng lại. Chưa route nào dùng.
+  - Xong (nhánh claude/keen-albattani-89mldt). `backend/src/common/middleware/requireSession.ts`: 401 khi chưa đăng nhập, gắn `res.locals.session`; `requireFreshSession({ maxAgeSeconds = 600 })` trả 403 `SESSION_NOT_FRESH` khi phiên tạo từ 10 phút trở lên, ngưỡng riêng (không dựa `freshAge` của Better Auth, đang là 0). Hàm `isSessionFresh` (`api/auth/sessionFreshness.ts`) dùng chung với before hook; hook đã chặn `/unlink-account` khi phiên không fresh. Chưa route nào dùng middleware.
 - [x] **AUTH-07** (FE) `shared/api/auth-client.ts`; thay Zustand store trong `entities/session` bằng `useSession()`; route guard cho trang cần đăng nhập; `/` vẫn chọn landing/home theo session.
   - Xong: auth client, `useSession()` (nhánh feat/auth-sign-up); route guard `RequireAuth` ở `web/src/app/require-auth.tsx` (nhánh feat/auth-sign-in), chưa trang nào dùng.
 - [x] **AUTH-08** (BE) Module gửi email: interface `Mailer`, bản Resend (production) và SMTP/Mailpit (local), template React Email tiếng Việt có bản text thuần. Gửi bất đồng bộ, lỗi thì log.
@@ -74,7 +74,7 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 - [x] **AUTH-32** (BE) Account linking an toàn: `trustedProviders: ["google"]`, `requireLocalEmailVerified: true`, chỉ tự liên kết với `@gmail.com` hoặc có `hd` (đã chốt ở AUTH-01).
   - Xong. Lệch: **không** đặt `trustedProviders` (Better Auth sẽ bỏ qua `email_verified` khi tự gộp); quy tắc `email_verified` + `@gmail.com`/`hd` nằm ở `user.validateUserInfo` (`googleLinking.ts`), liên kết thủ công (AUTH-33) không bị quy tắc này chặn. Tạo tài khoản mới từ Google khi `email_verified` không phải `true` bị từ chối. Test luồng callback đầy đủ (mock server) để AUTH-34. Chi tiết: [architecture/auth.md mục 4.3](../architecture/auth.md#43-liên-kết-tài-khoản-account-linking).
 - [ ] **AUTH-33** (FE) Trang Bảo mật: liên kết/hủy liên kết Google (cần fresh session, không cho hủy phương thức cuối cùng).
-  - Lưu ý: `freshAge: 0` (AUTH-19) nên `/unlink-account` của Better Auth **không** tự đòi phiên fresh; phải tự chặn (before hook dùng `isSessionFresh`, 10 phút).
+  - Lưu ý: `freshAge: 0` (AUTH-19) nên Better Auth không tự đòi phiên fresh; before hook (`hooks.ts`) đã chặn `/unlink-account` khi phiên tạo từ 10 phút trở lên (403 `SESSION_NOT_FRESH`). Web phải xử lý lỗi này (mời đăng nhập lại).
 - [ ] **AUTH-34** (BE) Test với `oauth2-mock-server`: `state` sai, `aud` sai, `email_verified=false`, liên kết khi email TOX chưa xác minh bị từ chối.
 
 ## Phase 3: Passkey (3–4 ngày)
@@ -127,4 +127,4 @@ Phase 2 và 3 làm song song được. AUTH-32 (linking) phụ thuộc AUTH-14 (
 | 02/12/2026 | Xong AUTH-18 (đổi mật khẩu); thêm khung sidebar và trang Cài đặt; lệch: không fresh session, giới hạn nhập sai theo user 5 lần/15 phút |
 | 02/12/2026 | Xong AUTH-31, 32 (đăng nhập Google, liên kết an toàn); lệch: không dùng `trustedProviders`, quy tắc gộp ở `validateUserInfo`; chưa thử Google thật (AUTH-30) |
 | 03/12/2026 | Xong AUTH-30 (cấu hình Google Cloud Console) |
-| 03/12/2026 | Xong AUTH-06 (middleware phiên) và AUTH-19 (phiên đăng nhập); lệch: `freshAge: 0`, token phiên lộ ra JS qua `/list-sessions`; AUTH-33 phải tự kiểm tra fresh |
+| 03/12/2026 | Xong AUTH-06 (middleware phiên) và AUTH-19 (phiên đăng nhập); lệch: `freshAge: 0` (bù bằng hook chặn `/unlink-account`), token phiên lộ ra JS qua `/list-sessions` |

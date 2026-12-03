@@ -62,7 +62,7 @@ function orderSessions(
 /** Khối "Phiên đăng nhập" trong Cài đặt › Bảo mật (AUTH-19). */
 export function SessionsCard() {
   const { sessionId } = useSession()
-  const sessions = useSessionsQuery()
+  const sessions = useSessionsQuery(sessionId)
   const revoke = useRevokeSession()
   const revokeOthers = useRevokeOtherSessions()
   const pendingTokens = usePendingRevokeTokens()

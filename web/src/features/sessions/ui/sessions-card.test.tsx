@@ -75,11 +75,11 @@ function renderCard() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  return render(
-    <QueryClientProvider client={client}>
-      <SessionsCard />
-    </QueryClientProvider>,
-  )
+  return render(<SessionsCard />, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  })
 }
 
 const rows = () => screen.getAllByRole('listitem')
@@ -253,4 +253,21 @@ test('unknown user agent and missing IP', async () => {
   const [only] = await screen.findAllByRole('listitem')
   expect(within(only!).getByText('Thiết bị không xác định')).toBeInTheDocument()
   expect(within(only!).getByText('Hoạt động 2 ngày trước')).toBeInTheDocument()
+})
+
+test('reloads the list when the current session changes (e.g. after changing the password)', async () => {
+  list.mockResolvedValue(ok(THREE))
+  const { rerender } = renderCard()
+  await screen.findAllByRole('listitem')
+  expect(list).toHaveBeenCalledTimes(1)
+
+  // Đổi mật khẩu: server xóa mọi phiên và cấp phiên mới cho thiết bị này
+  session.sessionId = 'rotated'
+  list.mockResolvedValue(ok([row('rotated', CHROME_WINDOWS, ago(0))]))
+  rerender(<SessionsCard />)
+
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
+  const [only] = await screen.findAllByRole('listitem')
+  expect(await within(only!).findByText('Thiết bị này')).toBeInTheDocument()
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
 })

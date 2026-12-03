@@ -190,3 +190,29 @@ describe("phiên đăng nhập", () => {
 		expect(statuses[30]).toBe(429);
 	});
 });
+
+describe("hủy liên kết tài khoản cần phiên fresh (freshAge: 0 nên TOX tự kiểm tra)", () => {
+	const UNLINK = "/api/v1/auth/unlink-account";
+
+	it("phiên tạo hơn 10 phút trước thì 403 SESSION_NOT_FRESH", async () => {
+		const email = "ss-unlink-old@example.com";
+		await createUser("203.0.113.87", email);
+		const a = await signInWith("203.0.113.87", email);
+		await ageSessions(email, 11 * 60);
+
+		const res = await post(UNLINK, a, { providerId: "google" });
+
+		expect(res.status).toBe(403);
+		expect(res.body.code).toBe("SESSION_NOT_FRESH");
+	});
+
+	it("phiên vừa đăng nhập thì qua bước kiểm tra fresh", async () => {
+		const email = "ss-unlink-new@example.com";
+		await createUser("203.0.113.88", email);
+		const a = await signInWith("203.0.113.88", email);
+
+		const res = await post(UNLINK, a, { providerId: "google" });
+
+		expect(res.body?.code).not.toBe("SESSION_NOT_FRESH");
+	});
+});

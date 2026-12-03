@@ -21,7 +21,7 @@
   something new.
 - Backend: API cần đăng nhập dùng `requireSession` / `requireFreshSession` (10 phút) / `isSessionFresh` ở
   `backend/src/common/middleware/requireSession.ts`. Better Auth đặt `freshAge: 0`, nên endpoint nhạy cảm có sẵn của
-  Better Auth (vd. `/unlink-account`) phải tự kiểm tra fresh.
+  Better Auth phải tự kiểm tra fresh trong before hook (`/unlink-account` đã có; `/delete-user` nếu bật).
 - Every API call goes through a TanStack Query `useMutation`/`useQuery`; never call `authClient`
   or `fetch` from a click handler with ad-hoc `useState` loading flags. Disable the triggering
   button while the call is in flight so a double click or a second Enter cannot send it twice:

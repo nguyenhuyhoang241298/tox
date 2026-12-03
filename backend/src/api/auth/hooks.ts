@@ -11,6 +11,7 @@ import { changePasswordThrottle } from "@/api/auth/changePasswordThrottle";
 import { buildVerifyUrl, passwordChangedMessage, verifyEmailMessage } from "@/api/auth/emails";
 import { assertPasswordAllowed, hashPassword } from "@/api/auth/password";
 import { pendingResetPasswords, RESET_PASSWORD_PREFIX, resetRequestLimiter } from "@/api/auth/resetPassword";
+import { FRESH_SESSION_MAX_AGE_SECONDS, isSessionFresh, SESSION_NOT_FRESH } from "@/api/auth/sessionFreshness";
 import { type SignInOutcome, signInThrottle } from "@/api/auth/signInThrottle";
 import { sendInBackground } from "@/common/mailer";
 import { env } from "@/common/utils/envConfig";
@@ -90,6 +91,19 @@ function isPlausibleEmail(value: unknown): value is string {
  * - KHÔNG ghi gì vào DB: lúc này body chưa được Better Auth kiểm tra (schema, origin/CSRF chạy
  *   bên trong endpoint, sau before hook). Chỉ ghi nhớ hash để after hook dùng.
  */
+const UNLINK_ACCOUNT_PATH = "/unlink-account";
+
+/**
+ * Hủy liên kết Google chỉ cho phiên vừa đăng nhập (10 phút): `freshAge: 0` (auth.ts) làm Better Auth bỏ kiểm tra này.
+ * Chưa đăng nhập thì để endpoint tự trả 401.
+ */
+async function beforeUnlinkAccount(ctx: HookContext) {
+	const current = await getSessionFromCtx(ctx);
+	if (current && !isSessionFresh(new Date(current.session.createdAt), FRESH_SESSION_MAX_AGE_SECONDS)) {
+		throw new APIError("FORBIDDEN", { code: SESSION_NOT_FRESH, message: "Vì an toàn, hãy đăng nhập lại" });
+	}
+}
+
 export const authBeforeHook = createAuthMiddleware(async (ctx) => {
 	// Chặn GET /reset-password/:token (Better Auth chuyển hướng kèm token). `disabledPaths` so nguyên chuỗi nên
 	// không tắt được đường có tham số, còn route Express chặn trước thì bị vượt bằng dấu chấm (`/x/../reset-password/abc`,
@@ -103,6 +117,7 @@ export const authBeforeHook = createAuthMiddleware(async (ctx) => {
 	if (ctx.method === "POST" && ctx.path === SIGN_IN_PATH) return beforeSignIn(ctx);
 	if (ctx.method === "POST" && ctx.path === CHANGE_PASSWORD_PATH) return beforeChangePassword(ctx);
 	if (ctx.path === SIGN_UP_PATH) return beforeSignUp(ctx);
+	if (ctx.method === "POST" && ctx.path === UNLINK_ACCOUNT_PATH) return beforeUnlinkAccount(ctx);
 });
 
 /**

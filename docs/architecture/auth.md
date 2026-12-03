@@ -105,7 +105,7 @@ IP client: Better Auth không đọc `req.ip` của Express, nên server gắn h
 
 `requireFreshSession` giống trên, nhưng chỉ nhận session vừa tạo gần đây (ví dụ trong 10 phút). Dùng cho thao tác nhạy cảm: đổi email, đổi mật khẩu, thêm/xóa passkey, liên kết/hủy liên kết Google.
 
-Đã triển khai (AUTH-06) ở `backend/src/common/middleware/requireSession.ts`: `requireSession` trả 401 (`ServiceResponse.failure`) hoặc gắn `res.locals.session`; `requireFreshSession({ maxAgeSeconds = 600 })` trả 403 `responseObject.code = "SESSION_NOT_FRESH"`; `isSessionFresh(createdAt, maxAgeSeconds)` dùng lại được trong before hook. Ngưỡng này **riêng**: Better Auth đặt `session.freshAge: 0` (AUTH-19) để `/list-sessions` luôn dùng được, nên các endpoint có sẵn dùng `freshSessionMiddleware` của Better Auth (ví dụ `/unlink-account`) không còn tự kiểm tra fresh, phải tự chặn.
+Đã triển khai (AUTH-06) ở `backend/src/common/middleware/requireSession.ts`: `requireSession` trả 401 (`ServiceResponse.failure`) hoặc gắn `res.locals.session`; `requireFreshSession({ maxAgeSeconds = 600 })` trả 403 `responseObject.code = "SESSION_NOT_FRESH"`; `isSessionFresh(createdAt, maxAgeSeconds)` dùng lại được trong before hook. Ngưỡng này **riêng**: Better Auth đặt `session.freshAge: 0` (AUTH-19) để `/list-sessions` luôn dùng được, nên các endpoint có sẵn dùng `freshSessionMiddleware` của Better Auth không còn tự kiểm tra fresh: `/unlink-account` được before hook chặn bằng `isSessionFresh` (`api/auth/sessionFreshness.ts`); `/delete-user` đang tắt, nếu bật phải thêm chặn tương tự.
 
 ### 2.3 Cấu hình trung tâm (phác thảo)
 
