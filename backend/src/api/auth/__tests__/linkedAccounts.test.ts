@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import {
 	ageSessions,
+	mailsTo,
 	markVerified,
 	ORIGIN,
 	post,
@@ -195,5 +196,35 @@ describe("rate limit liên kết / hủy liên kết: 10 lần/phút/IP", () => 
 			statuses.push((await post(UNLINK, cookie, { accountId: "x" }, "203.0.113.113")).status);
 		expect(statuses.slice(0, 10).every((s) => s === 400)).toBe(true);
 		expect(statuses[10]).toBe(429);
+	});
+});
+
+describe("thư báo hủy liên kết Google", () => {
+	const SUBJECT = "Tài khoản Google vừa được hủy liên kết khỏi TOX";
+
+	it("hủy Google thành công thì gửi thư đã hủy liên kết", async () => {
+		const email = "la-mail-ok@example.com";
+		const cookie = await signedInUser("203.0.113.114", email);
+		const googleId = await insertGoogleAccount(email);
+
+		expect((await post(UNLINK, cookie, { accountId: googleId }, "203.0.113.114")).status).toBe(200);
+
+		await vi.waitFor(() => {
+			expect(mailsTo(vi.mocked(mailer.send), email).map((m) => m.subject)).toContain(SUBJECT);
+		});
+	});
+
+	it("hủy thất bại (mật khẩu, cách cuối cùng) thì không gửi thư", async () => {
+		const email = "la-mail-fail@example.com";
+		const cookie = await signedInUser("203.0.113.115", email);
+		const googleId = await insertGoogleAccount(email);
+		const credentialId = await accountIdOf(email, "credential");
+		expect((await post(UNLINK, cookie, { accountId: credentialId }, "203.0.113.115")).status).toBe(400);
+		const { db } = await import("@/db");
+		await db.delete(account).where(eq(account.id, credentialId as string));
+		expect((await post(UNLINK, cookie, { accountId: googleId }, "203.0.113.115")).status).toBe(400);
+
+		await new Promise((r) => setTimeout(r, 100));
+		expect(mailsTo(vi.mocked(mailer.send), email).map((m) => m.subject)).not.toContain(SUBJECT);
 	});
 });

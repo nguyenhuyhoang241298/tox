@@ -8,7 +8,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import pino from "pino";
 import { changePasswordThrottle } from "@/api/auth/changePasswordThrottle";
-import { buildVerifyUrl, passwordChangedMessage, verifyEmailMessage } from "@/api/auth/emails";
+import { buildVerifyUrl, googleUnlinkedMessage, passwordChangedMessage, verifyEmailMessage } from "@/api/auth/emails";
 import { assertPasswordAllowed, hashPassword } from "@/api/auth/password";
 import { pendingResetPasswords, RESET_PASSWORD_PREFIX, resetRequestLimiter } from "@/api/auth/resetPassword";
 import { FRESH_SESSION_MAX_AGE_SECONDS, isSessionFresh, SESSION_NOT_FRESH } from "@/api/auth/sessionFreshness";
@@ -122,6 +122,21 @@ async function beforeUnlinkAccount(ctx: HookContext) {
 	if (target?.providerId === "credential") {
 		throw new APIError("BAD_REQUEST", { code: "CANNOT_UNLINK_PASSWORD", message: "Không hủy được mật khẩu" });
 	}
+	if (target?.providerId === "google") {
+		pendingGoogleUnlinks.set(ctx.context, { email: current.user.email, name: current.user.name });
+	}
+}
+
+/** Chủ tài khoản của lần hủy liên kết Google, chuyển từ before hook sang after hook (khóa `ctx.context` như trên). */
+const pendingGoogleUnlinks = new WeakMap<object, { email: string; name: string }>();
+
+/** Hủy liên kết Google thành công thì gửi thư báo; lỗi (cách cuối cùng...) thì không. */
+function afterUnlinkAccount(ctx: HookContext) {
+	const owner = pendingGoogleUnlinks.get(ctx.context);
+	if (!owner) return;
+	pendingGoogleUnlinks.delete(ctx.context);
+	if (isAPIError(ctx.context.returned)) return;
+	sendInBackground(googleUnlinkedMessage(owner));
 }
 
 export const authBeforeHook = createAuthMiddleware(async (ctx) => {
@@ -278,6 +293,7 @@ export const authAfterHook = createAuthMiddleware(async (ctx) => {
 	if (ctx.path === SIGN_IN_PATH) return afterSignIn(ctx);
 	if (ctx.path === CHANGE_PASSWORD_PATH) return afterChangePassword(ctx);
 	if (ctx.path === SIGN_UP_PATH) return afterSignUp(ctx);
+	if (ctx.path === UNLINK_ACCOUNT_PATH) return afterUnlinkAccount(ctx);
 });
 
 /**

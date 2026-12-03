@@ -5,6 +5,7 @@ import { captchaOptions } from "@/api/auth/captcha";
 import { CLIENT_IP_HEADER } from "@/api/auth/clientIp";
 import { buildVerifyUrl, signupAttemptMessage, verifyEmailMessage } from "@/api/auth/emails";
 import { validateUserInfo } from "@/api/auth/googleLinking";
+import { notifyManualGoogleLink } from "@/api/auth/googleLinkNotice";
 import { authAfterHook, authBeforeHook, VERIFY_EMAIL_EXPIRES_IN } from "@/api/auth/hooks";
 import { hashPassword, verifyPassword } from "@/api/auth/password";
 import {
@@ -83,6 +84,8 @@ export const auth = betterAuth({
 		accountLinking: { enabled: true, requireLocalEmailVerified: true, allowDifferentEmails: false },
 	},
 	user: { validateUserInfo },
+	// Thư báo khi người dùng tự liên kết Google (AUTH-33); đăng ký mới / tự gộp không có state.link nên không gửi
+	databaseHooks: { account: { create: { after: (created) => notifyManualGoogleLink(created) } } },
 	// freshAge: 0 tắt kiểm tra "phiên vừa đăng nhập" của Better Auth để /list-sessions luôn dùng được (AUTH-19).
 	// Thao tác nhạy cảm tự kiểm tra bằng requireFreshSession / isSessionFresh (common/middleware/requireSession.ts).
 	// Hệ quả: /unlink-account của Better Auth không còn đòi phiên fresh; before hook (hooks.ts) chặn cả /link-social và
