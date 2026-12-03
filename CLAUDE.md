@@ -15,7 +15,7 @@
   `CaptchaField`, `captchaHeaders`, `toCaptchaErrorMessage`, `CAPTCHA_PENDING_LABEL`, `FormAlert variant="success"`,
   `GoogleSignInButton` + `toGoogleErrorMessage` (`features/google-sign-in`; `SignInForm`/`SignUpForm` nhận `aboveForm`),
   shadcn `Sidebar` (+ `Sheet`, `Tooltip`, `Separator`, `Skeleton`; add more with `pnpm dlx shadcn@latest add`, never
-  overwrite `button`/`input`), `useIsMobile`, `useInFlightGuard` (chặn gửi hai lần theo key), `AppShell` (`widgets/app-shell`, menu in `MAIN_NAV`), settings sections
+  overwrite `button`/`input`), `useIsMobile`, `useInFlightGuard` (chặn gửi hai lần theo key), `useOneTimeSearchParams` (đọc tham số URL một lần rồi xóa, vd. `?error=` của Google), `GoogleIcon`, `AppShell` (`widgets/app-shell`, menu in `MAIN_NAV`), settings sections
   (`SETTINGS_SECTIONS` in `pages/settings`: new section = entry + page + child route); test helpers in
   `shared/lib/testing` (`captchaFormContract`, `turnstileMock`). Check `shared/` before writing
   something new.

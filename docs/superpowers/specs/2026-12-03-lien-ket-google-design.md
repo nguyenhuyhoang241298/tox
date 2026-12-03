@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | --- | --- |
 | Ngày | 03/12/2026 |
-| Trạng thái | Đã duyệt |
+| Trạng thái | Đã duyệt, đã triển khai |
 | Thiết kế gốc | [docs/architecture/auth.md](../../architecture/auth.md) mục 4.3 (liên kết tài khoản), mục 2.2 (fresh session) |
 | Task | [docs/tasks/auth.md](../../tasks/auth.md): AUTH-33 |
 
