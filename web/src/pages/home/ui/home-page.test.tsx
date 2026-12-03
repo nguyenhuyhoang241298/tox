@@ -9,6 +9,7 @@ test('greets the learner and links to the test library', () => {
   vi.mocked(useSession).mockReturnValue({
     user: { id: '1', name: 'Lan', email: 'lan@example.vn' },
     sessionId: null,
+    sessionCreatedAt: null,
     isPending: false,
     refetch: vi.fn(),
   })

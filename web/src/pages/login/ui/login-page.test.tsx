@@ -36,6 +36,7 @@ beforeEach(() => {
   vi.mocked(useSession).mockReturnValue({
     user: null,
     sessionId: null,
+    sessionCreatedAt: null,
     isPending: false,
     refetch,
   })

@@ -26,6 +26,7 @@ beforeEach(() => {
   vi.mocked(useSession).mockReturnValue({
     user: { id: '1', name: 'Lan', email: 'lan@example.vn' },
     sessionId: 'session-1',
+    sessionCreatedAt: new Date('2026-12-03T00:00:00Z'),
     isPending: false,
     refetch,
   })

@@ -15,6 +15,7 @@
     "check:tokens": "bash scripts/check-tokens.sh"
   },
   "dependencies": {
+    "@better-auth/passkey": "1.7.29",
     "@fontsource-variable/literata": "^5.3.0",
     "@fontsource/be-vietnam-pro": "^5.3.0",
     "@hookform/resolvers": "7.0.10",
