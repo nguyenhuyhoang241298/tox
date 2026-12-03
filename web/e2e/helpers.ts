@@ -29,6 +29,8 @@ export const backendEnv: Record<string, string> = {
     'e2e-secret-chi-dung-cho-e2e-khong-dung-that',
   HIBP_ENABLED: 'false',
   E2E_PASSWORD,
+  // Cho phép `pnpm e2e:seed` chạy (backend/scripts/e2eSeedGuard.ts)
+  E2E_SEED: '1',
 }
 
 const BACKEND_DIR = fileURLToPath(new URL('../../backend', import.meta.url))

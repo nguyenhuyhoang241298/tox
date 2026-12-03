@@ -1,6 +1,6 @@
 # Dịch vụ phụ cho local. Chạy: docker compose -f compose.dev.yaml up -d
 # PostgreSQL 16 ở 127.0.0.1:5432, user/mật khẩu/DB đều là `tox`: DATABASE_URL trong .env.template đã khớp, để trống
-# DB_SSH_HOST và MIGRATION_DATABASE_URL. Lần đầu: `pnpm db:migrate` (thêm `pnpm e2e:seed` nếu chạy E2E của web/).
+# DB_SSH_HOST và MIGRATION_DATABASE_URL. Lần đầu: `pnpm db:migrate` (thêm `E2E_SEED=1 pnpm e2e:seed` nếu chạy E2E của web/).
 # Dữ liệu nằm ở volume `tox-dev_postgres`; xóa hẳn: docker compose -f compose.dev.yaml down -v
 # Mailpit nhận thư từ backend (SMTP_URL=smtp://localhost:1025), xem ở http://localhost:8025
 name: tox-dev

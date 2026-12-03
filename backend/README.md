@@ -30,7 +30,7 @@ PostgreSQL + Drizzle ORM. Hai cách chạy ở local:
 - **Postgres local (mặc định của `.env.template`)**: `docker compose -f compose.dev.yaml up -d` chạy `postgres:16` ở `127.0.0.1:5432` (user/mật khẩu/DB `tox`, dữ liệu ở volume có tên), rồi `pnpm db:migrate`. `DATABASE_URL="postgresql://tox:tox@127.0.0.1:5432/tox"`, để trống `MIGRATION_DATABASE_URL` và `DB_SSH_HOST`.
 - **DB trên VPS**: chỉ nghe ở `127.0.0.1:5432` của VPS; máy local đi qua SSH tunnel `127.0.0.1:5433 → VPS 127.0.0.1:5432`. Cách cài DB trên VPS xem doc "Cài PostgreSQL trên VPS cho TOX". Cấu hình như dưới đây.
 
-E2E của web (`web/e2e`, Playwright) cần Postgres local: `pnpm db:migrate && pnpm e2e:seed` (tạo lại user `e2e@tox.test` đã xác minh, mật khẩu `E2E_PASSWORD`, mặc định `mat khau e2e rat dai 2026`; chạy nhiều lần được), rồi `cd ../web && pnpm e2e`. Playwright tự chạy backend (NODE_ENV=development) và bản build của web.
+E2E của web (`web/e2e`, Playwright) cần Postgres local: `pnpm db:migrate && E2E_SEED=1 pnpm e2e:seed` (tạo lại user `e2e@tox.test` đã xác minh, mật khẩu `E2E_PASSWORD`, mặc định `mat khau e2e rat dai 2026`; chạy nhiều lần được; seed từ chối chạy khi thiếu `E2E_SEED=1` hoặc `NODE_ENV` là production/để trống, vì user này có mật khẩu công khai trong repo và không thể nhận ra DB trên VPS qua host — tunnel cũng là `127.0.0.1`), rồi `cd ../web && pnpm e2e`. Playwright tự chạy backend (NODE_ENV=development) và bản build của web.
 
 Cấu hình một lần trên máy local khi dùng DB trên VPS:
 

@@ -142,6 +142,8 @@ jobs:
         working-directory: backend
         env:
           NODE_ENV: development
+          # Seed chỉ chạy khi bật rõ (backend/scripts/e2eSeedGuard.ts)
+          E2E_SEED: "1"
         run: |
           pnpm db:migrate
           pnpm e2e:seed
