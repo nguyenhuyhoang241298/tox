@@ -2,6 +2,7 @@ import {
   CAPTCHA_FAILED_MESSAGE,
   CAPTCHA_UNAVAILABLE_MESSAGE,
   captchaHeaders,
+  isSessionNotFresh,
   toAuthErrorMessage,
   toCaptchaErrorMessage,
   RATE_LIMITED_MESSAGE,
@@ -73,4 +74,12 @@ test('toAuthErrorMessage prefers the captcha message over the fallback', () => {
 
 test('captchaHeaders puts the token in x-captcha-response', () => {
   expect(captchaHeaders('tok')).toEqual({ 'x-captcha-response': 'tok' })
+})
+
+test('isSessionNotFresh only for code SESSION_NOT_FRESH', () => {
+  expect(isSessionNotFresh({ status: 403, code: 'SESSION_NOT_FRESH' })).toBe(
+    true,
+  )
+  expect(isSessionNotFresh({ status: 403, code: 'OTHER' })).toBe(false)
+  expect(isSessionNotFresh(null)).toBe(false)
 })

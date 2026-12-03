@@ -1,6 +1,5 @@
 import { RATE_LIMITED_MESSAGE } from '@/shared/lib'
 import {
-  isSessionNotFresh,
   LINK_FAILED_MESSAGE,
   ONLY_SIGN_IN_METHOD_MESSAGE,
   toLinkErrorMessage,
@@ -61,12 +60,4 @@ test('unlink: other errors get the generic message', () => {
   expect(UNLINK_FAILED_MESSAGE).toBe(
     'Không hủy liên kết được. Vui lòng thử lại.',
   )
-})
-
-test('isSessionNotFresh only for code SESSION_NOT_FRESH', () => {
-  expect(isSessionNotFresh({ status: 403, code: 'SESSION_NOT_FRESH' })).toBe(
-    true,
-  )
-  expect(isSessionNotFresh({ status: 403, code: 'OTHER' })).toBe(false)
-  expect(isSessionNotFresh(null)).toBe(false)
 })

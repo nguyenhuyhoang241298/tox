@@ -4,7 +4,7 @@ import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Mock } from 'vitest'
 import { CAPTCHA_FAILED_MESSAGE } from '../auth-api'
-import { CAPTCHA_PENDING_LABEL } from '../use-captcha'
+import { CAPTCHA_PENDING_LABEL } from '../hooks/use-captcha'
 import { turnstileMock } from './turnstile-mock'
 
 type User = ReturnType<typeof userEvent.setup>

@@ -46,6 +46,11 @@ export function isRateLimited(err: unknown): boolean {
   return ((err ?? {}) as Partial<AuthApiError>).status === 429
 }
 
+/** Server từ chối vì phiên tạo từ 10 phút trở lên (403 `SESSION_NOT_FRESH`): phải đăng nhập lại. */
+export function isSessionNotFresh(err: unknown): boolean {
+  return (err as Partial<AuthApiError> | null)?.code === 'SESSION_NOT_FRESH'
+}
+
 /** Header chứa token Turnstile; server (plugin `captcha` của Better Auth) đọc header này. */
 export const CAPTCHA_HEADER = 'x-captcha-response'
 

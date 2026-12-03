@@ -9,7 +9,6 @@ export const UNLINK_FAILED_MESSAGE =
   'Không hủy liên kết được. Vui lòng thử lại.'
 export const ONLY_SIGN_IN_METHOD_MESSAGE =
   'Đây là cách đăng nhập duy nhất của bạn nên không hủy liên kết được.'
-export const REAUTH_MESSAGE = 'Vì an toàn, hãy đăng nhập lại để tiếp tục.'
 export const LINKED_MESSAGE = 'Đã liên kết Google.'
 export const UNLINKED_MESSAGE = 'Đã hủy liên kết Google.'
 
@@ -38,9 +37,4 @@ export function toUnlinkErrorMessage(err: unknown): string {
   )
     return ONLY_SIGN_IN_METHOD_MESSAGE
   return toAuthErrorMessage(err, UNLINK_FAILED_MESSAGE)
-}
-
-/** Server từ chối vì phiên tạo từ 10 phút trở lên (403 `SESSION_NOT_FRESH`): phải đăng nhập lại. */
-export function isSessionNotFresh(err: unknown): boolean {
-  return (err as Partial<AuthApiError> | null)?.code === 'SESSION_NOT_FRESH'
 }
