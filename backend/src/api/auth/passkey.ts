@@ -30,3 +30,15 @@ export function passkeyUsage() {
 		},
 	} satisfies BetterAuthPlugin;
 }
+
+/** Độ dài tối đa của tên passkey (sau khi trim). */
+const MAX_PASSKEY_NAME_LENGTH = 50;
+// Ký tự điều khiển (gồm xuống dòng, tab): không cho vào tên vì tên được chèn vào email
+const CONTROL_CHAR = /\p{Cc}/u;
+
+/** Tên passkey hợp lệ: chuỗi, sau khi trim dài 1–50 ký tự, không có ký tự điều khiển. Lưu bản đã trim. */
+export function isValidPasskeyName(name: unknown): name is string {
+	if (typeof name !== "string") return false;
+	const trimmed = name.trim();
+	return trimmed.length > 0 && trimmed.length <= MAX_PASSKEY_NAME_LENGTH && !CONTROL_CHAR.test(trimmed);
+}

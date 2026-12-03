@@ -9,6 +9,7 @@ import { and, eq } from "drizzle-orm";
 import pino from "pino";
 import { changePasswordThrottle } from "@/api/auth/changePasswordThrottle";
 import { buildVerifyUrl, googleUnlinkedMessage, passwordChangedMessage, verifyEmailMessage } from "@/api/auth/emails";
+import { isValidPasskeyName } from "@/api/auth/passkey";
 import { assertPasswordAllowed, hashPassword } from "@/api/auth/password";
 import { pendingResetPasswords, RESET_PASSWORD_PREFIX, resetRequestLimiter } from "@/api/auth/resetPassword";
 import { FRESH_SESSION_MAX_AGE_SECONDS, isSessionFresh, SESSION_NOT_FRESH } from "@/api/auth/sessionFreshness";
@@ -16,7 +17,7 @@ import { type SignInOutcome, signInThrottle } from "@/api/auth/signInThrottle";
 import { sendInBackground } from "@/common/mailer";
 import { env } from "@/common/utils/envConfig";
 import { db } from "@/db";
-import { account, user } from "@/db/schema";
+import { account, passkey, user } from "@/db/schema";
 
 /** Độ dài tối đa của một địa chỉ email (RFC 5321). */
 const MAX_EMAIL_LENGTH = 254;
@@ -150,6 +151,40 @@ function afterUnlinkAccount(ctx: HookContext) {
 	sendInBackground(googleUnlinkedMessage(owner));
 }
 
+const PASSKEY_REGISTER_OPTIONS_PATH = "/passkey/generate-register-options";
+const PASSKEY_VERIFY_REGISTRATION_PATH = "/passkey/verify-registration";
+const PASSKEY_VERIFY_AUTHENTICATION_PATH = "/passkey/verify-authentication";
+const PASSKEY_UPDATE_PATH = "/passkey/update-passkey";
+const PASSKEY_DELETE_PATH = "/passkey/delete-passkey";
+
+/** Kiểm tra tên passkey (1–50 ký tự sau trim, không ký tự điều khiển); trả body với tên đã trim để endpoint lưu. */
+function withValidPasskeyName(body: Record<string, unknown>) {
+	if (!isValidPasskeyName(body.name)) {
+		throw new APIError("BAD_REQUEST", { code: "INVALID_PASSKEY_NAME", message: "Tên passkey không hợp lệ" });
+	}
+	return { context: { body: { ...body, name: body.name.trim() } } };
+}
+
+/**
+ * Đăng ký passkey chỉ cho phiên vừa đăng nhập (10 phút, AUTH-40): `freshAge: 0` làm `freshSessionMiddleware` của plugin
+ * luôn qua. Không cho `createSession` (đăng ký passkey không phải cách đăng nhập, phiên đã có sẵn). Tên chỉ kiểm tra khi
+ * client gửi (không gửi thì plugin lưu không tên).
+ */
+async function beforeVerifyPasskeyRegistration(ctx: HookContext) {
+	await assertFreshSession(ctx);
+	const body = (ctx.body ?? {}) as Record<string, unknown>;
+	if (body.createSession !== undefined && body.createSession !== false) {
+		throw new APIError("BAD_REQUEST", { code: "CREATE_SESSION_DISABLED", message: "Không tạo phiên khi thêm passkey" });
+	}
+	if (body.name === undefined) return;
+	return withValidPasskeyName(body);
+}
+
+/** Đổi tên không cần phiên fresh (không đổi được cách đăng nhập), chỉ kiểm tra tên. */
+function beforeUpdatePasskey(ctx: HookContext) {
+	return withValidPasskeyName((ctx.body ?? {}) as Record<string, unknown>);
+}
+
 export const authBeforeHook = createAuthMiddleware(async (ctx) => {
 	// Chặn GET /reset-password/:token (Better Auth chuyển hướng kèm token). `disabledPaths` so nguyên chuỗi nên
 	// không tắt được đường có tham số, còn route Express chặn trước thì bị vượt bằng dấu chấm (`/x/../reset-password/abc`,
@@ -165,6 +200,12 @@ export const authBeforeHook = createAuthMiddleware(async (ctx) => {
 	if (ctx.path === SIGN_UP_PATH) return beforeSignUp(ctx);
 	if (ctx.method === "POST" && ctx.path === LINK_SOCIAL_PATH) return beforeLinkSocial(ctx);
 	if (ctx.method === "POST" && ctx.path === UNLINK_ACCOUNT_PATH) return beforeUnlinkAccount(ctx);
+	if (ctx.path === PASSKEY_REGISTER_OPTIONS_PATH || ctx.path === PASSKEY_DELETE_PATH) {
+		await assertFreshSession(ctx);
+		return;
+	}
+	if (ctx.path === PASSKEY_VERIFY_REGISTRATION_PATH) return beforeVerifyPasskeyRegistration(ctx);
+	if (ctx.path === PASSKEY_UPDATE_PATH) return beforeUpdatePasskey(ctx);
 });
 
 /**
@@ -305,7 +346,27 @@ export const authAfterHook = createAuthMiddleware(async (ctx) => {
 	if (ctx.path === CHANGE_PASSWORD_PATH) return afterChangePassword(ctx);
 	if (ctx.path === SIGN_UP_PATH) return afterSignUp(ctx);
 	if (ctx.path === UNLINK_ACCOUNT_PATH) return afterUnlinkAccount(ctx);
+	if (ctx.path === PASSKEY_VERIFY_AUTHENTICATION_PATH) return afterVerifyPasskeyAuthentication(ctx);
 });
+
+/**
+ * Đăng nhập bằng passkey thành công thì ghi `lastUsedAt` của passkey vừa dùng: tìm theo `credentialID` (= `response.id`
+ * trong body) và `userId` của phiên vừa tạo. Ghi lỗi thì chỉ log, không làm hỏng lần đăng nhập.
+ */
+async function afterVerifyPasskeyAuthentication(ctx: HookContext) {
+	if (isAPIError(ctx.context.returned)) return;
+	const userId = ctx.context.newSession?.user.id;
+	const credentialID = (ctx.body as { response?: { id?: unknown } } | undefined)?.response?.id;
+	if (!userId || typeof credentialID !== "string") return;
+	try {
+		await db
+			.update(passkey)
+			.set({ lastUsedAt: new Date() })
+			.where(and(eq(passkey.credentialID, credentialID), eq(passkey.userId, userId)));
+	} catch (err) {
+		logger.error({ err, userId }, "Không ghi được lần dùng cuối của passkey");
+	}
+}
 
 /**
  * Kết thúc lần đổi mật khẩu đã giữ chỗ: sai mật khẩu hiện tại (INVALID_PASSWORD) tính là sai; lỗi khác không tính;
