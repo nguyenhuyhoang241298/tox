@@ -1,0 +1,54 @@
+import Anthropic from '@anthropic-ai/sdk'
+
+export const AI_CHAT_MAX_USER_CHARS = 2000
+
+export const AI_CHAT_COPY = {
+  openLabel: 'Mở trợ lý AI',
+  tooltip: 'Trợ lý AI',
+  title: 'Trợ lý TOX',
+  newChat: 'Cuộc trò chuyện mới',
+  close: 'Đóng',
+  greeting:
+    'Chào bạn! Mình là trợ lý TOX, giúp bạn học tiếng Anh và luyện thi TOEIC. Bạn muốn hỏi gì?',
+  suggestions: [
+    'Phân biệt affect và effect',
+    'Mẹo làm Part 5 nhanh hơn',
+    'Chữa giúp mình một câu tiếng Anh',
+  ],
+  placeholder: 'Hỏi về tiếng Anh hoặc TOEIC…',
+  send: 'Gửi',
+  stop: 'Dừng',
+  footer: 'AI có thể sai. Hãy kiểm tra lại thông tin quan trọng.',
+  privacyNotice:
+    'Đừng gửi thông tin cá nhân như họ tên đầy đủ, số điện thoại, địa chỉ trong cuộc trò chuyện.',
+  privacyAck: 'Đã hiểu',
+  stopped: 'Đã dừng.',
+  truncated: 'Câu trả lời bị cắt ngắn.',
+  refused:
+    'Mình không thể trả lời câu này. Hãy hỏi về tiếng Anh hoặc TOEIC nhé.',
+  retry: 'Thử lại',
+  errors: {
+    unauthorized: 'Phiên đăng nhập đã hết, hãy đăng nhập lại.',
+    rateLimited: 'Bạn đã gửi quá nhiều tin nhắn, hãy thử lại sau ít phút.',
+    unavailable: 'Trợ lý AI tạm thời chưa sẵn sàng.',
+    generic: 'Không kết nối được trợ lý AI, thử lại sau.',
+  },
+  settings: {
+    section: 'Trợ lý AI',
+    sectionDescription: 'Bong bóng chat với trợ lý học tiếng Anh.',
+    cardTitle: 'Bong bóng chat AI',
+    cardDescription: 'Hiện nút trợ lý AI ở góc dưới bên phải màn hình.',
+    switchLabel: 'Hiện bong bóng chat AI',
+    saving: 'Đang lưu…',
+  },
+} as const
+
+export function toAiChatErrorMessage(error: unknown): string {
+  const { errors } = AI_CHAT_COPY
+  if (error instanceof Anthropic.APIError) {
+    if (error.status === 401) return errors.unauthorized
+    if (error.status === 429) return errors.rateLimited
+    if (error.status === 503) return errors.unavailable
+  }
+  return errors.generic
+}

@@ -18,6 +18,8 @@ export default defineConfig([
       './src/features/linked-accounts/**',
       './src/features/passkeys/**',
       './src/features/passkey-sign-in/**',
+      // ai-chat: tạm chưa có nơi dùng (Task 6 thêm widget); gỡ dòng này khi widget import feature.
+      './src/features/ai-chat/**',
     ],
     rules: { 'fsd/insignificant-slice': 'off' },
   },

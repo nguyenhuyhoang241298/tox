@@ -1,0 +1,23 @@
+import Anthropic from '@anthropic-ai/sdk'
+import { describe, expect, it } from 'vitest'
+import { AI_CHAT_COPY, toAiChatErrorMessage } from './messages'
+
+const apiError = (status: number) =>
+  new Anthropic.APIError(status, undefined, 'boom', new Headers())
+
+describe('toAiChatErrorMessage', () => {
+  it.each([
+    [401, AI_CHAT_COPY.errors.unauthorized],
+    [429, AI_CHAT_COPY.errors.rateLimited],
+    [503, AI_CHAT_COPY.errors.unavailable],
+    [500, AI_CHAT_COPY.errors.generic],
+  ])('maps status %i', (status, message) => {
+    expect(toAiChatErrorMessage(apiError(status))).toBe(message)
+  })
+
+  it('maps network errors to the generic message', () => {
+    expect(toAiChatErrorMessage(new TypeError('Failed to fetch'))).toBe(
+      AI_CHAT_COPY.errors.generic,
+    )
+  })
+})
