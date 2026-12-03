@@ -65,7 +65,8 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 
 ## Phase 2: Google (2–3 ngày)
 
-- [ ] **AUTH-30** (Infra) Google Cloud Console: consent screen, OAuth client Web, origins và redirect URIs cho local/staging/production, scope `openid email profile`, chuyển sang In production ([mục 4.2](../architecture/auth.md#42-cấu-hình-google-cloud-console)).
+- [x] **AUTH-30** (Infra) Google Cloud Console: consent screen, OAuth client Web, origins và redirect URIs cho local/staging/production, scope `openid email profile`, chuyển sang In production ([mục 4.2](../architecture/auth.md#42-cấu-hình-google-cloud-console)).
+  - Xong (03/12/2026), người dùng tự cấu hình trên Google Cloud Console.
 - [x] **AUTH-31** (BE+FE) Bật `socialProviders.google`; nút "Tiếp tục với Google" ở `/login` và `/register`; xử lý lỗi callback.
   - Xong (nhánh claude/elegant-volta-ru4ivg). Google chỉ bật khi có đủ `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (backend) và `VITE_GOOGLE_ENABLED=true` (web); chưa có thì ẩn nút, chưa thử với Google thật (chờ AUTH-30). `prompt: "select_account"`, token Google mã hóa khi lưu, không CAPTCHA, rate limit `/sign-in/social` 20/phút/IP. Lỗi callback về `/login?error=<mã>`, trang báo câu tiếng Việt rồi xóa mã khỏi URL (giữ `redirectTo`). Web: `features/google-sign-in` (`GoogleSignInButton` kèm dòng "hoặc", `toGoogleErrorMessage`). Thiết kế: [specs/2026-12-02-dang-nhap-google-design.md](../superpowers/specs/2026-12-02-dang-nhap-google-design.md).
 - [x] **AUTH-32** (BE) Account linking an toàn: `trustedProviders: ["google"]`, `requireLocalEmailVerified: true`, chỉ tự liên kết với `@gmail.com` hoặc có `hd` (đã chốt ở AUTH-01).
@@ -122,3 +123,4 @@ Phase 2 và 3 làm song song được. AUTH-32 (linking) phụ thuộc AUTH-14 (
 | 02/12/2026 | Xong AUTH-12 (CAPTCHA Turnstile); lệch: bắt mọi lần đăng nhập, không siết rate limit đăng ký, CSP để AUTH-51 |
 | 02/12/2026 | Xong AUTH-18 (đổi mật khẩu); thêm khung sidebar và trang Cài đặt; lệch: không fresh session, giới hạn nhập sai theo user 5 lần/15 phút |
 | 02/12/2026 | Xong AUTH-31, 32 (đăng nhập Google, liên kết an toàn); lệch: không dùng `trustedProviders`, quy tắc gộp ở `validateUserInfo`; chưa thử Google thật (AUTH-30) |
+| 03/12/2026 | Xong AUTH-30 (cấu hình Google Cloud Console) |
