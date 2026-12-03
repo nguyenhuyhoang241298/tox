@@ -5,7 +5,7 @@
 | Ngày | 03/12/2026 |
 | Task | AI-01 → (đặt trong plan, ghi vào `docs/tasks/ai.md`) |
 | Liên quan spec | [yeu-cau-ban-dau.md](../../spec/yeu-cau-ban-dau.md) NC-03 (AI Tutor) — bản này là trợ lý chat chung, chưa phải AI Tutor theo câu hỏi |
-| Trạng thái | Đã duyệt (03/12/2026) |
+| Trạng thái | Đã triển khai (03/12/2026) |
 
 ## 1. Mục đích
 

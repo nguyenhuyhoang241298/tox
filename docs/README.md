@@ -18,6 +18,8 @@ docs/
 - [Tổng quan code hiện có](./architecture/overview.md)
 - [Thiết kế xác thực (đăng ký, đăng nhập, quên mật khẩu)](./architecture/auth.md)
 - [Task triển khai xác thực](./tasks/auth.md)
+- [Thiết kế chat với trợ lý AI](./superpowers/specs/2026-12-03-chat-ai-design.md)
+- [Task triển khai chat với trợ lý AI](./tasks/ai.md)
 - [Deploy lên VPS (Docker Compose, Caddy, CI/CD)](../deploy/README.md)
 - [Design system (phong cách thiết kế)](./design/README.md)
 - [Quy ước Git: tên branch, commit theo Conventional Commits 1.0.0](./conventions/git.md)
