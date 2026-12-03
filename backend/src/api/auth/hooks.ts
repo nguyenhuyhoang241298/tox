@@ -231,7 +231,9 @@ async function afterVerifyPasskeyRegistration(ctx: HookContext) {
 	if (!current) return;
 	const { name } = returned as { name?: unknown };
 	const passkeyName = typeof name === "string" && name !== "" ? name : UNNAMED_PASSKEY;
-	sendInBackground(passkeyAddedMessage(current.user, passkeyName));
+	sendInBackground(
+		passkeyAddedMessage(current.user, passkeyName, { at: new Date(), ipAddress: current.session.ipAddress }),
+	);
 }
 
 /** Đổi tên không cần phiên fresh (không đổi được cách đăng nhập), chỉ kiểm tra tên. */

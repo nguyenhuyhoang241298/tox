@@ -57,9 +57,36 @@ export async function googleUnlinkedMessage(user: MailUser): Promise<MailMessage
 	return { to: user.email, subject: "Tài khoản Google vừa được hủy liên kết khỏi TOX", html, text };
 }
 
-export async function passkeyAddedMessage(user: MailUser, passkeyName: string): Promise<MailMessage> {
+const VIETNAM_TIME_ZONE = "Asia/Ho_Chi_Minh";
+
+/** Định dạng kiểu "14:05 ngày 03/12/2026" theo giờ Việt Nam (không phụ thuộc múi giờ máy chủ). */
+export function formatVietnamTime(at: Date): string {
+	const parts = new Intl.DateTimeFormat("en-GB", {
+		timeZone: VIETNAM_TIME_ZONE,
+		hour: "2-digit",
+		minute: "2-digit",
+		day: "2-digit",
+		month: "2-digit",
+		year: "numeric",
+		hourCycle: "h23",
+	}).formatToParts(at);
+	const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+	return `${get("hour")}:${get("minute")} ngày ${get("day")}/${get("month")}/${get("year")}`;
+}
+
+export async function passkeyAddedMessage(
+	user: MailUser,
+	passkeyName: string,
+	{ at, ipAddress }: { at: Date; ipAddress?: string | null },
+): Promise<MailMessage> {
 	const { html, text } = await renderMail(
-		<PasskeyAdded name={user.name} passkeyName={passkeyName} securityUrl={securityUrl()} />,
+		<PasskeyAdded
+			name={user.name}
+			passkeyName={passkeyName}
+			securityUrl={securityUrl()}
+			time={formatVietnamTime(at)}
+			ipAddress={ipAddress}
+		/>,
 	);
 	return { to: user.email, subject: "Tài khoản TOX vừa được thêm passkey", html, text };
 }

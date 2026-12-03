@@ -333,6 +333,8 @@ describe("thư báo thêm/xóa passkey", () => {
 		await settle();
 		expect(sent(email, ADDED)).toHaveLength(1);
 		expect(sent(email, ADDED)[0]?.text).toContain("Laptop");
+		expect(sent(email, ADDED)[0]?.text).toContain("Địa chỉ IP: 203.0.113.220");
+		expect(sent(email, ADDED)[0]?.text).toMatch(/\d{2}:\d{2} ngày \d{2}\/\d{2}\/\d{4}/);
 		expect(sent(email, REMOVED)).toHaveLength(0);
 	});
 
