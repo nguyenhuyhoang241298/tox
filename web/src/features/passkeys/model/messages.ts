@@ -1,7 +1,6 @@
 import {
   isPasskeyCancel,
-  isRateLimited,
-  RATE_LIMITED_MESSAGE,
+  toRateLimitedOr,
   type AuthApiError,
 } from '@/shared/lib'
 
@@ -21,26 +20,21 @@ const CONTROL_CHAR = /\p{Cc}/u
 
 const codeOf = (err: unknown) => (err as Partial<AuthApiError> | null)?.code
 
-// Không dùng `toAuthErrorMessage`: endpoint passkey không có CAPTCHA, còn client passkey trả `UNKNOWN_ERROR` cho lỗi
-// trình duyệt, trùng mã lỗi CAPTCHA "không kiểm tra bảo mật được".
-const orRateLimited = (err: unknown, fallback: string) =>
-  isRateLimited(err) ? RATE_LIMITED_MESSAGE : fallback
-
 /** Câu báo khi thêm passkey thất bại; `null` khi người dùng tự đóng hộp thoại (im lặng). */
 export function toAddPasskeyErrorMessage(err: unknown): string | null {
   if (isPasskeyCancel(err)) return null
   if (codeOf(err) === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED')
     return ALREADY_REGISTERED_MESSAGE
-  return orRateLimited(err, ADD_FAILED_MESSAGE)
+  return toRateLimitedOr(err, ADD_FAILED_MESSAGE)
 }
 
 export function toRenamePasskeyErrorMessage(err: unknown): string {
   if (codeOf(err) === 'INVALID_PASSKEY_NAME') return INVALID_NAME_MESSAGE
-  return orRateLimited(err, RENAME_FAILED_MESSAGE)
+  return toRateLimitedOr(err, RENAME_FAILED_MESSAGE)
 }
 
 export function toDeletePasskeyErrorMessage(err: unknown): string {
-  return orRateLimited(err, DELETE_FAILED_MESSAGE)
+  return toRateLimitedOr(err, DELETE_FAILED_MESSAGE)
 }
 
 /**

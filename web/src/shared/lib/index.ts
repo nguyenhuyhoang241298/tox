@@ -9,6 +9,7 @@ export {
   isSessionNotFresh,
   RATE_LIMITED_MESSAGE,
   toAuthErrorMessage,
+  toRateLimitedOr,
   throwIfAuthError,
   toResendErrorMessage,
   useResendVerificationEmail,

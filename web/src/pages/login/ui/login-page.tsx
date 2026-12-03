@@ -4,6 +4,7 @@ import {
   GoogleSignInButton,
   toGoogleErrorMessage,
 } from '@/features/google-sign-in'
+import { PasskeySignInButton } from '@/features/passkey-sign-in'
 import { SignInForm } from '@/features/sign-in'
 import { safeRedirect, useOneTimeSearchParams } from '@/shared/lib'
 import {
@@ -45,6 +46,7 @@ export function LoginPage() {
             <GoogleSignInButton
               redirectTo={safeRedirect(searchParams.get('redirectTo'))}
             />
+            <PasskeySignInButton onSignedIn={onSignedIn} />
           </>
         }
         header={

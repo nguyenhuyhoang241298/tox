@@ -9,7 +9,7 @@
   it; refactor the existing copies in the same change. Already shared: `FormAlert` (form-level
   error box; optional `action` prop renders e.g. a link inside the alert),
   `useResendVerificationEmail`, `throwIfAuthError`, `AuthApiError`,
-  `RATE_LIMITED_MESSAGE`, `StatusPanel`, `PasswordStrengthMeter`, `toAuthErrorMessage` /
+  `RATE_LIMITED_MESSAGE`, `StatusPanel`, `PasswordStrengthMeter`, `toAuthErrorMessage` / `toRateLimitedOr` (không CAPTCHA, vd. passkey) /
   `isRateLimited`, `newPasswordSchema`, `PASSWORD_ERROR_MESSAGES`, `AuthPageShell` (auth page
   layout: logo + card), `NewPasswordField`, `useHashToken`, `useCaptcha` (Turnstile token; `submit()` sends it and resets the widget),
   `CaptchaField`, `captchaHeaders`, `toCaptchaErrorMessage`, `CAPTCHA_PENDING_LABEL`, `FormAlert variant="success"`,

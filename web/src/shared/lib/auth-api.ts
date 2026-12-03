@@ -78,6 +78,14 @@ export function toCaptchaErrorMessage(err: unknown): string | null {
   return null
 }
 
+/**
+ * Như `toAuthErrorMessage` nhưng bỏ qua ánh xạ CAPTCHA: dùng cho endpoint không có CAPTCHA (passkey), vì client
+ * passkey trả `UNKNOWN_ERROR` cho lỗi trình duyệt, trùng mã lỗi CAPTCHA "không kiểm tra bảo mật được".
+ */
+export function toRateLimitedOr(err: unknown, fallback: string): string {
+  return isRateLimited(err) ? RATE_LIMITED_MESSAGE : fallback
+}
+
 /** Câu báo lỗi chung: lỗi CAPTCHA, rồi 429 (RATE_LIMITED_MESSAGE), còn lại dùng `fallback`. */
 export function toAuthErrorMessage(err: unknown, fallback: string): string {
   return (
