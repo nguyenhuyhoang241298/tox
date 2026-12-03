@@ -82,3 +82,25 @@ describe("envSchema TURNSTILE_SECRET_KEY", () => {
 		expect(envSchema.parse(prod).TURNSTILE_SECRET_KEY).toBe("0x-secret");
 	});
 });
+
+describe("envSchema Google", () => {
+	const google = { GOOGLE_CLIENT_ID: "id.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "secret" };
+
+	it("bật Google khi có đủ client ID và secret", () => {
+		expect(envSchema.parse({ ...prod, ...google }).googleEnabled).toBe(true);
+	});
+
+	it("thiếu một trong hai thì tắt", () => {
+		expect(envSchema.parse({ ...prod, GOOGLE_CLIENT_ID: google.GOOGLE_CLIENT_ID }).googleEnabled).toBe(false);
+		expect(envSchema.parse({ ...prod, GOOGLE_CLIENT_SECRET: "secret" }).googleEnabled).toBe(false);
+	});
+
+	it("chuỗi rỗng coi như chưa đặt", () => {
+		expect(envSchema.parse({ ...prod, ...google, GOOGLE_CLIENT_ID: "" }).googleEnabled).toBe(false);
+	});
+
+	it("production không có Google vẫn khởi động được", () => {
+		expect(issuePaths(prod)).toEqual([]);
+		expect(envSchema.parse(prod).googleEnabled).toBe(false);
+	});
+});

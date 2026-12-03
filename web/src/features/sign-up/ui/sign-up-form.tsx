@@ -20,9 +20,11 @@ import { SignUpSuccess } from './sign-up-success'
 interface SignUpFormProps {
   /** Tiêu đề của form (h1 + mô tả), chỉ hiện khi đang ở form; màn hình gửi thành công có h1 riêng. */
   header?: ReactNode
+  /** Nội dung giữa tiêu đề và form (vd. nút Google, báo lỗi đăng nhập Google). */
+  aboveForm?: ReactNode
 }
 
-export function SignUpForm({ header }: SignUpFormProps) {
+export function SignUpForm({ header, aboveForm }: SignUpFormProps) {
   const {
     register,
     handleSubmit,
@@ -82,6 +84,7 @@ export function SignUpForm({ header }: SignUpFormProps) {
   return (
     <>
       {header}
+      {aboveForm}
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         {formError && <FormAlert>{formError}</FormAlert>}
         <FormField id="name" label="Họ và tên" error={errors.name?.message}>

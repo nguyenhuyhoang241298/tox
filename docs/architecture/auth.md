@@ -129,17 +129,19 @@ export const auth = betterAuth({
     sendVerificationEmail: async ({ user, url }) => mailQueue.verifyEmail(user, url),
     expiresIn: 24 * 60 * 60,               // 24 giờ
   },
-  socialProviders: {
-    google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET },
+  socialProviders: {                       // chỉ khi có đủ GOOGLE_CLIENT_ID/SECRET
+    google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, prompt: "select_account" },
   },
   account: {
+    encryptOAuthTokens: true,
     accountLinking: {
       enabled: true,
-      trustedProviders: ["google"],
+      // KHÔNG đặt trustedProviders: Better Auth sẽ bỏ qua email_verified khi tự gộp (mục 4.3)
       requireLocalEmailVerified: true,     // KHÔNG tắt
       allowDifferentEmails: false,
     },
   },
+  user: { validateUserInfo },              // quy tắc @gmail.com / hd (googleLinking.ts, mục 4.3)
   session: { expiresIn: 30 * 24 * 60 * 60, updateAge: 24 * 60 * 60, freshAge: 10 * 60 },
   rateLimit: { enabled: true, storage: "database", customRules: { /* mục 3.3 */ } },
   plugins: [
@@ -161,7 +163,8 @@ Tên tùy chọn có thể khác giữa các phiên bản. Đối chiếu với 
 | `BETTER_AUTH_URL` | backend | URL gốc công khai, ví dụ `https://tox.vn` |
 | `CORS_ORIGIN` | backend | Địa chỉ web, dùng cho CORS, `trustedOrigins` và link trong email. **Bắt buộc** khi `NODE_ENV=production` (dev/test mặc định `http://localhost:5173`); dấu `/` ở cuối bị bỏ |
 | `HIBP_ENABLED` | backend | Bật kiểm tra mật khẩu đã lộ qua HIBP; mặc định bật, chỉ chuỗi `"false"` mới tắt (test đặt `false`) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | backend | Từ Google Cloud Console |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | backend | Từ Google Cloud Console. Không bắt buộc: thiếu một trong hai (hoặc chuỗi rỗng) thì tắt Google |
+| `VITE_GOOGLE_ENABLED` | web | `"true"` thì hiện nút "Tiếp tục với Google" (biến repo `GOOGLE_ENABLED`, nhúng lúc build); mặc định ẩn |
 | `TURNSTILE_SECRET_KEY` | backend | **Bắt buộc** khi `NODE_ENV=production`; dev/test mặc định secret test luôn pass `1x0000000000000000000000000000000AA` |
 | `VITE_TURNSTILE_SITE_KEY` | web | Site key công khai, nhúng lúc build (biến repo `TURNSTILE_SITE_KEY`); mặc định site key test luôn pass `1x00000000000000000000AA` |
 | `RESEND_API_KEY`, `MAIL_FROM` | backend | **Bắt buộc** khi `NODE_ENV=production` (thiếu thì không khởi động). `MAIL_FROM` dạng `TOX <no-reply@mail.tox.io.vn>`; dev/test mặc định `TOX <no-reply@localhost>`. Key Resend chỉ cần quyền gửi |
@@ -288,12 +291,27 @@ Quy tắc của TOX:
 - **Đã chốt (AUTH-01):** chỉ tự liên kết khi email có đuôi `@gmail.com` hoặc ID token có `hd` (Google Workspace). Với email khác, Google không phải bên quản lý hộp thư nên `email_verified` có thể không còn đúng. Các trường hợp này bắt người dùng liên kết thủ công khi đã đăng nhập.
 - Liên kết/hủy liên kết thủ công yêu cầu fresh session. Không cho hủy phương thức đăng nhập cuối cùng.
 
+**Cách thực thi (AUTH-32, Better Auth 1.7.29):**
+
+- **Không** đặt `trustedProviders: ["google"]`. Với provider "tin cậy", Better Auth tự gộp kể cả khi Google báo
+  `email_verified = false`. Không đặt thì Better Auth tự đòi `email_verified = true`.
+- Quy tắc `@gmail.com`/`hd` nằm trong `user.validateUserInfo` (`backend/src/api/auth/googleLinking.ts`). Hook nhận
+  payload ID token (`source.oauth.profile`), chạy trước khi tạo user (`create-user`) và trước khi gộp
+  (`link-account`); hook lỗi thì Better Auth từ chối (fail-closed).
+  - Tạo tài khoản mới từ Google mà `email_verified` không phải `true`: từ chối, mã `google_email_not_verified`.
+  - Tự gộp không đủ điều kiện: từ chối, mã `account_not_linked` (cùng mã Better Auth dùng khi email TOX chưa xác minh).
+  - Liên kết thủ công (`linkSocial`, AUTH-33) nhận biết qua `getOAuthState().link` và không áp quy tắc `@gmail.com`/`hd`.
+- Lỗi ở callback chuyển về `${CORS_ORIGIN}/login?error=<mã>` (`errorCallbackURL` của web và `onAPIError.errorURL`).
+  Web chỉ hiện câu tiếng Việt theo mã, không hiện `error_description`.
+- Hệ quả phụ: khi có `validateUserInfo`, `internalAdapter.createUser` gọi ngoài một request bị từ chối
+  (`validation_context_missing`). Script/test cần tạo user thì chèn thẳng vào DB hoặc đi qua endpoint.
+
 ### 4.4 Lỗi cần tránh
 
 - Không kiểm tra `state`, hoặc tin ID token do client gửi lên mà không verify.
 - Quên kiểm tra `aud`.
 - `callbackURL` không giới hạn, thành open redirect. Chỉ cho phép đường dẫn nội bộ.
-- Lưu access token của Google dạng rõ. TOX không cần gọi API Google nên không cần lưu.
+- Lưu access token của Google dạng rõ. TOX không cần gọi API Google; Better Auth vẫn lưu token nên bật `encryptOAuthTokens`.
 
 ### 4.5 Google One Tap (đã chốt làm sau, AUTH-50)
 
@@ -659,3 +677,4 @@ UI tuân theo [design system](../design/DESIGN.md): dùng component trong `share
 | 02/12/2026 | AUTH-16: khóa tạm theo email (chờ tăng dần từ lần sai thứ 5, khóa 15 phút lần thứ 10, báo rõ trạng thái khóa nên sửa mục 3.2; sơ đồ 3.1); thời gian phản hồi tối thiểu cho đăng ký (1000 ms) và quên mật khẩu (300 ms) kèm số đo sandbox. Chưa làm: CAPTCHA (AUTH-12); bộ đếm trong bộ nhớ (Redis ở AUTH-52) |
 | 02/12/2026 | AUTH-01 (một phần): chốt Better Auth + session cookie thay JWT (theo code đã chạy); chốt phương án chặt cho liên kết Google (`@gmail.com` hoặc `hd`), thêm vào mục 12 và sửa mục 4.3; chốt mật khẩu tối thiểu 12 ký tự; chốt Argon2id kèm ngưỡng đo trên VPS, không cho làm bài trước khi xác minh email, Google One Tap để sau |
 | 02/12/2026 | AUTH-18: đổi mật khẩu (mục 7.4, dòng `/change-password` ở bảng 3.3); cấu trúc web: `pages/settings`, `pages/settings-security`, `features/change-password`, `widgets/app-shell` |
+| 02/12/2026 | AUTH-31, 32: đăng nhập Google; bỏ `trustedProviders` khỏi mục 2.3 (làm Better Auth bỏ qua `email_verified`), thêm `validateUserInfo` và cách thực thi ở mục 4.3; `encryptOAuthTokens`; biến `VITE_GOOGLE_ENABLED` |

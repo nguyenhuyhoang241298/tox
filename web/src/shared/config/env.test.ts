@@ -18,3 +18,16 @@ test('a configured site key is kept', () => {
       .VITE_TURNSTILE_SITE_KEY,
   ).toBe('0x4AAA')
 })
+
+test('VITE_GOOGLE_ENABLED is off unless set to "true"', () => {
+  expect(envSchema.parse({}).VITE_GOOGLE_ENABLED).toBe(false)
+  expect(envSchema.parse({ VITE_GOOGLE_ENABLED: '' }).VITE_GOOGLE_ENABLED).toBe(
+    false,
+  )
+  expect(
+    envSchema.parse({ VITE_GOOGLE_ENABLED: 'true' }).VITE_GOOGLE_ENABLED,
+  ).toBe(true)
+  expect(
+    envSchema.parse({ VITE_GOOGLE_ENABLED: 'false' }).VITE_GOOGLE_ENABLED,
+  ).toBe(false)
+})

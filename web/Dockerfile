@@ -17,6 +17,9 @@ ENV VITE_API_URL=${VITE_API_URL}
 # Site key Turnstile (công khai). Thiếu thì bundle dùng key test của Cloudflare
 ARG VITE_TURNSTILE_SITE_KEY
 ENV VITE_TURNSTILE_SITE_KEY=${VITE_TURNSTILE_SITE_KEY}
+# Hiện nút "Tiếp tục với Google" khi bằng "true" (bật cùng GOOGLE_CLIENT_ID/SECRET ở backend)
+ARG VITE_GOOGLE_ENABLED
+ENV VITE_GOOGLE_ENABLED=${VITE_GOOGLE_ENABLED}
 RUN pnpm run build
 
 FROM caddy:2.11.9-alpine

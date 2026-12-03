@@ -12,6 +12,10 @@ export const envSchema = z.object({
   VITE_TURNSTILE_SITE_KEY: optional(
     z.string().min(1).default('1x00000000000000000000AA'),
   ),
+  // Hiện nút "Tiếp tục với Google"; chỉ chuỗi "true" mới bật. Bật cùng lúc với GOOGLE_CLIENT_ID/SECRET ở backend
+  VITE_GOOGLE_ENABLED: optional(
+    z.enum(['true', 'false']).default('false'),
+  ).transform((v) => v === 'true'),
 })
 
 export const env = envSchema.parse(import.meta.env)

@@ -160,7 +160,8 @@ Check `web/src/shared/ui` before creating a component; extend instead of duplica
 ## Do / Don't
 
 **Do:** generous whitespace; one primary action per screen; icons from `lucide-react` only, stroke
-1.75; Vietnamese microcopy with full diacritics.
+1.75 (exception: third-party brand marks lucide lacks, e.g. the Google "G" in `GoogleSignInButton`, drawn
+single-color with `currentColor`); Vietnamese microcopy with full diacritics.
 
 **Don't:** gradients, glassmorphism, more than one accent hue, emoji as icons, center-aligned
 paragraphs, gray text lighter than `muted-foreground`, confetti or animation during an exam,

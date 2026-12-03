@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { GoogleSignInButton } from '@/features/google-sign-in'
 import { SignUpForm } from '@/features/sign-up'
 import { ROUTES } from '@/shared/config'
 import { AuthPageShell, CardDescription, CardHeader } from '@/shared/ui'
@@ -22,6 +23,7 @@ export function RegisterPage() {
     >
       {/* Header chỉ hiện ở trạng thái form: màn hình gửi thành công có h1 riêng */}
       <SignUpForm
+        aboveForm={<GoogleSignInButton />}
         header={
           <CardHeader>
             <h1 className="text-h1">Tạo tài khoản</h1>

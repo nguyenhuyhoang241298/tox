@@ -11,6 +11,9 @@ vi.mock('@/shared/api', () => ({
     sendVerificationEmail: vi.fn(),
   },
 }))
+vi.mock('@/features/google-sign-in', () => ({
+  GoogleSignInButton: () => <button>nút Google</button>,
+}))
 vi.mock('@/shared/lib/password-strength', () => ({
   estimatePasswordStrength: vi.fn(async () => ({
     score: 3,
@@ -57,4 +60,9 @@ test('after success there is one h1 and it has focus', async () => {
   expect(headings).toHaveLength(1)
   expect(headings[0]).toHaveTextContent('Kiểm tra email của bạn')
   await waitFor(() => expect(headings[0]).toHaveFocus())
+})
+
+test('has the Google button above the form', () => {
+  renderPage()
+  expect(screen.getByRole('button', { name: 'nút Google' })).toBeInTheDocument()
 })
