@@ -5,7 +5,7 @@
 | Ngày | 03/12/2026 |
 | Task | AI-01 → (đặt trong plan, ghi vào `docs/tasks/ai.md`) |
 | Liên quan spec | [yeu-cau-ban-dau.md](../../spec/yeu-cau-ban-dau.md) NC-03 (AI Tutor) — bản này là trợ lý chat chung, chưa phải AI Tutor theo câu hỏi |
-| Trạng thái | Chờ duyệt |
+| Trạng thái | Chờ duyệt (đã chốt trần chi tiêu và thông báo dữ liệu) |
 
 ## 1. Mục đích
 
@@ -31,7 +31,8 @@ này…) mà chưa có ai để hỏi ngay. Một trợ lý AI luôn ở góc m�
 - Khách (chưa đăng nhập) dùng chat.
 - AI biết kết quả làm bài, câu đang làm của người học (tool use, ngữ cảnh trang) — để cho AI Tutor sau.
 - Gửi ảnh/file, giọng nói, sinh câu luyện tập có chấm điểm.
-- Trang quản trị chi phí AI.
+- Trang quản trị chi phí AI; trần chi tiêu toàn hệ thống trong code (dùng hạn mức của Anthropic Console, mục 4.6).
+- Hộp thoại xin đồng ý trước khi chat (chỉ hiện thông báo, mục 5.4).
 
 **Thất bại dù chạy được nếu:**
 
@@ -164,6 +165,10 @@ Viết bằng tiếng Anh (model theo dõi tốt hơn), nội dung chính:
   Vượt → 429 dạng lỗi Anthropic, message "Bạn đã gửi quá nhiều tin nhắn, hãy thử lại sau ít phút."
 - Ước tính: một lượt điển hình ~3.000 token vào + ~600 ra ≈ $0,0006; người dùng chạm trần 200 tin/ngày tốn khoảng
   $0,12/ngày.
+- **Trần toàn hệ thống (người dùng chốt):** đặt hạn mức chi tiêu hằng tháng cho API key trong Anthropic Console
+  (ví dụ $20/tháng ≈ 30.000 lượt). Không có bộ đếm trong code. Khi Anthropic từ chối vì hết hạn mức / lỗi thanh
+  toán, backend trả 503 "Trợ lý AI tạm thời chưa sẵn sàng" và ghi log mức `error` để người vận hành biết. Thêm bước
+  đặt hạn mức vào `deploy/README.md`.
 - Ghi log mỗi lượt khi stream xong (từ `finalMessage()` / sự kiện `message_delta`): `userId`, model,
   `input_tokens`, `output_tokens`, `stop_reason`, thời gian. **Không ghi nội dung tin nhắn.**
 
@@ -268,6 +273,11 @@ Desktop (≥ md)                                   Mobile (< md, useIsMobile)
 - Tự cuộn xuống cuối khi có chữ mới, trừ khi người dùng đang cuộn lên đọc.
 - Vùng tin nhắn `aria-live="polite"` cho trình đọc màn hình (đọc khi một tin hoàn tất, không đọc từng token).
 - Dòng nhỏ dưới ô nhập: "AI có thể sai. Hãy kiểm tra lại thông tin quan trọng."
+- **Thông báo dữ liệu (người dùng chốt, Nghị định 13/2023):** chat vẫn bật mặc định, không xin đồng ý. Lần đầu mở
+  khung chat trên trình duyệt đó, hiện một thông báo ngắn trên đầu hội thoại: "Tin nhắn của bạn được gửi tới
+  Anthropic (Mỹ) để AI trả lời và không được TOX lưu lại. Đừng gửi thông tin cá nhân như số điện thoại, địa chỉ."
+  Có nút "Đã hiểu"; nhớ đã xem bằng `localStorage` (bọc try/catch; mất thì hiện lại, không sao). Trang chính sách
+  quyền riêng tư (đang soạn) cần có đoạn tương ứng — ghi vào `docs/tasks/ai.md` như việc phụ thuộc.
 
 ### 5.5 Trang Cài đặt → Trợ lý AI
 
@@ -307,7 +317,21 @@ trường chỉ có hiệu lực ở test), không gọi API thật.
 - `docs/architecture/overview.md` (module `ai`, slice mới), README backend + `deploy/backend.env.example` (biến
   env), `docs/tasks/ai.md` (task mới), CLAUDE.md (thêm thứ dùng chung mới, ví dụ `anthropicClient`).
 
-## 8. Để builder tự quyết
+## 8. Quyết định do agent đưa ra (người dùng có thể sửa)
+
+- Hướng A, cột `ai_chat_enabled` qua `additionalFields`, tắt chỉ ẩn bong bóng.
+- Haiku 5.5 với `effort: "low"`, `max_tokens` 4096, không prompt caching.
+- Giới hạn 30 tin / 10 phút và 200 tin / ngày mỗi người, đổi được qua env.
+- Lịch sử gửi lên tối đa 20 tin; tin user ≤ 2.000 ký tự.
+- Bong bóng hiện trên mọi trang trong `AppShell`. Khi làm trang thi thử, trang đó tự ẩn bong bóng (thi thật không
+  có trợ giúp) — làm cơ chế ẩn lúc đó, không làm trước.
+- Mọi request tới limiter đều tính lượt (kể cả lượt lỗi) để đơn giản; bộ đếm trong bộ nhớ mất khi khởi động lại là
+  chấp nhận được vì đã có trần ở Console.
+- Body tối đa: 20 tin có thể vượt giới hạn 100 kB mặc định của `express.json()`; builder nâng giới hạn riêng cho
+  route AI hoặc giảm độ dài tối đa tin assistant cho vừa.
+- Nếu `deploy/caddy` bật `encode` (nén), loại trừ `text/event-stream` để stream không bị gom.
+
+## 9. Để builder tự quyết
 
 - Câu chữ system prompt, tin chào, gợi ý; số liệu kích thước khung chat.
 - Tách component bên trong `features/ai-chat`.
