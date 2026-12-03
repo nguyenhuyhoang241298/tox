@@ -8,7 +8,8 @@ ENV PATH="$PNPM_HOME:$PATH"
 # pnpm theo trường packageManager trong package.json
 RUN corepack enable
 WORKDIR /app
-COPY package.json pnpm-lock.yaml ./
+# .pnpmfile.cjs phải có trước khi cài: pnpm so checksum của nó với pnpm-lock.yaml
+COPY package.json pnpm-lock.yaml .pnpmfile.cjs ./
 
 # Chỉ dependency production
 FROM base AS prod-deps
