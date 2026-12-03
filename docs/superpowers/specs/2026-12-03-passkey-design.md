@@ -5,7 +5,7 @@
 | Ngày | 03/12/2026 |
 | Task | AUTH-40, 41, 42, 43, 44, 45, 46 ([tasks/auth.md](../../tasks/auth.md#phase-3-passkey-34-ngày)) |
 | Thiết kế gốc | [architecture/auth.md mục 5](../../architecture/auth.md#5-passkey-webauthn) |
-| Trạng thái | Chờ duyệt |
+| Trạng thái | Đã triển khai (03/12/2026) |
 
 ## 1. Mục đích
 
@@ -265,3 +265,4 @@ Passkey chỉ là cách đăng nhập thêm, nên mất passkey thì dùng mật
 | Ngày | Thay đổi |
 | --- | --- |
 | 03/12/2026 | Tạo thiết kế |
+| 03/12/2026 | Đã triển khai AUTH-40 → 46; chỗ lệch (SimpleWebAuthn v13, `PASSKEY_RP_ID=tox.io.vn`, thư báo khi xóa, nudge không có thông báo thành công) ghi ở [tasks/auth.md](../../tasks/auth.md#phase-3-passkey-34-ngày) |

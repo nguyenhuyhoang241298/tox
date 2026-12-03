@@ -15,9 +15,9 @@
   `CaptchaField`, `captchaHeaders`, `toCaptchaErrorMessage`, `CAPTCHA_PENDING_LABEL`, `FormAlert variant="success"`,
   `GoogleSignInButton` + `toGoogleErrorMessage` (`features/google-sign-in`; `SignInForm`/`SignUpForm` nhận `aboveForm`),
   shadcn `Sidebar` (+ `Sheet`, `Tooltip`, `Separator`, `Skeleton`; add more with `pnpm dlx shadcn@latest add`, never
-  overwrite `button`/`input`), `useIsMobile`, `useInFlightGuard` (chặn gửi hai lần theo key), `useOneTimeSearchParams` (đọc tham số URL một lần rồi xóa, vd. `?error=` của Google), `GoogleIcon`, `AppShell` (`widgets/app-shell`, menu in `MAIN_NAV`), settings sections
+  overwrite `button`/`input`), `useIsMobile`, `useInFlightGuard` (chặn gửi hai lần theo key), `useOneTimeSearchParams` (đọc tham số URL một lần rồi xóa, vd. `?error=` của Google), `GoogleIcon`, `describeUserAgent` + `formatTimeAgo` (`shared/lib/format`), `isSessionNotFresh` / `toRateLimitedOr` (`shared/lib/auth-api`), `isWebAuthnSupported` / `isPasskeyCancel` / `isPlatformAuthenticatorAvailable` (`shared/lib/webauthn`), `ReauthAction` / `isSessionFresh` / `NoticeAlert` / `toErrorNotice` (`entities/session`; phiên quá 10 phút thì mời đăng nhập lại), `useActionNotice`, `usePendingVariables`, `LoadErrorAlert`, `PasskeysCard` / `PasskeyNudge` (`features/passkeys`), `PasskeySignInButton` (`features/passkey-sign-in`), `AppShell` (`widgets/app-shell`, menu in `MAIN_NAV`), settings sections
   (`SETTINGS_SECTIONS` in `pages/settings`: new section = entry + page + child route); test helpers in
-  `shared/lib/testing` (`captchaFormContract`, `turnstileMock`). Check `shared/` before writing
+  `shared/lib/testing` (`captchaFormContract`, `turnstileMock`); E2E Playwright + passkey ảo: `pnpm e2e` trong `web/` (seed `E2E_SEED=1 pnpm e2e:seed`). Check `shared/` before writing
   something new.
 - Backend: API cần đăng nhập dùng `requireSession` / `requireFreshSession` (10 phút) / `isSessionFresh` ở
   `backend/src/common/middleware/requireSession.ts`. Better Auth đặt `freshAge: 0`, nên endpoint nhạy cảm có sẵn của
