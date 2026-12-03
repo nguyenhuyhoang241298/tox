@@ -2,6 +2,7 @@ import { LogOut, Settings } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useSession, useSignOut } from '@/entities/session'
+import { AiChatWidget } from '@/features/ai-chat'
 import { PasskeyNudge } from '@/features/passkeys'
 import { ROUTES } from '@/shared/config'
 import { useInFlightGuard } from '@/shared/lib'
@@ -37,6 +38,7 @@ const SETTINGS_ITEM: NavItem = {
  * và thanh trên cùng. `children` là trang, tự có `<main>`.
  */
 export function AppShell({ children }: { children: ReactNode }) {
+  const { user } = useSession()
   return (
     <SidebarProvider>
       <Sidebar collapsible="icon">
@@ -78,6 +80,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <PasskeyNudge />
         {children}
       </SidebarInset>
+      {/* key theo user: đổi tài khoản thì khung chat và hội thoại cũ không còn */}
+      {user?.aiChatEnabled && <AiChatWidget key={user.id} />}
     </SidebarProvider>
   )
 }
