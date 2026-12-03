@@ -1,6 +1,8 @@
 # CLAUDE.md
 
 - Docs live in `docs/` (spec, architecture, design). Start with `docs/README.md`.
+- Git: branch `<type>/<mã-task>-<mô-tả>` (vd. `feat/auth-34-passkey`), commit và tiêu đề PR theo Conventional
+  Commits 1.0.0 (`feat(auth): …`, mã task ở footer `Refs: AUTH-34`). Chi tiết: `docs/conventions/git.md`.
 - UI work in `web/` MUST follow `docs/design/DESIGN.md`. Read it before creating or editing any
   component: use only semantic tokens from `web/src/app/styles/index.css`, reuse
   `web/src/shared/ui`, no hardcoded colors (`pnpm check:tokens` enforces it).

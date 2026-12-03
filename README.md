@@ -9,7 +9,7 @@ vietlearn/      # tên repo trên GitHub (dự kiến đổi thành tox)
 ├── web/       # Frontend (giao diện người dùng)
 ├── backend/   # Backend (API, xử lý dữ liệu)
 ├── deploy/    # Docker Compose, Caddy (HTTPS), script deploy lên VPS
-└── docs/      # Tài liệu: yêu cầu (spec), kiến trúc (architecture), thiết kế (design)
+└── docs/      # Tài liệu: yêu cầu (spec), kiến trúc (architecture), thiết kế (design), quy ước (conventions)
 ```
 
 ## Tài liệu
@@ -18,6 +18,7 @@ vietlearn/      # tên repo trên GitHub (dự kiến đổi thành tox)
 - [Kiến trúc v1 (đề xuất)](docs/architecture/v1.md)
 - [Tổng quan code hiện có](docs/architecture/overview.md)
 - [Design system](docs/design/DESIGN.md)
+- [Quy ước Git (branch, commit theo Conventional Commits 1.0.0)](docs/conventions/git.md)
 
 ## Chạy local
 
