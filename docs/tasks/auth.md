@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Trạng thái | Đang làm |
+| Trạng thái | Xong phần cốt lõi (Phase 0–3); còn task nâng cấp làm sau |
 | Thiết kế | [docs/architecture/auth.md](../architecture/auth.md) |
 | Yêu cầu | CB-01, PF-05 ([spec](../spec/yeu-cau-ban-dau.md)) |
 | Ước lượng | ~14–19 ngày công (1 dev fullstack) |
@@ -20,9 +20,6 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 
 ## Phase 0: Nền tảng (2–3 ngày)
 
-- [~] **AUTH-01** (Docs) Chốt các câu hỏi ở [mục 12 của thiết kế](../architecture/auth.md#12-câu-hỏi-cần-chốt). Cập nhật PF-05 trong spec và dòng "Xác thực" trong [v1](../architecture/v1.md).
-  - Xong khi: thiết kế chuyển trạng thái `Đã chốt`.
-  - Một phần (02/12/2026): đã chốt Better Auth + session cookie (đã sửa PF-05 và v1), proxy cùng origin, liên kết Google phương án chặt. Mật khẩu tối thiểu chốt 12; Argon2id giữ tham số hiện tại; không cho làm bài trước khi xác minh email; One Tap để sau (AUTH-50). Còn: đo Argon2id trên VPS (p95 băm < 250 ms thì giữ nguyên, xem mục 12 của thiết kế), xong thì chuyển thiết kế sang `Đã chốt`.
 - [x] **AUTH-02** (Infra) Docker Compose cho local: PostgreSQL + Mailpit.
   - Xong (nhánh feat/auth-40-passkey, [PR #18](https://github.com/nguyenhuyhoang241298/tox/pull/18)). Mailpit có từ nhánh feat/auth-mailer; thêm PostgreSQL 16 vào `backend/compose.dev.yaml` (127.0.0.1:5432, user/mật khẩu/DB `tox`, khớp `.env.template`) khi làm E2E của AUTH-46.
   - Xong khi: `docker compose up` chạy được DB và xem được email ở Mailpit.
@@ -62,8 +59,6 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
   - Xong (nhánh claude/friendly-archimedes-dwfh9y). Endpoint `/change-password` của Better Auth, siết bằng hook: chính sách mật khẩu như đăng ký, luôn thu hồi phiên khác (bỏ qua `revokeOtherSessions` của client), nhập sai mật khẩu hiện tại 5 lần/15 phút theo user thì 429 `CHANGE_PASSWORD_THROTTLED` (bộ đếm trong bộ nhớ, AUTH-52), thư báo đã đổi; rate limit IP 10/15 phút. Không dùng fresh session (đã cần mật khẩu hiện tại), không CAPTCHA. Web: khung ứng dụng có sidebar shadcn cho mọi trang sau đăng nhập (mobile mở dạng ngăn kéo; nút đăng xuất chuyển từ trang chủ vào sidebar), trang `/settings` (mục lấy từ `SETTINGS_SECTIONS`) và `/settings/security` với khối "Đổi mật khẩu". Trang Bảo mật là chỗ gắn AUTH-19, 33, 41. Chi tiết: [architecture/auth.md mục 7.4](../architecture/auth.md#74-đổi-mật-khẩu-khi-đang-đăng-nhập-auth-18-đã-triển-khai).
 - [x] **AUTH-19** (BE+FE) Đăng xuất; danh sách phiên đăng nhập trong trang Bảo mật, thu hồi từng phiên hoặc tất cả.
   - Xong (nhánh claude/keen-albattani-89mldt). Dùng endpoint có sẵn của Better Auth (`/list-sessions`, `/revoke-session`, `/revoke-other-sessions`); đặt `session.freshAge: 0` để danh sách luôn xem được; rate limit thu hồi 30/phút/IP. Lệch: `/list-sessions` trả token trần của từng phiên cho trình duyệt (cookie có chữ ký, không bật plugin `bearer`, nên chấp nhận); "tất cả" là mọi phiên **khác**, phiên hiện tại đăng xuất bằng nút ở sidebar; không hộp thoại xác nhận. Web: khối "Phiên đăng nhập" (`features/sessions`): thiết bị đọc từ user agent, IP, lần hoạt động gần nhất, nhãn "Thiết bị này". Thời hạn phiên vẫn mặc định 7 ngày (thiết kế ghi 30 ngày, chưa đổi). Thiết kế: [specs/2026-12-03-phien-dang-nhap-design.md](../superpowers/specs/2026-12-03-phien-dang-nhap-design.md).
-- [ ] **AUTH-20** (BE) Ghi `auth_event` cho đăng nhập (thành công/thất bại), đăng ký, khóa tạm, yêu cầu reset, đổi mật khẩu. Kiểm tra log không chứa mật khẩu/token/cookie.
-- [ ] **AUTH-21** (BE) Integration test Phase 1 ([mục 11](../architecture/auth.md#11-chiến-lược-kiểm-thử)): luồng đầy đủ, thông điệp giống nhau khi email tồn tại/không tồn tại, 429, token hết hạn/dùng lại, reset thu hồi session.
 
 ## Phase 2: Google (2–3 ngày)
 
@@ -75,7 +70,6 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
   - Xong. Lệch: **không** đặt `trustedProviders` (Better Auth sẽ bỏ qua `email_verified` khi tự gộp); quy tắc `email_verified` + `@gmail.com`/`hd` nằm ở `user.validateUserInfo` (`googleLinking.ts`), liên kết thủ công (AUTH-33) không bị quy tắc này chặn. Tạo tài khoản mới từ Google khi `email_verified` không phải `true` bị từ chối. Test luồng callback đầy đủ (mock server) để AUTH-34. Chi tiết: [architecture/auth.md mục 4.3](../architecture/auth.md#43-liên-kết-tài-khoản-account-linking).
 - [x] **AUTH-33** (FE) Trang Bảo mật: liên kết/hủy liên kết Google (cần fresh session, không cho hủy phương thức cuối cùng).
   - Xong (nhánh claude/amazing-dijkstra-kbjwn5). Khối "Tài khoản liên kết" (`features/linked-accounts`) dùng `/list-accounts`, `/link-social`, `/unlink-account` của Better Auth. Phiên quá 10 phút: 403 `SESSION_NOT_FRESH`, web mời đăng nhập lại (đăng xuất rồi `/login?redirectTo=/settings/security`). Lệch/thêm: before hook chặn cả `/link-social` (Better Auth không kiểm tra), không cho hủy tài khoản `credential` (400 `CANNOT_UNLINK_PASSWORD`), không cho liên kết thẳng bằng `idToken` (400 `ID_TOKEN_LINK_DISABLED`, đường này không có thư báo), thư báo khi liên kết thủ công và khi hủy liên kết, rate limit 10/phút/IP. Liên kết thủ công chỉ nhận email Google trùng email TOX. Chưa test luồng callback liên kết đầy đủ (để AUTH-34) và chưa thử với Google thật. Thiết kế: [specs/2026-12-03-lien-ket-google-design.md](../superpowers/specs/2026-12-03-lien-ket-google-design.md).
-- [ ] **AUTH-34** (BE) Test với `oauth2-mock-server`: `state` sai, `aud` sai, `email_verified=false`, liên kết khi email TOX chưa xác minh bị từ chối.
 
 ## Phase 3: Passkey (3–4 ngày)
 
@@ -94,7 +88,26 @@ Ký hiệu phần: **BE** backend, **FE** web, **Infra** hạ tầng/cấu hình
 - [x] **AUTH-46** (FE) E2E Playwright + virtual authenticator: tạo, đăng nhập (nút và autofill), xóa passkey.
   - Xong. Playwright 1.63 + CDP virtual authenticator, 5 kịch bản, `pnpm e2e` trong `web/`; seed `E2E_SEED=1 pnpm e2e:seed` (từ chối nếu thiếu cờ hoặc ở production). Job CI `e2e` (postgres:16) chặn deploy. Lệch: kịch bản autofill chỉ kiểm tra mở `/login` là đăng nhập bằng autofill (headless không có dropdown để bấm).
 
-## Phase 4: Hoàn thiện (3–4 ngày)
+## Nâng cấp hệ thống (làm sau)
+
+Phần cốt lõi (Phase 0–3) đã xong và đang chạy. Các task dưới đây chưa làm (hoặc làm dở), không chặn việc dùng
+tính năng xác thực, nên tạm gom về đây để làm sau khi cần nâng cấp hệ thống. Giữ nguyên mã task để các tài liệu
+khác vẫn trỏ đúng. Dòng con "(Phase … cũ)" ghi task từng thuộc phase nào.
+
+### Chốt thiết kế và kiểm thử
+
+- [~] **AUTH-01** (Docs) Chốt các câu hỏi ở [mục 12 của thiết kế](../architecture/auth.md#12-câu-hỏi-cần-chốt). Cập nhật PF-05 trong spec và dòng "Xác thực" trong [v1](../architecture/v1.md).
+  - Xong khi: thiết kế chuyển trạng thái `Đã chốt`.
+  - Một phần (02/12/2026): đã chốt Better Auth + session cookie (đã sửa PF-05 và v1), proxy cùng origin, liên kết Google phương án chặt. Mật khẩu tối thiểu chốt 12; Argon2id giữ tham số hiện tại; không cho làm bài trước khi xác minh email; One Tap để sau (AUTH-50). Còn: đo Argon2id trên VPS (p95 băm < 250 ms thì giữ nguyên, xem mục 12 của thiết kế), xong thì chuyển thiết kế sang `Đã chốt`.
+  - (Phase 0 cũ) Việc còn lại chỉ đo được trên VPS, không chặn tính năng.
+- [ ] **AUTH-20** (BE) Ghi `auth_event` cho đăng nhập (thành công/thất bại), đăng ký, khóa tạm, yêu cầu reset, đổi mật khẩu. Kiểm tra log không chứa mật khẩu/token/cookie.
+  - (Phase 1 cũ) Bảng `auth_event` chưa tạo; các tính năng đã làm (đăng nhập, khóa tạm, đổi mật khẩu, passkey, …) đều để phần ghi event cho task này.
+- [ ] **AUTH-21** (BE) Integration test Phase 1 ([mục 11](../architecture/auth.md#11-chiến-lược-kiểm-thử)): luồng đầy đủ, thông điệp giống nhau khi email tồn tại/không tồn tại, 429, token hết hạn/dùng lại, reset thu hồi session.
+  - (Phase 1 cũ) Mỗi tính năng đã có test riêng; còn thiếu bộ integration test chạy cả luồng.
+- [ ] **AUTH-34** (BE) Test với `oauth2-mock-server`: `state` sai, `aud` sai, `email_verified=false`, liên kết khi email TOX chưa xác minh bị từ chối.
+  - (Phase 2 cũ) Hiện chỉ có test đơn vị cho hàm kiểm tra và test giao diện.
+
+### Hoàn thiện production (Phase 4 cũ)
 
 - [ ] **AUTH-50** (FE+BE) Tùy chọn, làm khi đã có CSP (AUTH-51) và đăng nhập Google chiếm phần đáng kể (AUTH-01): Google One Tap (plugin `one-tap`, CSP cho `accounts.google.com/gsi/`).
 - [ ] **AUTH-51** (Infra) Production: reverse proxy hoặc subdomain cùng site, HTTPS + HSTS, CSP, SPF/DKIM/DMARC cho domain gửi email.
@@ -113,8 +126,8 @@ flowchart LR
     P0[Phase 0<br/>nền tảng] --> P1[Phase 1<br/>email + mật khẩu]
     P1 --> P2[Phase 2<br/>Google]
     P1 --> P3[Phase 3<br/>passkey]
-    P2 --> P4[Phase 4<br/>hoàn thiện]
-    P3 --> P4
+    P2 --> U[Nâng cấp<br/>làm sau]
+    P3 --> U
 ```
 
 Phase 2 và 3 làm song song được. AUTH-32 (linking) phụ thuộc AUTH-14 (xác minh email).
@@ -137,3 +150,4 @@ Phase 2 và 3 làm song song được. AUTH-32 (linking) phụ thuộc AUTH-14 (
 | 03/12/2026 | Xong AUTH-06 (middleware phiên) và AUTH-19 (phiên đăng nhập); lệch: `freshAge: 0` (bù bằng hook chặn `/unlink-account`), token phiên lộ ra JS qua `/list-sessions` |
 | 03/12/2026 | Xong AUTH-33 (liên kết/hủy liên kết Google); thêm: `/link-social` cũng cần phiên fresh, chặn hủy mật khẩu, thư báo |
 | 03/12/2026 | Xong AUTH-40 → 46 (Phase 3 passkey) và phần PostgreSQL của AUTH-02 (xong hẳn); lệch: SimpleWebAuthn v13, `PASSKEY_RP_ID=tox.io.vn`, thêm thư báo khi xóa, AUTH-42 chưa ghi `auth_event` (để AUTH-20), autofill E2E chỉ kiểm tra đăng nhập |
+| 03/12/2026 | Gom các task chưa làm (AUTH-01 làm dở, AUTH-20, 21, 34, 50 → 57) vào mục "Nâng cấp hệ thống (làm sau)" ở cuối; bỏ Phase 4; giữ nguyên mã task |
