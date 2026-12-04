@@ -10,7 +10,9 @@ function mockSession(value: {
   isPending: boolean
 }) {
   vi.mocked(useSession).mockReturnValue({
-    user: value.user ? { id: '1', email: 'a@b.vn', ...value.user } : null,
+    user: value.user
+      ? { id: '1', email: 'a@b.vn', aiChatEnabled: true, ...value.user }
+      : null,
     sessionId: null,
     sessionCreatedAt: null,
     isPending: value.isPending,

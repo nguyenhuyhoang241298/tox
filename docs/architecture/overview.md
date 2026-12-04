@@ -25,16 +25,16 @@ Node 24 LTS và pnpm, phiên bản ghi trong `.tool-versions` ở gốc repo. CI
 web/src/
 ├── app/       # Khởi tạo ứng dụng: provider, router, style toàn cục
 ├── pages/     # Mỗi trang là một slice: landing (trang giới thiệu cho khách), home (trang chủ học viên),
-│   │          # coming-soon (trang chờ cho tính năng chưa làm), register (đăng ký), verify-email (xác minh email), dev-ui (kitchen sink, chỉ khi dev)
+│   │          # coming-soon (trang chờ cho tính năng chưa làm), register (đăng ký), verify-email (xác minh email), settings-ai (Cài đặt › Trợ lý AI), dev-ui (kitchen sink, chỉ khi dev)
 │   └── landing/
 │       ├── ui/      # Component của trang
 │       ├── config/  # Nội dung tĩnh (tính năng, bảng giá, hỏi đáp)
 │       └── index.ts # Public API của slice
-├── features/  # Tính năng của người dùng: sign-up (form đăng ký), verify-email (xác minh email, nhập lại mật khẩu)
+├── features/  # Tính năng của người dùng: sign-up (form đăng ký), verify-email (xác minh email, nhập lại mật khẩu), ai-chat (bong bóng chat với trợ lý AI và công tắc bật/tắt trong Cài đặt)
 ├── entities/  # Thực thể nghiệp vụ dùng chung (hiện có: session = trạng thái đăng nhập, lấy từ Better Auth qua useSession())
 └── shared/    # Code dùng chung, không phụ thuộc nghiệp vụ
     ├── ui/      # Component dùng chung theo design system (button, card, input, badge, progress-bar, answer-option, reading-passage)
-    ├── api/     # Cấu hình TanStack Query, `authClient` (Better Auth client gọi /api/v1/auth)
+    ├── api/     # Cấu hình TanStack Query, `authClient` (Better Auth client gọi /api/v1/auth), `anthropic-client` (SDK Anthropic gọi proxy /api/v1/ai)
     ├── config/  # Biến môi trường, danh sách route (ROUTES), cấu hình test
     └── lib/     # Tiện ích (ví dụ hàm cn)
 ```
@@ -55,6 +55,7 @@ backend/src/
 ├── server.ts       # Tạo app Express, gắn middleware và route
 ├── api/            # Các module tính năng
 │   ├── auth/         # Better Auth: /api/v1/auth/* (auth.ts, password.ts, hooks.ts, clientIp.ts, plugin verify-email, test)
+│   ├── ai/           # Chat AI: POST /api/v1/ai/v1/messages (aiChatService, aiChatModel, aiChatRateLimiter, aiChatController, aiRouter, systemPrompt)
 │   ├── healthCheck/  # GET /api/v1/health-check
 │   └── users/        # /api/v1/users
 │       ├── userRouter.ts      # Khai báo route + tài liệu OpenAPI

@@ -14,6 +14,7 @@ const prod = {
 	MAIL_FROM: "TOX <no-reply@mail.tox.io.vn>",
 	TURNSTILE_SECRET_KEY: "0x-secret",
 	PASSKEY_RP_ID: "tox.example",
+	ANTHROPIC_API_KEY: "sk-ant-test",
 };
 
 function issuePaths(input: Record<string, unknown>) {
@@ -125,5 +126,28 @@ describe("envSchema PASSKEY_RP_ID", () => {
 		expect(envSchema.parse({ ...base, NODE_ENV: "test", PASSKEY_RP_ID: "example.com" }).PASSKEY_RP_ID).toBe(
 			"example.com",
 		);
+	});
+});
+
+describe("envSchema trợ lý AI", () => {
+	it("production thiếu ANTHROPIC_API_KEY thì lỗi đúng biến", () => {
+		const { ANTHROPIC_API_KEY: _k, ...noKey } = prod;
+		expect(issuePaths(noKey)).toContain("ANTHROPIC_API_KEY");
+		expect(issuePaths(prod)).toEqual([]);
+	});
+
+	it("dev không có key vẫn hợp lệ, dùng giá trị mặc định", () => {
+		const parsed = envSchema.parse({ ...base, NODE_ENV: "development" });
+		expect(parsed.ANTHROPIC_API_KEY).toBeUndefined();
+		expect(parsed.AI_CHAT_MODEL).toBe("claude-haiku-5-5");
+		expect(parsed.AI_CHAT_RATE_LIMIT_PER_10_MIN).toBe(30);
+		expect(parsed.AI_CHAT_DAILY_LIMIT).toBe(200);
+	});
+
+	it("ANTHROPIC_API_KEY rỗng coi như chưa đặt", () => {
+		expect(
+			envSchema.parse({ ...base, NODE_ENV: "development", ANTHROPIC_API_KEY: "" }).ANTHROPIC_API_KEY,
+		).toBeUndefined();
+		expect(issuePaths({ ...prod, ANTHROPIC_API_KEY: "" })).toContain("ANTHROPIC_API_KEY");
 	});
 });

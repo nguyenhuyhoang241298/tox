@@ -8,7 +8,9 @@ vi.mock('@/entities/session')
 
 function mockSession(user: { name: string } | null, isPending = false) {
   vi.mocked(useSession).mockReturnValue({
-    user: user ? { id: '1', email: 'a@b.vn', ...user } : null,
+    user: user
+      ? { id: '1', email: 'a@b.vn', aiChatEnabled: true, ...user }
+      : null,
     sessionId: null,
     sessionCreatedAt: null,
     isPending,

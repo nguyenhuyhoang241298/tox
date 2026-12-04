@@ -2,6 +2,7 @@ import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { captcha } from "better-auth/plugins/captcha";
+import { z } from "zod";
 import { captchaOptions } from "@/api/auth/captcha";
 import { CLIENT_IP_HEADER } from "@/api/auth/clientIp";
 import { buildVerifyUrl, signupAttemptMessage, verifyEmailMessage } from "@/api/auth/emails";
@@ -85,7 +86,20 @@ export const auth = betterAuth({
 		// Quy tắc @gmail.com / hd nằm ở validateUserInfo (googleLinking.ts).
 		accountLinking: { enabled: true, requireLocalEmailVerified: true, allowDifferentEmails: false },
 	},
-	user: { validateUserInfo },
+	user: {
+		validateUserInfo,
+		// Bật/tắt bong bóng chat AI theo tài khoản (AI-04); web đọc từ get-session, ghi bằng update-user
+		// Better Auth không tự kiểm tra kiểu của additionalFields nên cần validator.input (z.boolean() nghiêm ngặt: "no" → 400).
+		additionalFields: {
+			aiChatEnabled: {
+				type: "boolean",
+				required: false,
+				defaultValue: true,
+				input: true,
+				validator: { input: z.boolean() },
+			},
+		},
+	},
 	// Thư báo khi người dùng tự liên kết Google (AUTH-33); đăng ký mới / tự gộp không có state.link nên không gửi
 	databaseHooks: { account: { create: { after: (created) => notifyManualGoogleLink(created) } } },
 	// freshAge: 0 tắt kiểm tra "phiên vừa đăng nhập" của Better Auth để /list-sessions luôn dùng được (AUTH-19).

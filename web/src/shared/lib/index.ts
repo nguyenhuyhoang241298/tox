@@ -17,6 +17,7 @@ export {
 } from './auth-api'
 export { newPasswordSchema, PASSWORD_ERROR_MESSAGES } from './password'
 export { cn } from './utils'
+export { readStorage, writeStorage } from './safe-storage'
 export { safeRedirect } from './safe-redirect'
 export { useHashToken } from './hooks/use-hash-token'
 export {

@@ -37,3 +37,38 @@ test('signed out: no session time', () => {
 
   expect(result.current.sessionCreatedAt).toBeNull()
 })
+
+test('aiChatEnabled defaults to true when the field is missing', () => {
+  clientSession.mockReturnValue({
+    data: {
+      user: { id: 'u1', name: 'Lan', email: 'lan@example.vn' },
+      session: { id: 's1', createdAt: '2026-12-03T05:00:00.000Z' },
+    },
+    isPending: false,
+    refetch: vi.fn(),
+  } as never)
+
+  expect(
+    renderHook(() => useSession()).result.current.user?.aiChatEnabled,
+  ).toBe(true)
+})
+
+test('aiChatEnabled keeps false', () => {
+  clientSession.mockReturnValue({
+    data: {
+      user: {
+        id: 'u1',
+        name: 'Lan',
+        email: 'lan@example.vn',
+        aiChatEnabled: false,
+      },
+      session: { id: 's1', createdAt: '2026-12-03T05:00:00.000Z' },
+    },
+    isPending: false,
+    refetch: vi.fn(),
+  } as never)
+
+  expect(
+    renderHook(() => useSession()).result.current.user?.aiChatEnabled,
+  ).toBe(false)
+})

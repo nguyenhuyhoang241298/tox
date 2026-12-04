@@ -83,6 +83,17 @@ export const envSchema = z
 		// Chuỗi rỗng coi như chưa đặt (biến trống trong file env).
 		GOOGLE_CLIENT_ID: emptyAsUnset(z.string().min(1).optional()),
 		GOOGLE_CLIENT_SECRET: emptyAsUnset(z.string().min(1).optional()),
+
+		// Trợ lý AI (Anthropic). Bắt buộc khi NODE_ENV=production; dev/test thiếu key thì endpoint chat trả 503.
+		// Chuỗi rỗng coi như chưa đặt.
+		ANTHROPIC_API_KEY: emptyAsUnset(z.string().min(1).optional()),
+
+		// Model dùng cho chat AI
+		AI_CHAT_MODEL: emptyAsUnset(z.string().min(1).default("claude-haiku-5-5")),
+
+		// Giới hạn số tin nhắn chat AI của mỗi người dùng: trong 10 phút và trong 24 giờ
+		AI_CHAT_RATE_LIMIT_PER_10_MIN: z.coerce.number().int().positive().default(30),
+		AI_CHAT_DAILY_LIMIT: z.coerce.number().int().positive().default(200),
 	})
 	.superRefine((e, ctx) => {
 		if (e.NODE_ENV === "production" && !e.CORS_ORIGIN) {
@@ -93,7 +104,13 @@ export const envSchema = z
 			});
 		}
 		if (e.NODE_ENV === "production") {
-			for (const key of ["RESEND_API_KEY", "MAIL_FROM", "TURNSTILE_SECRET_KEY", "PASSKEY_RP_ID"] as const) {
+			for (const key of [
+				"RESEND_API_KEY",
+				"MAIL_FROM",
+				"TURNSTILE_SECRET_KEY",
+				"PASSKEY_RP_ID",
+				"ANTHROPIC_API_KEY",
+			] as const) {
 				if (!e[key]) {
 					ctx.addIssue({
 						code: z.ZodIssueCode.custom,

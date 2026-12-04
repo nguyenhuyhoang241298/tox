@@ -24,6 +24,7 @@
 		"e2e:seed": "tsx scripts/e2e-seed.ts"
 	},
 	"dependencies": {
+		"@anthropic-ai/sdk": "1.16.0",
 		"@asteasolutions/zod-to-openapi": "7.3.4",
 		"@better-auth/passkey": "1.7.29",
 		"@node-rs/argon2": "2.2.2",

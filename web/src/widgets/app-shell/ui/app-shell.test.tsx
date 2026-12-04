@@ -4,13 +4,17 @@ import { MemoryRouter } from 'react-router'
 import { useSession } from '@/entities/session'
 import { authClient } from '@/shared/api'
 import { useIsMobile } from '@/shared/lib'
+import { anthropicTextResponse } from '@/shared/lib/testing'
 import { AppShell } from './app-shell'
 
 vi.mock('@/entities/session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/session')>()),
   useSession: vi.fn(),
 }))
-vi.mock('@/shared/api', () => ({ authClient: { signOut: vi.fn() } }))
+vi.mock('@/shared/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/api')>()),
+  authClient: { signOut: vi.fn() },
+}))
 vi.mock('@/shared/lib', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib')>()),
   useIsMobile: vi.fn(() => false),
@@ -24,7 +28,12 @@ beforeEach(() => {
   signOut.mockReset()
   vi.mocked(useIsMobile).mockReturnValue(false)
   vi.mocked(useSession).mockReturnValue({
-    user: { id: '1', name: 'Lan', email: 'lan@example.vn' },
+    user: {
+      id: '1',
+      name: 'Lan',
+      email: 'lan@example.vn',
+      aiChatEnabled: true,
+    },
     sessionId: 'session-1',
     sessionCreatedAt: new Date('2026-12-03T00:00:00Z'),
     isPending: false,
@@ -169,4 +178,66 @@ test('the top bar clears the notch', () => {
     .getByRole('button', { name: 'Mở/đóng thanh bên' })
     .closest('header')
   expect(bar?.className).toContain('safe-area-inset-top')
+})
+
+function mockUser(id: string, aiChatEnabled: boolean) {
+  vi.mocked(useSession).mockReturnValue({
+    user: { id, name: 'Lan', email: 'lan@example.vn', aiChatEnabled },
+    sessionId: 'session-1',
+    sessionCreatedAt: new Date('2026-12-03T00:00:00Z'),
+    isPending: false,
+    refetch,
+  })
+}
+
+test('shows the AI chat bubble when aiChatEnabled is true', () => {
+  renderAt('/')
+  expect(
+    screen.getByRole('button', { name: 'Mở trợ lý AI' }),
+  ).toBeInTheDocument()
+})
+
+test('hides the AI chat bubble when aiChatEnabled is false', () => {
+  mockUser('1', false)
+  renderAt('/')
+  expect(screen.queryByRole('button', { name: 'Mở trợ lý AI' })).toBeNull()
+})
+
+test('a different user does not see the previous user chat', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => anthropicTextResponse('Chào bạn!')),
+  )
+  try {
+    const client = new QueryClient()
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/']}>
+          <AppShell>
+            <main>nội dung trang</main>
+          </AppShell>
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const view = render(tree())
+    fireEvent.click(screen.getByRole('button', { name: 'Mở trợ lý AI' }))
+    const box = screen.getByPlaceholderText('Hỏi về tiếng Anh hoặc TOEIC…')
+    fireEvent.change(box, { target: { value: 'bí mật của Lan' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('ai-chat-announcer')).toHaveTextContent(
+        'Chào bạn!',
+      ),
+    )
+    expect(screen.getByText('bí mật của Lan')).toBeInTheDocument()
+
+    mockUser('2', true)
+    view.rerender(tree())
+    fireEvent.click(screen.getByRole('button', { name: 'Mở trợ lý AI' }))
+    expect(screen.queryByText('bí mật của Lan')).toBeNull()
+    expect(screen.queryByText('Chào bạn!')).toBeNull()
+    expect(screen.getByTestId('ai-chat-announcer')).toBeEmptyDOMElement()
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

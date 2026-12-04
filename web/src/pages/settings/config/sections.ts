@@ -1,4 +1,4 @@
-import { type LucideIcon, ShieldCheck } from 'lucide-react'
+import { type LucideIcon, ShieldCheck, Sparkles } from 'lucide-react'
 
 export interface SettingsSection {
   /** Đoạn đường dẫn con dưới /settings, ví dụ 'security' → /settings/security. */
@@ -21,5 +21,11 @@ export const SETTINGS_SECTIONS: readonly [
     title: 'Bảo mật',
     description: 'Mật khẩu và cách đăng nhập.',
     icon: ShieldCheck,
+  },
+  {
+    path: 'ai',
+    title: 'Trợ lý AI',
+    description: 'Bong bóng chat với trợ lý học tiếng Anh.',
+    icon: Sparkles,
   },
 ]

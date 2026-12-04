@@ -38,7 +38,12 @@ function fakeTimeouts() {
 
 function setSession(createdAt: Date | null = minutesAgo(1)) {
   vi.mocked(useSession).mockReturnValue({
-    user: { id: 'u1', name: 'Lan', email: 'lan@example.vn' },
+    user: {
+      id: 'u1',
+      name: 'Lan',
+      email: 'lan@example.vn',
+      aiChatEnabled: true,
+    },
     sessionId: 's1',
     sessionCreatedAt: createdAt,
     isPending: false,

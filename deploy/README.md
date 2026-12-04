@@ -174,6 +174,20 @@ Bật sau khi xong AUTH-30 ([docs/architecture/auth.md mục 4.2](../docs/archit
 Làm bước 2 trước bước 3: nút hiện mà backend chưa bật thì bấm vào báo "Không đăng nhập được bằng Google". Tắt Google:
 xóa biến repo rồi build lại web, sau đó xóa hai dòng trong `backend.env`.
 
+## Trợ lý AI
+
+Chat AI gọi Anthropic API từ backend (AI-01).
+
+**Làm trước khi merge nhánh này vào `main`:** thêm `ANTHROPIC_API_KEY` vào `/srv/tox/backend.env` trên VPS (bước 1
+bên dưới). Push lên `main` tự động deploy; thiếu key thì backend không khởi động và toàn bộ API ngừng hoạt động.
+
+1. Anthropic Console → API keys → tạo key riêng cho TOX, đặt vào `ANTHROPIC_API_KEY` trong `/srv/tox/backend.env`,
+   rồi `docker compose up -d backend`. Thiếu key thì backend không khởi động.
+2. **Đặt hạn mức chi tiêu hằng tháng trong Anthropic Console** (Settings → Limits, ví dụ $20/tháng). Code không có
+   bộ đếm chi phí, hạn mức này là trần toàn hệ thống. Khi chạm hạn mức, học viên thấy "Trợ lý AI tạm thời chưa sẵn sàng"
+   cho tới khi sang tháng hoặc nâng hạn mức.
+3. Tùy chọn: `AI_CHAT_MODEL`, `AI_CHAT_RATE_LIMIT_PER_10_MIN`, `AI_CHAT_DAILY_LIMIT` (mặc định trong `backend.env.example`).
+
 ## Còn thiếu
 
 - CSP (AUTH-51; khi thêm phải cho phép `https://challenges.cloudflare.com` ở `script-src` và `frame-src` cho Turnstile), backup DB định kỳ, giám sát.

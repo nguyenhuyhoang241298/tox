@@ -3,6 +3,7 @@ import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
 import { pino } from "pino";
+import { aiRouter } from "@/api/ai/aiRouter";
 import { auth } from "@/api/auth/auth";
 import { clientIp } from "@/api/auth/clientIp";
 import { AUTH_RESPONSE_FLOORS_MS, minResponseTime } from "@/api/auth/minResponseTime";
@@ -32,6 +33,8 @@ app.use(clientIp);
 app.use(minResponseTime(env.isTest ? {} : AUTH_RESPONSE_FLOORS_MS));
 app.all("/api/v1/auth/*splat", toNodeHandler(auth));
 
+// Body chat AI có thể lớn hơn mặc định 100kb (tới ~300kB); parser này chạy trước nên parser mặc định bên dưới bỏ qua
+app.use("/api/v1/ai", express.json({ limit: "400kb" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(rateLimiter);
@@ -43,6 +46,7 @@ app.use(requestLogger);
 const apiV1 = express.Router();
 apiV1.use("/health-check", healthCheckRouter);
 apiV1.use("/users", userRouter);
+apiV1.use("/ai", aiRouter);
 app.use("/api/v1", apiV1);
 
 // Swagger UI

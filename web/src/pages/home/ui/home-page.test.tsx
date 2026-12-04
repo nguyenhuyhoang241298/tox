@@ -7,7 +7,12 @@ vi.mock('@/entities/session')
 
 test('greets the learner and links to the test library', () => {
   vi.mocked(useSession).mockReturnValue({
-    user: { id: '1', name: 'Lan', email: 'lan@example.vn' },
+    user: {
+      id: '1',
+      name: 'Lan',
+      email: 'lan@example.vn',
+      aiChatEnabled: true,
+    },
     sessionId: null,
     sessionCreatedAt: null,
     isPending: false,

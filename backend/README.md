@@ -65,6 +65,19 @@ Mã nguồn: kết nối ở `src/db/index.ts` (`db`, `pool`), schema ở `src/d
 4. Email ở dev: chạy Mailpit bằng `docker compose -f compose.dev.yaml up -d` và đặt `SMTP_URL="smtp://localhost:1025"` trong `.env`, thư hiện ở http://localhost:8025. Không đặt `SMTP_URL` thì `ConsoleMailer` in thư ra log backend (copy link `…/verify-email#token=…` từ log). Mở link rồi nhập lại mật khẩu. Production gửi qua Resend, bắt buộc `RESEND_API_KEY` và `MAIL_FROM`.
 5. Sửa giao diện thư: template ở `src/emails/*.tsx` (React Email), màu theo token sáng trong `docs/design/DESIGN.md`.
 
+## Trợ lý AI
+
+Chat với Claude qua `@anthropic-ai/sdk` (module `src/api/ai`). Biến môi trường:
+
+| Biến | Bắt buộc | Mặc định |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | Bắt buộc khi `NODE_ENV=production` | Không có thì endpoint chat trả 503 (dev/test vẫn chạy) |
+| `AI_CHAT_MODEL` | Không | `claude-haiku-5-5` |
+| `AI_CHAT_RATE_LIMIT_PER_10_MIN` | Không | `30` (tin nhắn mỗi người dùng trong 10 phút) |
+| `AI_CHAT_DAILY_LIMIT` | Không | `200` (tin nhắn mỗi người dùng trong 24 giờ) |
+
+Test không gọi API thật: gán `aiClient.current = fakeAnthropic().client` (`src/test/fakeAnthropic.ts`).
+
 ## Cấu trúc
 
 Chia theo module nghiệp vụ trong `src/api/`, mỗi module gồm Router → Controller → Service → Repository. Chi tiết xem [docs/architecture/overview.md](../docs/architecture/overview.md) và [docs/architecture/v1.md](../docs/architecture/v1.md).

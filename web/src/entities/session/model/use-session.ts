@@ -2,7 +2,13 @@ import { useMutation } from '@tanstack/react-query'
 import { authClient } from '@/shared/api'
 import { throwIfAuthError, type AuthApiError } from '@/shared/lib'
 
-export type SessionUser = { id: string; name: string; email: string }
+export type SessionUser = {
+  id: string
+  name: string
+  email: string
+  /** Hiện bong bóng chat AI? Session cũ chưa có trường này thì coi như bật (mặc định của backend). */
+  aiChatEnabled: boolean
+}
 
 export function useSession(): {
   user: SessionUser | null
@@ -16,7 +22,14 @@ export function useSession(): {
   const { data, isPending, refetch } = authClient.useSession()
   const user = data?.user
   return {
-    user: user ? { id: user.id, name: user.name, email: user.email } : null,
+    user: user
+      ? {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          aiChatEnabled: user.aiChatEnabled ?? true,
+        }
+      : null,
     sessionId: data?.session.id ?? null,
     sessionCreatedAt: data ? new Date(data.session.createdAt) : null,
     isPending,
