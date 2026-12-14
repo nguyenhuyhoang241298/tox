@@ -9,9 +9,13 @@ export const authClient = createAuthClient({
   fetchOptions: { credentials: 'include' },
   plugins: [
     passkeyClient(),
-    // Khớp `additionalFields` của backend (cột ai_chat_enabled) để `user.aiChatEnabled` có kiểu.
+    // Khớp `additionalFields` của backend (cột ai_chat_enabled, role) để `user.aiChatEnabled`, `user.role` có kiểu.
+    // `role` chỉ đọc: backend đặt `input: false`, đổi vai trò bằng lệnh setUserRole.
     inferAdditionalFields({
-      user: { aiChatEnabled: { type: 'boolean', required: false } },
+      user: {
+        aiChatEnabled: { type: 'boolean', required: false },
+        role: { type: 'string', required: false, input: false },
+      },
     }),
   ],
 })

@@ -12,6 +12,7 @@ test('greets the learner and links to the test library', () => {
       name: 'Lan',
       email: 'lan@example.vn',
       aiChatEnabled: true,
+      role: 'student',
     },
     sessionId: null,
     sessionCreatedAt: null,

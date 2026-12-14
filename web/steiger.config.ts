@@ -21,4 +21,9 @@ export default defineConfig([
     ],
     rules: { 'fsd/insignificant-slice': 'off' },
   },
+  {
+    // entities/exam: dùng chung cho trang danh sách đề, trình sửa đề và các feature soạn đề (EXAM-05…08)
+    files: ['./src/entities/exam/**'],
+    rules: { 'fsd/insignificant-slice': 'off' },
+  },
 ])

@@ -9,7 +9,12 @@ interface FormFieldProps {
   description?: string
   error?: string
   className?: string
-  children: React.ReactElement<React.ComponentProps<'input'>>
+  /** Một ô nhập (`Input`, `Textarea`, …): nhận `id`, `aria-invalid`, `aria-describedby`. */
+  children: React.ReactElement<{
+    id?: string
+    'aria-invalid'?: React.AriaAttributes['aria-invalid']
+    'aria-describedby'?: string
+  }>
 }
 
 /**

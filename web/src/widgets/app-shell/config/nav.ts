@@ -1,4 +1,5 @@
 import {
+  FileText,
   History,
   House,
   Library,
@@ -21,6 +22,11 @@ export const MAIN_NAV: readonly NavItem[] = [
   { to: ROUTES.practice, label: 'Luyện theo Part', icon: PencilLine },
   { to: ROUTES.miniTest, label: 'Mini test', icon: Timer },
   { to: ROUTES.history, label: 'Lịch sử làm bài', icon: History },
+]
+
+/** Nhóm "Quản trị": chỉ hiện với vai trò soạn đề (editor, reviewer, admin). */
+export const ADMIN_NAV: readonly NavItem[] = [
+  { to: ROUTES.adminExams, label: 'Đề thi', icon: FileText },
 ]
 
 /** `/` chỉ khớp chính xác; mục khác khớp cả trang con (`/settings` sáng ở `/settings/security`). */

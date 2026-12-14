@@ -18,7 +18,13 @@ const refetch = vi.fn()
 
 function mockSession(aiChatEnabled: boolean) {
   vi.mocked(useSession).mockReturnValue({
-    user: { id: 'u1', name: 'Lan', email: 'lan@example.vn', aiChatEnabled },
+    user: {
+      id: 'u1',
+      name: 'Lan',
+      email: 'lan@example.vn',
+      aiChatEnabled,
+      role: 'student',
+    },
     sessionId: 's1',
     sessionCreatedAt: new Date(),
     isPending: false,

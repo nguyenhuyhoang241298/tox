@@ -72,3 +72,29 @@ test('aiChatEnabled keeps false', () => {
     renderHook(() => useSession()).result.current.user?.aiChatEnabled,
   ).toBe(false)
 })
+
+test('role comes from the session and defaults to student', () => {
+  clientSession.mockReturnValue({
+    data: {
+      user: { id: 'u1', name: 'Lan', email: 'lan@example.vn', role: 'editor' },
+      session: { id: 's1', createdAt: '2026-12-03T05:00:00.000Z' },
+    },
+    isPending: false,
+    refetch: vi.fn(),
+  } as never)
+  expect(renderHook(() => useSession()).result.current.user?.role).toBe(
+    'editor',
+  )
+
+  clientSession.mockReturnValue({
+    data: {
+      user: { id: 'u1', name: 'Lan', email: 'lan@example.vn' },
+      session: { id: 's1', createdAt: '2026-12-03T05:00:00.000Z' },
+    },
+    isPending: false,
+    refetch: vi.fn(),
+  } as never)
+  expect(renderHook(() => useSession()).result.current.user?.role).toBe(
+    'student',
+  )
+})

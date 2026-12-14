@@ -1,7 +1,12 @@
 import { LogOut, Settings } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-import { useSession, useSignOut } from '@/entities/session'
+import {
+  CONTENT_ROLES,
+  hasRole,
+  useSession,
+  useSignOut,
+} from '@/entities/session'
 import { AiChatWidget } from '@/features/ai-chat'
 import { PasskeyNudge } from '@/features/passkeys'
 import { ROUTES } from '@/shared/config'
@@ -25,7 +30,12 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/shared/ui'
-import { isNavItemActive, MAIN_NAV, type NavItem } from '../config/nav'
+import {
+  ADMIN_NAV,
+  isNavItemActive,
+  MAIN_NAV,
+  type NavItem,
+} from '../config/nav'
 
 const SETTINGS_ITEM: NavItem = {
   to: ROUTES.settings,
@@ -57,6 +67,18 @@ export function AppShell({ children }: { children: ReactNode }) {
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
+          {hasRole(user, CONTENT_ROLES) && (
+            <SidebarGroup>
+              <SidebarGroupLabel>Quản trị</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {ADMIN_NAV.map((item) => (
+                    <NavMenuItem key={item.to} item={item} />
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          )}
         </SidebarContent>
         <SidebarFooter>
           <SidebarMenu>

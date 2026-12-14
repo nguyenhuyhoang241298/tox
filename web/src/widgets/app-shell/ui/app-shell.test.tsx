@@ -33,6 +33,7 @@ beforeEach(() => {
       name: 'Lan',
       email: 'lan@example.vn',
       aiChatEnabled: true,
+      role: 'student',
     },
     sessionId: 'session-1',
     sessionCreatedAt: new Date('2026-12-03T00:00:00Z'),
@@ -182,7 +183,13 @@ test('the top bar clears the notch', () => {
 
 function mockUser(id: string, aiChatEnabled: boolean) {
   vi.mocked(useSession).mockReturnValue({
-    user: { id, name: 'Lan', email: 'lan@example.vn', aiChatEnabled },
+    user: {
+      id,
+      name: 'Lan',
+      email: 'lan@example.vn',
+      aiChatEnabled,
+      role: 'student',
+    },
     sessionId: 'session-1',
     sessionCreatedAt: new Date('2026-12-03T00:00:00Z'),
     isPending: false,
@@ -241,3 +248,39 @@ test('a different user does not see the previous user chat', async () => {
     vi.unstubAllGlobals()
   }
 })
+
+function mockRole(role: 'student' | 'editor' | 'reviewer' | 'admin') {
+  vi.mocked(useSession).mockReturnValue({
+    user: {
+      id: '1',
+      name: 'Lan',
+      email: 'lan@example.vn',
+      aiChatEnabled: false,
+      role,
+    },
+    sessionId: 'session-1',
+    sessionCreatedAt: new Date('2026-12-03T00:00:00Z'),
+    isPending: false,
+    refetch,
+  })
+}
+
+test('learners do not see the admin menu', () => {
+  mockRole('student')
+  renderAt('/')
+  expect(screen.queryByText('Quản trị')).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Đề thi' })).toBeNull()
+})
+
+test.each(['editor', 'reviewer', 'admin'] as const)(
+  '%s sees Quản trị › Đề thi',
+  (role) => {
+    mockRole(role)
+    renderAt('/admin/exams')
+    expect(screen.getByText('Quản trị')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Đề thi' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  },
+)

@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { authClient } from '@/shared/api'
 import { throwIfAuthError, type AuthApiError } from '@/shared/lib'
+import { toUserRole, type UserRole } from '../lib/roles'
 
 export type SessionUser = {
   id: string
@@ -8,6 +9,8 @@ export type SessionUser = {
   email: string
   /** Hiện bong bóng chat AI? Session cũ chưa có trường này thì coi như bật (mặc định của backend). */
   aiChatEnabled: boolean
+  /** Vai trò; session cũ chưa có trường này là học viên. */
+  role: UserRole
 }
 
 export function useSession(): {
@@ -28,6 +31,7 @@ export function useSession(): {
           name: user.name,
           email: user.email,
           aiChatEnabled: user.aiChatEnabled ?? true,
+          role: toUserRole(user.role),
         }
       : null,
     sessionId: data?.session.id ?? null,
