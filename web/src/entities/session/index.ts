@@ -13,3 +13,4 @@ export {
   USER_ROLES,
   type UserRole,
 } from './lib/roles'
+export { useSessionExpiry } from './lib/use-session-expiry'

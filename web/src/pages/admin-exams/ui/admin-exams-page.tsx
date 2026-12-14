@@ -1,11 +1,13 @@
 import { FileText, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import {
   EXAM_QUESTION_TOTAL,
   ExamStatusBadge,
   type ExamSummary,
   useExamsQuery,
 } from '@/entities/exam'
+import { adminExamPath } from '@/shared/config'
 import { formatTimeAgo } from '@/shared/lib'
 import {
   Button,
@@ -15,15 +17,24 @@ import {
   LoadErrorAlert,
   Skeleton,
 } from '@/shared/ui'
-import { useSessionExpiry } from '../lib/use-session-expiry'
+import { useSessionExpiry } from '@/entities/session'
 import { CreateExamForm } from './create-exam-form'
 
 /** Trang Quản trị › Đề thi: danh sách đề và nút tạo đề nháp. */
 export function AdminExamsPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [deleted] = useState(
+    () => (location.state as { deleted?: string } | null)?.deleted ?? null,
+  )
+  // Câu "Đã xóa đề" chỉ hiện một lần: xóa state để tải lại trang không hiện lại
+  useEffect(() => {
+    if (location.state)
+      navigate(location.pathname, { replace: true, state: null })
+  }, [location.state, location.pathname, navigate])
   const exams = useExamsQuery()
   useSessionExpiry(exams.error)
   const [creating, setCreating] = useState(false)
-  const [created, setCreated] = useState<string | null>(null)
   const createButton = useRef<HTMLButtonElement>(null)
   const wasCreating = useRef(false)
 
@@ -49,7 +60,6 @@ export function AdminExamsPage() {
           <Button
             ref={createButton}
             onClick={() => {
-              setCreated(null)
               setCreating(true)
             }}
           >
@@ -62,16 +72,15 @@ export function AdminExamsPage() {
       {creating && (
         <CreateExamForm
           onCancel={() => setCreating(false)}
-          onCreated={(exam) => {
-            setCreating(false)
-            setCreated(exam.title)
-          }}
+          onCreated={(exam) =>
+            navigate(adminExamPath(exam.id), { state: { created: exam.title } })
+          }
         />
       )}
-      {/* Vùng live có sẵn từ đầu (không ẩn bằng display:none) để trình đọc màn hình đọc được câu báo */}
+      {/* Vùng live có sẵn từ đầu để trình đọc màn hình đọc câu báo */}
       <div aria-live="polite" className="empty:-mt-6">
-        {created && (
-          <FormAlert variant="success">{`Đã tạo đề nháp “${created}”.`}</FormAlert>
+        {deleted && (
+          <FormAlert variant="success">{`Đã xóa đề “${deleted}”.`}</FormAlert>
         )}
       </div>
 
@@ -129,9 +138,16 @@ function ExamList({ query }: { query: ReturnType<typeof useExamsQuery> }) {
 
 function ExamRow({ exam }: { exam: ExamSummary }) {
   return (
-    <li className="border-border bg-card shadow-card flex flex-col gap-2 rounded-lg border p-4 md:flex-row md:items-center md:justify-between md:p-6">
+    <li className="border-border bg-card shadow-card focus-within:ring-ring relative flex flex-col gap-2 rounded-lg border p-4 focus-within:ring-2 md:flex-row md:items-center md:justify-between md:p-6">
       <div className="flex min-w-0 flex-col gap-1">
-        <h2 className="text-h3 break-words">{exam.title}</h2>
+        <h2 className="text-h3 break-words">
+          <Link
+            to={adminExamPath(exam.id)}
+            className="hover:text-primary underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-none"
+          >
+            {exam.title}
+          </Link>
+        </h2>
         <p className="text-label text-muted-foreground tabular-nums">
           {exam.questionCount}/{EXAM_QUESTION_TOTAL} câu · Cập nhật{' '}
           {formatTimeAgo(new Date(exam.updatedAt))}

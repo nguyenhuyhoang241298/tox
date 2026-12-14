@@ -1,13 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import { useSession } from '@/entities/session'
 import { ApiError, apiRequest } from '@/shared/api'
 import { AdminExamsPage } from './admin-exams-page'
 
 const refetchSession = vi.fn()
-vi.mock('@/entities/session', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/entities/session')>()),
+// Mock tận module gốc để cả useSessionExpiry (gọi useSession bên trong slice) cũng dùng bản giả
+vi.mock('@/entities/session/model/use-session', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useSession: vi.fn(),
 }))
 
@@ -46,16 +48,32 @@ function detail(title: string) {
   }
 }
 
-function renderPage() {
+function EditorProbe() {
+  const location = useLocation()
+  return (
+    <p>
+      Trình sửa {location.pathname} {JSON.stringify(location.state)}
+    </p>
+  )
+}
+
+function renderPage(state?: unknown) {
   const client = new QueryClient({
     defaultOptions: {
       queries: { retry: false, retryDelay: 0 },
       mutations: { retry: false },
     },
   })
+  const router = createMemoryRouter(
+    [
+      { path: '/admin/exams', element: <AdminExamsPage /> },
+      { path: '/admin/exams/:examId', element: <EditorProbe /> },
+    ],
+    { initialEntries: [{ pathname: '/admin/exams', state }] },
+  )
   return render(
     <QueryClientProvider client={client}>
-      <AdminExamsPage />
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   )
 }
@@ -109,20 +127,27 @@ test('lỗi máy chủ: thử lại một lần, rồi hiện nút thử lại',
   expect(await screen.findByText(EXAM.title)).toBeInTheDocument()
 })
 
-test('tạo đề: gửi tiêu đề, mô tả rỗng thành null, tải lại danh sách', async () => {
-  list.mockResolvedValueOnce([]).mockResolvedValue([EXAM])
+test('tạo đề: gửi tiêu đề, mô tả rỗng thành null, chuyển sang trình sửa đề mới', async () => {
+  list.mockResolvedValue([])
   create.mockResolvedValue(detail('Đề mới'))
   const user = userEvent.setup()
   renderPage()
   await user.click(await screen.findByRole('button', { name: 'Tạo đề' }))
   await user.type(screen.getByLabelText('Tiêu đề'), '  Đề mới  ')
   await user.click(screen.getByRole('button', { name: 'Tạo đề nháp' }))
-  expect(await screen.findByRole('status')).toHaveTextContent(
-    'Đã tạo đề nháp “Đề mới”.',
-  )
+  expect(
+    await screen.findByText('Trình sửa /admin/exams/e2 {"created":"Đề mới"}'),
+  ).toBeInTheDocument()
   expect(create).toHaveBeenCalledWith({ title: 'Đề mới', description: null })
-  expect(await screen.findByText(EXAM.title)).toBeInTheDocument()
-  expect(screen.queryByLabelText('Tiêu đề')).toBeNull()
+})
+
+test('mỗi đề trong danh sách là liên kết tới trình sửa', async () => {
+  list.mockResolvedValue([EXAM])
+  renderPage()
+  expect(await screen.findByRole('link', { name: EXAM.title })).toHaveAttribute(
+    'href',
+    '/admin/exams/e1',
+  )
 })
 
 test('tiêu đề trống báo lỗi, không gửi', async () => {
@@ -193,4 +218,12 @@ test('phiên hết hạn khi tạo đề: làm mới session, không hiện lỗ
   await user.click(screen.getByRole('button', { name: 'Tạo đề nháp' }))
   await vi.waitFor(() => expect(refetchSession).toHaveBeenCalled())
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('vừa xóa đề ở trình sửa: báo ở danh sách', async () => {
+  list.mockResolvedValue([])
+  renderPage({ deleted: 'Đề cũ' })
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Đã xóa đề “Đề cũ”.',
+  )
 })

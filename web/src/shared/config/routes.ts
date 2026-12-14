@@ -23,4 +23,8 @@ export const ROUTES = {
   adminExams: '/admin/exams',
 } as const
 
+/** Trình sửa một đề: `/admin/exams/:examId`. */
+export const adminExamPath = (examId: string) =>
+  `${ROUTES.adminExams}/${encodeURIComponent(examId)}`
+
 export type AppRoute = (typeof ROUTES)[keyof typeof ROUTES]

@@ -5,6 +5,7 @@ import {
   type RouteObject,
 } from 'react-router'
 import { CONTENT_ROLES } from '@/entities/session'
+import { AdminExamEditorPage } from '@/pages/admin-exam-editor'
 import { AdminExamsPage } from '@/pages/admin-exams'
 import { ComingSoonPage } from '@/pages/coming-soon'
 import { ForgotPasswordPage } from '@/pages/forgot-password'
@@ -117,6 +118,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <Navigate to={ROUTES.adminExams} replace /> },
           { path: 'exams', element: <AdminExamsPage /> },
+          { path: 'exams/:examId', element: <AdminExamEditorPage /> },
           { path: '*', element: <Navigate to={ROUTES.adminExams} replace /> },
         ],
       },
