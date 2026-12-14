@@ -19,6 +19,7 @@ export const ROUTES = {
   privacy: '/privacy',
   settings: '/settings',
   settingsSecurity: '/settings/security',
+  admin: '/admin',
   adminExams: '/admin/exams',
 } as const
 

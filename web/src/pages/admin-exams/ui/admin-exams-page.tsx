@@ -1,5 +1,5 @@
 import { FileText, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   EXAM_QUESTION_TOTAL,
   ExamStatusBadge,
@@ -15,13 +15,23 @@ import {
   LoadErrorAlert,
   Skeleton,
 } from '@/shared/ui'
+import { useSessionExpiry } from '../lib/use-session-expiry'
 import { CreateExamForm } from './create-exam-form'
 
 /** Trang Quản trị › Đề thi: danh sách đề và nút tạo đề nháp. */
 export function AdminExamsPage() {
   const exams = useExamsQuery()
+  useSessionExpiry(exams.error)
   const [creating, setCreating] = useState(false)
   const [created, setCreated] = useState<string | null>(null)
+  const createButton = useRef<HTMLButtonElement>(null)
+  const wasCreating = useRef(false)
+
+  // Đóng form (hủy hoặc tạo xong) thì trả con trỏ về nút "Tạo đề", không rơi về đầu trang
+  useEffect(() => {
+    if (wasCreating.current && !creating) createButton.current?.focus()
+    wasCreating.current = creating
+  }, [creating])
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
@@ -31,10 +41,13 @@ export function AdminExamsPage() {
           <p className="text-body text-muted-foreground">
             Soạn đề 200 câu theo cấu trúc 7 Part. Chỉ dùng nội dung tự viết hoặc
             có giấy phép, không đưa đề, sách hay audio của ETS vào hệ thống.
+            Dùng “TOEIC®” như tính từ (ví dụ “đề luyện thi TOEIC®”), không ghép
+            thành tên mới.
           </p>
         </div>
         {!creating && (
           <Button
+            ref={createButton}
             onClick={() => {
               setCreated(null)
               setCreating(true)
@@ -55,7 +68,8 @@ export function AdminExamsPage() {
           }}
         />
       )}
-      <div aria-live="polite" className="empty:hidden">
+      {/* Vùng live có sẵn từ đầu (không ẩn bằng display:none) để trình đọc màn hình đọc được câu báo */}
+      <div aria-live="polite" className="empty:-mt-6">
         {created && (
           <FormAlert variant="success">{`Đã tạo đề nháp “${created}”.`}</FormAlert>
         )}
@@ -69,43 +83,47 @@ export function AdminExamsPage() {
 function ExamList({ query }: { query: ReturnType<typeof useExamsQuery> }) {
   if (query.isPending) {
     return (
-      <div className="flex flex-col gap-3" aria-label="Đang tải danh sách đề">
+      <div className="flex flex-col gap-3" role="status">
+        <span className="sr-only">Đang tải danh sách đề…</span>
         <Skeleton className="h-20 w-full rounded-lg" />
         <Skeleton className="h-20 w-full rounded-lg" />
       </div>
     )
   }
-  if (query.isError) {
-    return (
-      <LoadErrorAlert
-        onRetry={() => query.refetch()}
-        retrying={query.isFetching}
-      >
-        {`Không tải được danh sách đề. ${query.error.message}`}
-      </LoadErrorAlert>
-    )
-  }
+  const error = query.isError && (
+    <LoadErrorAlert onRetry={() => query.refetch()} retrying={query.isFetching}>
+      {`Không tải được danh sách đề. ${query.error.message}`}
+    </LoadErrorAlert>
+  )
+  // Lỗi khi tải lại ngầm: vẫn giữ danh sách đã có, báo lỗi phía trên
+  if (!query.data) return error
   if (query.data.length === 0) {
     return (
-      <Card>
-        <CardContent className="flex flex-col items-start gap-3 pt-6">
-          <span className="bg-muted text-muted-foreground flex size-11 items-center justify-center rounded-md">
-            <FileText className="size-6" strokeWidth={1.75} aria-hidden />
-          </span>
-          <h2 className="text-h2">Chưa có đề nào</h2>
-          <p className="text-body text-muted-foreground">
-            Bấm “Tạo đề” để bắt đầu một đề nháp.
-          </p>
-        </CardContent>
-      </Card>
+      <>
+        {error}
+        <Card>
+          <CardContent className="flex flex-col items-start gap-3 pt-6">
+            <span className="bg-muted text-muted-foreground flex size-11 items-center justify-center rounded-md">
+              <FileText className="size-6" strokeWidth={1.75} aria-hidden />
+            </span>
+            <h2 className="text-h2">Chưa có đề nào</h2>
+            <p className="text-body text-muted-foreground">
+              Bấm “Tạo đề” để bắt đầu một đề nháp.
+            </p>
+          </CardContent>
+        </Card>
+      </>
     )
   }
   return (
-    <ul className="flex flex-col gap-3" aria-label="Danh sách đề">
-      {query.data.map((exam) => (
-        <ExamRow key={exam.id} exam={exam} />
-      ))}
-    </ul>
+    <>
+      {error}
+      <ul className="flex flex-col gap-3" aria-label="Danh sách đề">
+        {query.data.map((exam) => (
+          <ExamRow key={exam.id} exam={exam} />
+        ))}
+      </ul>
+    </>
   )
 }
 

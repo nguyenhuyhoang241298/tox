@@ -20,6 +20,14 @@ export class ApiError extends Error {
 export const NETWORK_ERROR_MESSAGE =
   'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'
 
+/** Chỉ thử lại lỗi mạng và lỗi 5xx; lỗi 4xx (chưa đăng nhập, không có quyền, dữ liệu sai) có thử lại cũng vậy. */
+export function retryTransient(failureCount: number, error: unknown): boolean {
+  if (failureCount >= 1) return false
+  return (
+    !(error instanceof ApiError) || error.status === 0 || error.status >= 500
+  )
+}
+
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
 
 /**
@@ -43,9 +51,12 @@ export async function apiRequest<T>(
   } catch {
     throw new ApiError(0, NETWORK_ERROR_MESSAGE)
   }
+  if (res.status === 204) return undefined as T
   let payload: { success?: boolean; message?: string; responseObject?: unknown }
   try {
-    payload = await res.json()
+    const parsed: unknown = await res.json()
+    if (typeof parsed !== 'object' || parsed === null) throw new Error()
+    payload = parsed
   } catch {
     throw new ApiError(res.status, NETWORK_ERROR_MESSAGE)
   }

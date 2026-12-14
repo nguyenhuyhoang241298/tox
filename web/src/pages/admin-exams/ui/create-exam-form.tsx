@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { type ExamDetail, useCreateExam } from '@/entities/exam'
 import { useInFlightGuard } from '@/shared/lib'
@@ -14,6 +14,7 @@ import {
   Input,
   Textarea,
 } from '@/shared/ui'
+import { useSessionExpiry } from '../lib/use-session-expiry'
 import { createExamSchema, type CreateExamValues } from '../model/schema'
 
 /** Form tạo đề nháp. Bấm hai lần liền chỉ gửi một request (khóa từ lúc bấm tới khi API trả về). */
@@ -27,6 +28,7 @@ export function CreateExamForm({
   const {
     register,
     handleSubmit,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<CreateExamValues>({
     resolver: zodResolver(createExamSchema),
@@ -37,6 +39,12 @@ export function CreateExamForm({
   const guard = useInFlightGuard()
   const [formError, setFormError] = useState<string | null>(null)
   const busy = isSubmitting || createExam.isPending
+  const handleExpiry = useSessionExpiry()
+
+  // Mở form thì đưa con trỏ vào ô tiêu đề (người dùng bàn phím, trình đọc màn hình không phải tìm lại từ đầu)
+  useEffect(() => {
+    setFocus('title')
+  }, [setFocus])
 
   const onSubmit = handleSubmit(async ({ title, description }) => {
     setFormError(null)
@@ -47,6 +55,7 @@ export function CreateExamForm({
     try {
       onCreated(await sending)
     } catch (err) {
+      if (handleExpiry(err)) return
       setFormError(
         err instanceof Error ? err.message : 'Không tạo được đề. Thử lại.',
       )
@@ -64,7 +73,7 @@ export function CreateExamForm({
           <FormField
             id="exam-title"
             label="Tiêu đề"
-            description='Ví dụ: "Đề luyện thi TOEIC® số 1". Dùng "TOEIC®" như tính từ, không ghép tên mới.'
+            description='Ví dụ: "Đề luyện thi TOEIC® số 1".'
             error={errors.title?.message}
           >
             <Input autoComplete="off" {...register('title')} />

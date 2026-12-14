@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { ApiError } from '@/shared/api'
+import { type ApiError, retryTransient } from '@/shared/api'
 import { examApi } from '../api/exam-api'
 import type { ExamDetail, ExamInput, ExamSummary } from './types'
 
@@ -13,6 +13,7 @@ export function useExamsQuery() {
   return useQuery<ExamSummary[], ApiError>({
     queryKey: examKeys.list(),
     queryFn: examApi.list,
+    retry: retryTransient,
   })
 }
 

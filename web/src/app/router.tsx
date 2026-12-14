@@ -1,4 +1,9 @@
-import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
+import {
+  createBrowserRouter,
+  Navigate,
+  Outlet,
+  type RouteObject,
+} from 'react-router'
 import { CONTENT_ROLES } from '@/entities/session'
 import { AdminExamsPage } from '@/pages/admin-exams'
 import { ComingSoonPage } from '@/pages/coming-soon'
@@ -101,13 +106,19 @@ export const routes: RouteObject[] = [
         ],
       },
       {
-        // Quản trị đề thi: editor, reviewer, admin (API kiểm tra lại vai trò)
-        path: ROUTES.adminExams,
+        // Mọi trang /admin/* nằm dưới một RequireRole (editor, reviewer, admin); API vẫn kiểm tra lại vai trò.
+        // Đường dẫn /admin/... không có trang thì về danh sách đề.
+        path: ROUTES.admin,
         element: (
           <RequireRole roles={CONTENT_ROLES}>
-            <AdminExamsPage />
+            <Outlet />
           </RequireRole>
         ),
+        children: [
+          { index: true, element: <Navigate to={ROUTES.adminExams} replace /> },
+          { path: 'exams', element: <AdminExamsPage /> },
+          { path: '*', element: <Navigate to={ROUTES.adminExams} replace /> },
+        ],
       },
     ],
   },

@@ -1,8 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useSession } from '@/entities/session'
 import { ApiError, apiRequest } from '@/shared/api'
 import { AdminExamsPage } from './admin-exams-page'
+
+const refetchSession = vi.fn()
+vi.mock('@/entities/session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/entities/session')>()),
+  useSession: vi.fn(),
+}))
 
 vi.mock('@/shared/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/api')>()),
@@ -41,7 +48,10 @@ function detail(title: string) {
 
 function renderPage() {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false, retryDelay: 0 },
+      mutations: { retry: false },
+    },
   })
   return render(
     <QueryClientProvider client={client}>
@@ -53,6 +63,20 @@ function renderPage() {
 beforeEach(() => {
   list.mockReset()
   create.mockReset()
+  refetchSession.mockReset().mockResolvedValue(undefined)
+  vi.mocked(useSession).mockReturnValue({
+    user: {
+      id: '1',
+      name: 'Lan',
+      email: 'lan@example.vn',
+      aiChatEnabled: false,
+      role: 'editor',
+    },
+    sessionId: 's1',
+    sessionCreatedAt: new Date(),
+    isPending: false,
+    refetch: refetchSession,
+  })
 })
 
 test('liệt kê đề với số câu và trạng thái', async () => {
@@ -71,7 +95,8 @@ test('chưa có đề thì hiện hướng dẫn', async () => {
   ).toBeInTheDocument()
 })
 
-test('lỗi tải có nút thử lại', async () => {
+test('lỗi máy chủ: thử lại một lần, rồi hiện nút thử lại', async () => {
+  list.mockRejectedValueOnce(new ApiError(500, 'Lỗi máy chủ'))
   list.mockRejectedValueOnce(new ApiError(500, 'Lỗi máy chủ'))
   list.mockResolvedValueOnce([EXAM])
   const user = userEvent.setup()
@@ -79,6 +104,7 @@ test('lỗi tải có nút thử lại', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Không tải được danh sách đề',
   )
+  expect(list).toHaveBeenCalledTimes(2)
   await user.click(screen.getByRole('button', { name: 'Thử lại' }))
   expect(await screen.findByText(EXAM.title)).toBeInTheDocument()
 })
@@ -138,4 +164,33 @@ test('lỗi từ API hiện trong form', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Bạn không có quyền thực hiện thao tác này',
   )
+})
+
+test('mở form thì con trỏ ở ô tiêu đề; hủy thì về nút Tạo đề', async () => {
+  list.mockResolvedValue([])
+  const user = userEvent.setup()
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Tạo đề' }))
+  await vi.waitFor(() => expect(screen.getByLabelText('Tiêu đề')).toHaveFocus())
+  await user.click(screen.getByRole('button', { name: 'Hủy' }))
+  expect(screen.getByRole('button', { name: 'Tạo đề' })).toHaveFocus()
+})
+
+test('phiên hết hạn khi tải danh sách: làm mới session, không thử lại', async () => {
+  list.mockRejectedValue(new ApiError(401, 'Bạn cần đăng nhập'))
+  renderPage()
+  await vi.waitFor(() => expect(refetchSession).toHaveBeenCalledTimes(1))
+  expect(list).toHaveBeenCalledTimes(1)
+})
+
+test('phiên hết hạn khi tạo đề: làm mới session, không hiện lỗi trong form', async () => {
+  list.mockResolvedValue([])
+  create.mockRejectedValue(new ApiError(401, 'Bạn cần đăng nhập'))
+  const user = userEvent.setup()
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Tạo đề' }))
+  await user.type(screen.getByLabelText('Tiêu đề'), 'Đề A')
+  await user.click(screen.getByRole('button', { name: 'Tạo đề nháp' }))
+  await vi.waitFor(() => expect(refetchSession).toHaveBeenCalled())
+  expect(screen.queryByRole('alert')).toBeNull()
 })

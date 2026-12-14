@@ -1,4 +1,9 @@
-import { ApiError, apiRequest, NETWORK_ERROR_MESSAGE } from './api-request'
+import {
+  ApiError,
+  apiRequest,
+  NETWORK_ERROR_MESSAGE,
+  retryTransient,
+} from './api-request'
 
 const fetchMock = vi.fn()
 
@@ -52,6 +57,24 @@ test('lỗi giữ mã, thông báo và dữ liệu của backend', async () => {
     message: 'Đề còn lỗi, chưa xuất bản được',
     data: { errorCount: 2 },
   })
+})
+
+test('204 trả undefined; JSON không phải object là lỗi dễ hiểu', async () => {
+  fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
+  await expect(apiRequest('DELETE', '/admin/exams/1')).resolves.toBeUndefined()
+  fetchMock.mockResolvedValue(json(200, null))
+  await expect(apiRequest('GET', '/admin/exams')).rejects.toMatchObject({
+    status: 200,
+    message: NETWORK_ERROR_MESSAGE,
+  })
+})
+
+test('chỉ thử lại lỗi mạng và 5xx, một lần', () => {
+  expect(retryTransient(0, new ApiError(0, 'x'))).toBe(true)
+  expect(retryTransient(0, new ApiError(503, 'x'))).toBe(true)
+  expect(retryTransient(0, new ApiError(401, 'x'))).toBe(false)
+  expect(retryTransient(0, new ApiError(403, 'x'))).toBe(false)
+  expect(retryTransient(1, new ApiError(503, 'x'))).toBe(false)
 })
 
 test('lỗi mạng và phản hồi không phải JSON có thông báo dễ hiểu', async () => {
