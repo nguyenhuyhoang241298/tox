@@ -140,7 +140,7 @@ hoạt 5–12 từ, phản hồi 3–10 từ; Part 3–4 90–115 từ; Part 3 4
 - Lượt thoại gán cho vai không có trong danh sách người nói.
 - Câu hỏi hàm ý: câu trích không xuất hiện **nguyên văn** trong kịch bản / văn bản.
 - Câu hỏi đồ họa nhưng nhóm không có đồ họa.
-- Part 6: văn bản không có đủ 4 chỗ trống được đánh dấu; Part 7 bộ đơn có 1 văn bản và 2–4 câu, bộ đôi/ba có 2–3
+- Part 6: văn bản không có đủ 4 chỗ trống được đánh dấu (`{{1}}`…`{{4}}` theo thứ tự); Part 7 bộ đơn có 1 văn bản và 2–4 câu, bộ đôi/ba có 2–3
   văn bản và 5 câu.
 
 **Cảnh báo**
