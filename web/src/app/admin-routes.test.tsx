@@ -5,8 +5,9 @@ import { useSession, type UserRole } from '@/entities/session'
 import { apiRequest } from '@/shared/api'
 import { routes } from './router'
 
-vi.mock('@/entities/session', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/entities/session')>()),
+// Mock tận module gốc để cả useSessionExpiry (gọi useSession bên trong slice) cũng dùng bản giả
+vi.mock('@/entities/session/model/use-session', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useSession: vi.fn(),
 }))
 vi.mock('@/shared/api', async (importOriginal) => ({

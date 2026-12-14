@@ -14,7 +14,7 @@ import {
   Input,
   Textarea,
 } from '@/shared/ui'
-import { useSessionExpiry } from '../lib/use-session-expiry'
+import { useSessionExpiry } from '@/entities/session'
 import { createExamSchema, type CreateExamValues } from '../model/schema'
 
 /** Form tạo đề nháp. Bấm hai lần liền chỉ gửi một request (khóa từ lúc bấm tới khi API trả về). */

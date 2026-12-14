@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { useSession } from '@/entities/session'
+import { useSession } from '../model/use-session'
 import { ApiError } from '@/shared/api'
 
 const isUnauthorized = (error: unknown) =>

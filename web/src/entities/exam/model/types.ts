@@ -55,3 +55,45 @@ export type ExamInput = { title: string; description: string | null }
 
 /** Tổng số câu của một đề hoàn chỉnh. */
 export const EXAM_QUESTION_TOTAL = 200
+
+export type OptionLetter = 'A' | 'B' | 'C' | 'D'
+export const OPTION_LETTERS = [
+  'A',
+  'B',
+  'C',
+  'D',
+] as const satisfies readonly OptionLetter[]
+
+export type ValidationIssue = {
+  severity: 'error' | 'warning'
+  /** Mã ổn định, xem `backend/src/api/exams/validation`. */
+  code: string
+  message: string
+  part?: number
+  groupId?: string
+  questionNumber?: number
+}
+
+export type ValidationReport = {
+  issues: ValidationIssue[]
+  errorCount: number
+  warningCount: number
+}
+
+export type QuestionInput = {
+  stem: string
+  options: Partial<Record<OptionLetter, string>>
+  answer: OptionLetter
+  difficulty: 'easy' | 'medium' | 'hard' | null
+  skillTag: string | null
+  explanationVi: string | null
+  extras: Record<string, unknown> | null
+}
+
+/** Body thêm/sửa nhóm câu (`POST /:id/groups`, `PUT /:id/groups/:groupId`). */
+export type GroupInput = {
+  part: number
+  setType: string
+  content: Record<string, unknown>
+  questions: QuestionInput[]
+}
