@@ -2,6 +2,7 @@
 // Lưu ở cột user.role (additionalField Better Auth, input: false nên người dùng không tự đổi được).
 // `premium` là gói cước, không phải vai trò.
 
+// Thêm/bớt vai trò: sửa cả ràng buộc user_role_check trong db/schema/auth.ts và sinh migration mới.
 export const ROLES = ["student", "editor", "reviewer", "admin"] as const;
 export type Role = (typeof ROLES)[number];
 export const DEFAULT_ROLE: Role = "student";

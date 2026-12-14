@@ -104,6 +104,8 @@ cd /srv/tox
 docker compose ps
 docker compose logs -f backend          # hoặc caddy, web, db
 docker compose run --rm migrate         # chạy migration bằng image backend hiện tại
+# Cấp vai trò (student, editor, reviewer, admin) cho tài khoản đã xác minh email
+docker compose run --rm backend node dist/cli/setUserRole.js <email> admin
 docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
 
 # Rollback về một commit cũ hơn trên main (image còn trong 14 ngày hoặc còn trên ghcr.io)

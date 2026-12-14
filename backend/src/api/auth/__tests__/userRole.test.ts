@@ -73,7 +73,7 @@ describe("vai trò trong phiên", () => {
 	it("update-user không đổi được role", async () => {
 		const cookie = await signedInCookie("role-self@example.com");
 		const res = await post(UPDATE_USER, cookie, { role: "admin" }, IP);
-		expect(res.status).toBeGreaterThanOrEqual(400);
+		expect(res.status).toBe(400);
 		expect(await sessionRole(cookie)).toBe("student");
 	});
 
@@ -97,8 +97,18 @@ describe("setUserRole", () => {
 	});
 
 	it("từ chối vai trò lạ", async () => {
-		const result = await setUserRole(await db(), "role-set@example.com", "superadmin");
+		const email = "role-bad@example.com";
+		const cookie = await signedInCookie(email);
+		const result = await setUserRole(await db(), email, "superadmin");
 		expect(result.ok).toBe(false);
+		expect(await sessionRole(cookie)).toBe("student");
+	});
+
+	it("từ chối tài khoản chưa xác minh email", async () => {
+		const email = "role-unverified@example.com";
+		await signUp(IP, { name: "An", email, password: PASSWORD });
+		const result = await setUserRole(await db(), email, "admin");
+		expect(result).toEqual({ ok: false, message: `Tài khoản ${email} chưa xác minh email` });
 	});
 
 	it("từ chối email không có tài khoản", async () => {
