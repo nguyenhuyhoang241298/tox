@@ -23,7 +23,7 @@ const send = (res: Response, response: ServiceResponse<unknown>) => {
 
 const param = (req: Request, name: string) => String(req.params[name]);
 
-export const examController: Record<string, RequestHandler> = {
+export const examController = {
 	list: async (_req, res) => send(res, await examService.list()),
 	create: async (req, res) => send(res, await examService.create(ExamBodySchema.parse(req.body), actorOf(res))),
 	get: async (req, res) => send(res, await examService.get(param(req, "id"))),
@@ -42,4 +42,4 @@ export const examController: Record<string, RequestHandler> = {
 	validation: async (req, res) => send(res, await examService.validation(param(req, "id"))),
 	changeStatus: async (req, res) =>
 		send(res, await examService.changeStatus(param(req, "id"), StatusBodySchema.parse(req.body).status, actorOf(res))),
-};
+} satisfies Record<string, RequestHandler>;

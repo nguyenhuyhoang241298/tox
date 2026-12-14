@@ -1,11 +1,11 @@
 // Quy tắc nghiệp vụ của API quản trị đề (EXAM-04, thiết kế mục 2.2 và 6): quyền theo vai trò, chỉ sửa đề nháp,
 // chuyển trạng thái hợp lệ, chặn xuất bản khi validator còn lỗi.
 import { StatusCodes } from "http-status-codes";
-import { ADMIN_ROLES, REVIEW_ROLES, type Role } from "@/api/auth/roles";
+import { ADMIN_ROLES, CONTENT_ROLES, REVIEW_ROLES, type Role } from "@/api/auth/roles";
 import { partOfSetType } from "@/api/exams/blueprint";
 import { contentSchemaBySetType } from "@/api/exams/examContentModel";
 import type { ExamStatus, GroupBody } from "@/api/exams/examModel";
-import { type ExamWithGroups, examRepository, type NewGroup } from "@/api/exams/examRepository";
+import { type ExamWithGroups, examRepository, type NewGroup, type Tx } from "@/api/exams/examRepository";
 import { hasBlockingErrors, numberQuestions, type ValidationIssue, validateExam } from "@/api/exams/validation";
 import { ServiceResponse } from "@/common/models/serviceResponse";
 
@@ -21,7 +21,7 @@ const conflict = (message: string) => ServiceResponse.failure(message, null, Sta
 
 /** Chuyển trạng thái được phép và vai trò được làm. */
 const TRANSITIONS: Record<ExamStatus, Partial<Record<ExamStatus, readonly Role[]>>> = {
-	draft: { review: ["editor", "reviewer", "admin"] },
+	draft: { review: CONTENT_ROLES },
 	review: { draft: REVIEW_ROLES, published: REVIEW_ROLES },
 	published: { draft: ADMIN_ROLES },
 };
@@ -74,13 +74,27 @@ function parseGroup(body: GroupBody): { group: NewGroup } | { error: string } {
 	};
 }
 
-/** Đề tồn tại và đang nháp; trả lỗi phù hợp nếu không. */
-async function editableExam(id: string) {
-	const exam = await examRepository.findById(id);
-	if (!exam) return { error: notFound() };
-	if (exam.status !== "draft") return { error: conflict(NOT_DRAFT) };
-	return { exam };
+type Response = ServiceResponse<unknown>;
+
+/**
+ * Sửa đề nháp trong một transaction: khóa dòng đề, kiểm tra còn nháp, rồi gọi `edit`. `edit` trả về một phản hồi
+ * lỗi để dừng (transaction vẫn commit nhưng chưa ghi gì), hoặc không trả gì khi đã ghi xong.
+ * Thành công: trả đề mới nhất với mã `status`.
+ */
+async function editDraft(id: string, edit: (tx: Tx) => Promise<Response | undefined>, status: number = StatusCodes.OK) {
+	const failed = await examRepository.transaction(async (tx): Promise<Response | undefined> => {
+		const exam = await examRepository.lockById(tx, id);
+		if (!exam) return notFound();
+		if (exam.status !== "draft") return conflict(NOT_DRAFT);
+		return edit(tx);
+	});
+	if (failed) return failed;
+	const exam = await examRepository.findWithGroups(id);
+	return exam ? ServiceResponse.success("Đã lưu", toDetail(exam), status) : notFound();
 }
+
+const groupNotFound = () => ServiceResponse.failure("Không tìm thấy nhóm câu trong đề", null, StatusCodes.NOT_FOUND);
+const badRequest = (message: string) => ServiceResponse.failure(message, null, StatusCodes.BAD_REQUEST);
 
 export const examService = {
 	async list() {
@@ -106,11 +120,11 @@ export const examService = {
 		return exam ? ServiceResponse.success("Đề thi", toDetail(exam)) : notFound();
 	},
 
-	async update(id: string, input: { title?: string; description?: string | null }) {
-		const { error } = await editableExam(id);
-		if (error) return error;
-		await examRepository.update(id, input);
-		return this.get(id);
+	update(id: string, input: { title?: string; description?: string | null }) {
+		return editDraft(id, async (tx) => {
+			await examRepository.update(tx, id, input);
+			return undefined;
+		});
 	},
 
 	async remove(id: string, actor: Actor) {
@@ -121,48 +135,45 @@ export const examService = {
 		return ServiceResponse.success("Đã xóa đề", null);
 	},
 
-	async addGroup(id: string, body: GroupBody, actor: Actor) {
-		const { error } = await editableExam(id);
-		if (error) return error;
+	addGroup(id: string, body: GroupBody, actor: Actor) {
 		const parsed = parseGroup(body);
-		if ("error" in parsed) return ServiceResponse.failure(parsed.error, null, StatusCodes.BAD_REQUEST);
-		await examRepository.addGroup(id, parsed.group, actor.id);
-		const exam = await examRepository.findWithGroups(id);
-		return ServiceResponse.success("Đã thêm nhóm câu", exam ? toDetail(exam) : null, StatusCodes.CREATED);
+		if ("error" in parsed) return Promise.resolve(badRequest(parsed.error));
+		return editDraft(
+			id,
+			async (tx) => {
+				await examRepository.addGroup(tx, id, parsed.group, actor.id);
+				return undefined;
+			},
+			StatusCodes.CREATED,
+		);
 	},
 
-	async replaceGroup(id: string, groupId: string, body: GroupBody) {
-		const { error } = await editableExam(id);
-		if (error) return error;
-		const existing = await examRepository.groupInExam(id, groupId);
-		if (!existing) return ServiceResponse.failure("Không tìm thấy nhóm câu trong đề", null, StatusCodes.NOT_FOUND);
-		if (existing.part !== body.part) {
-			return ServiceResponse.failure("Không đổi Part của nhóm đã có: xóa và thêm lại", null, StatusCodes.BAD_REQUEST);
-		}
-		const parsed = parseGroup(body);
-		if ("error" in parsed) return ServiceResponse.failure(parsed.error, null, StatusCodes.BAD_REQUEST);
-		await examRepository.replaceGroup(id, groupId, parsed.group);
-		return this.get(id);
+	replaceGroup(id: string, groupId: string, body: GroupBody) {
+		return editDraft(id, async (tx) => {
+			const existing = await examRepository.groupInExam(id, groupId, tx);
+			if (!existing) return groupNotFound();
+			if (existing.part !== body.part) return badRequest("Không đổi Part của nhóm đã có: xóa và thêm lại");
+			const parsed = parseGroup(body);
+			if ("error" in parsed) return badRequest(parsed.error);
+			await examRepository.replaceGroup(tx, id, groupId, parsed.group);
+			return undefined;
+		});
 	},
 
-	async removeGroup(id: string, groupId: string) {
-		const { error } = await editableExam(id);
-		if (error) return error;
-		if (!(await examRepository.groupInExam(id, groupId))) {
-			return ServiceResponse.failure("Không tìm thấy nhóm câu trong đề", null, StatusCodes.NOT_FOUND);
-		}
-		await examRepository.removeGroup(id, groupId);
-		return this.get(id);
+	removeGroup(id: string, groupId: string) {
+		return editDraft(id, async (tx) => {
+			if (!(await examRepository.groupInExam(id, groupId, tx))) return groupNotFound();
+			await examRepository.removeGroup(tx, id, groupId);
+			return undefined;
+		});
 	},
 
-	async moveGroup(id: string, groupId: string, direction: "up" | "down") {
-		const { error } = await editableExam(id);
-		if (error) return error;
-		if (!(await examRepository.groupInExam(id, groupId))) {
-			return ServiceResponse.failure("Không tìm thấy nhóm câu trong đề", null, StatusCodes.NOT_FOUND);
-		}
-		await examRepository.moveGroup(id, groupId, direction);
-		return this.get(id);
+	moveGroup(id: string, groupId: string, direction: "up" | "down") {
+		return editDraft(id, async (tx) => {
+			if (!(await examRepository.groupInExam(id, groupId, tx))) return groupNotFound();
+			await examRepository.moveGroup(tx, id, groupId, direction);
+			return undefined;
+		});
 	},
 
 	async validation(id: string) {
@@ -171,24 +182,29 @@ export const examService = {
 		return ServiceResponse.success("Báo cáo kiểm tra", report(validateExam(exam)));
 	},
 
+	/** Khóa đề, kiểm tra chuyển hợp lệ và quyền; xuất bản kiểm tra đúng nội dung đang khóa rồi mới ghi. */
 	async changeStatus(id: string, status: ExamStatus, actor: Actor) {
-		const exam = await examRepository.findWithGroups(id);
-		if (!exam) return notFound();
-		const from = exam.status as ExamStatus;
-		const allowed = TRANSITIONS[from]?.[status];
-		if (!allowed) return conflict(`Không chuyển được đề từ "${from}" sang "${status}"`);
-		if (!allowed.includes(actor.role)) return forbidden();
-		if (status === "published") {
-			const issues = validateExam(exam);
-			if (hasBlockingErrors(issues)) {
-				return ServiceResponse.failure(
-					"Đề còn lỗi, chưa xuất bản được",
-					report(issues),
-					StatusCodes.UNPROCESSABLE_ENTITY,
-				);
+		const failed = await examRepository.transaction(async (tx): Promise<Response | undefined> => {
+			const locked = await examRepository.lockById(tx, id);
+			if (!locked) return notFound();
+			const from = locked.status as ExamStatus;
+			const allowed = TRANSITIONS[from]?.[status];
+			if (!allowed) return conflict(`Không chuyển được đề từ "${from}" sang "${status}"`);
+			if (!allowed.includes(actor.role)) return forbidden();
+			if (status === "published") {
+				const exam = await examRepository.findWithGroups(id, tx);
+				const issues = exam ? validateExam(exam) : [];
+				if (hasBlockingErrors(issues)) {
+					return ServiceResponse.failure(
+						"Đề còn lỗi, chưa xuất bản được",
+						report(issues),
+						StatusCodes.UNPROCESSABLE_ENTITY,
+					);
+				}
 			}
-		}
-		await examRepository.setStatus(id, status);
-		return this.get(id);
+			await examRepository.setStatus(tx, id, status);
+			return undefined;
+		});
+		return failed ?? this.get(id);
 	},
 };

@@ -8,7 +8,9 @@ import { exam, examItem, question, questionGroup } from "@/db/schema";
 
 export type ExamRow = typeof exam.$inferSelect;
 export type ExamWithGroups = ExamRow & { groups: GroupForValidation[] };
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+/** Chạy câu lệnh bằng kết nối chung hoặc trong transaction đang mở. */
+type Exec = typeof db | Tx;
 
 export type NewGroup = {
 	part: PartNumber;
@@ -21,7 +23,20 @@ function questionRows(groupId: string, questions: QuestionBody[]) {
 	return questions.map((q, position) => ({ groupId, position, ...q }));
 }
 
+// Các hàm ghi nhóm/trạng thái nhận `tx`: examService mở transaction, khóa dòng đề (lockById) rồi mới kiểm tra
+// trạng thái và ghi, để hai thao tác cùng lúc trên một đề chạy lần lượt (không trùng position, không sửa đề đã
+// chuyển sang chờ duyệt).
 export const examRepository = {
+	transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+		return db.transaction(fn);
+	},
+
+	/** Đọc và khóa dòng đề tới hết transaction (SELECT … FOR UPDATE). */
+	async lockById(tx: Tx, id: string): Promise<ExamRow | undefined> {
+		const [row] = await tx.select().from(exam).where(eq(exam.id, id)).for("update");
+		return row;
+	},
+
 	async list() {
 		const counts = db
 			.select({ examId: examItem.examId, questionCount: count(question.id).as("question_count") })
@@ -48,16 +63,16 @@ export const examRepository = {
 		return row;
 	},
 
-	async findById(id: string): Promise<ExamRow | undefined> {
-		const [row] = await db.select().from(exam).where(eq(exam.id, id));
+	async findById(id: string, exec: Exec = db): Promise<ExamRow | undefined> {
+		const [row] = await exec.select().from(exam).where(eq(exam.id, id));
 		return row;
 	},
 
 	/** Đề kèm nhóm (theo position) và câu hỏi (theo position). */
-	async findWithGroups(id: string): Promise<ExamWithGroups | undefined> {
-		const row = await this.findById(id);
+	async findWithGroups(id: string, exec: Exec = db): Promise<ExamWithGroups | undefined> {
+		const row = await this.findById(id, exec);
 		if (!row) return undefined;
-		const items = await db
+		const items = await exec
 			.select({
 				id: questionGroup.id,
 				part: questionGroup.part,
@@ -73,7 +88,7 @@ export const examRepository = {
 		const questions =
 			groupIds.length === 0
 				? []
-				: await db
+				: await exec
 						.select()
 						.from(question)
 						.where(inArray(question.groupId, groupIds))
@@ -105,9 +120,11 @@ export const examRepository = {
 		return { ...row, groups };
 	},
 
-	async update(id: string, values: Partial<Pick<ExamRow, "title" | "description" | "status" | "publishedAt">>) {
-		const [row] = await db.update(exam).set(values).where(eq(exam.id, id)).returning();
-		return row;
+	async update(tx: Tx, id: string, values: Partial<Pick<ExamRow, "title" | "description">>) {
+		await tx
+			.update(exam)
+			.set({ ...values, updatedAt: new Date() })
+			.where(eq(exam.id, id));
 	},
 
 	/** Ghi lại thời điểm sửa đề khi nhóm/câu thay đổi. */
@@ -126,8 +143,8 @@ export const examRepository = {
 		});
 	},
 
-	async groupInExam(examId: string, groupId: string) {
-		const [row] = await db
+	async groupInExam(examId: string, groupId: string, exec: Exec = db) {
+		const [row] = await exec
 			.select({ part: questionGroup.part, position: examItem.position })
 			.from(examItem)
 			.innerJoin(questionGroup, eq(questionGroup.id, examItem.groupId))
@@ -136,8 +153,8 @@ export const examRepository = {
 	},
 
 	/** Thêm nhóm vào cuối đề (thứ tự hiển thị theo Part rồi position, nên cuối đề = cuối Part). */
-	async addGroup(examId: string, group: NewGroup, createdBy: string): Promise<string> {
-		return db.transaction(async (tx) => {
+	async addGroup(tx: Tx, examId: string, group: NewGroup, createdBy: string): Promise<string> {
+		{
 			const [created] = await tx
 				.insert(questionGroup)
 				.values({ part: group.part, setType: group.setType, content: group.content, createdBy })
@@ -151,33 +168,29 @@ export const examRepository = {
 			await tx.insert(question).values(questionRows(created.id, group.questions));
 			await this.touch(tx, examId);
 			return created.id;
-		});
+		}
 	},
 
 	/** Thay toàn bộ nội dung và câu hỏi của nhóm (giữ id nhóm và vị trí). */
-	async replaceGroup(examId: string, groupId: string, group: NewGroup) {
-		await db.transaction(async (tx) => {
-			await tx
-				.update(questionGroup)
-				.set({ part: group.part, setType: group.setType, content: group.content })
-				.where(eq(questionGroup.id, groupId));
-			await tx.delete(question).where(eq(question.groupId, groupId));
-			await tx.insert(question).values(questionRows(groupId, group.questions));
-			await this.touch(tx, examId);
-		});
+	async replaceGroup(tx: Tx, examId: string, groupId: string, group: NewGroup) {
+		await tx
+			.update(questionGroup)
+			.set({ part: group.part, setType: group.setType, content: group.content })
+			.where(eq(questionGroup.id, groupId));
+		await tx.delete(question).where(eq(question.groupId, groupId));
+		await tx.insert(question).values(questionRows(groupId, group.questions));
+		await this.touch(tx, examId);
 	},
 
-	async removeGroup(examId: string, groupId: string) {
-		await db.transaction(async (tx) => {
-			await tx.delete(examItem).where(and(eq(examItem.examId, examId), eq(examItem.groupId, groupId)));
-			await deleteOrphanGroups(tx, [groupId]);
-			await this.touch(tx, examId);
-		});
+	async removeGroup(tx: Tx, examId: string, groupId: string) {
+		await tx.delete(examItem).where(and(eq(examItem.examId, examId), eq(examItem.groupId, groupId)));
+		await deleteOrphanGroups(tx, [groupId]);
+		await this.touch(tx, examId);
 	},
 
 	/** Đổi chỗ với nhóm liền trước/sau trong cùng Part. Trả false nếu đã ở đầu/cuối. */
-	async moveGroup(examId: string, groupId: string, direction: "up" | "down"): Promise<boolean> {
-		return db.transaction(async (tx) => {
+	async moveGroup(tx: Tx, examId: string, groupId: string, direction: "up" | "down"): Promise<boolean> {
+		{
 			const siblings = await tx
 				.select({ groupId: examItem.groupId, position: examItem.position, part: questionGroup.part })
 				.from(examItem)
@@ -200,11 +213,14 @@ export const examRepository = {
 				.where(and(eq(examItem.examId, examId), eq(examItem.groupId, other.groupId)));
 			await this.touch(tx, examId);
 			return true;
-		});
+		}
 	},
 
-	async setStatus(id: string, status: ExamStatus) {
-		return this.update(id, { status, publishedAt: status === "published" ? new Date() : null });
+	async setStatus(tx: Tx, id: string, status: ExamStatus) {
+		await tx
+			.update(exam)
+			.set({ status, publishedAt: status === "published" ? new Date() : null, updatedAt: new Date() })
+			.where(eq(exam.id, id));
 	},
 };
 

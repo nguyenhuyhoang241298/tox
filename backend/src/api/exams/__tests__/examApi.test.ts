@@ -190,6 +190,7 @@ describe("nhóm câu", () => {
 		const groupId = res.body.responseObject.groups[0].id;
 		expect((await api("delete", `/${b}/groups/${groupId}`, "editor")).status).toBe(404);
 		expect((await api("put", `/${b}/groups/${groupId}`, "editor", bodyOf(firstOfPart(5)))).status).toBe(404);
+		expect((await api("post", `/${b}/groups/${groupId}/move`, "editor", { direction: "up" })).status).toBe(404);
 	});
 
 	it("đổi chỗ nhóm trong cùng Part; ở mép thì giữ nguyên", async () => {
@@ -204,6 +205,32 @@ describe("nhóm câu", () => {
 		const edge = await api("post", `/${id}/groups/${second.id}/move`, "editor", { direction: "up" });
 		expect(edge.status).toBe(200);
 		expect(edge.body.responseObject.groups.map((g: { id: string }) => g.id)).toEqual([second.id, first.id]);
+	});
+
+	it("đổi chỗ xuống dưới, và không vượt sang Part khác", async () => {
+		const id = await createExam();
+		const p5 = fixtureGroups().filter((g) => g.part === 5);
+		await api("post", `/${id}/groups`, "editor", bodyOf(p5[0] as GroupForValidation));
+		await api("post", `/${id}/groups`, "editor", bodyOf(p5[1] as GroupForValidation));
+		const res = await api("post", `/${id}/groups`, "editor", bodyOf(firstOfPart(6)));
+		const [a, b, p6] = res.body.responseObject.groups;
+		const down = await api("post", `/${id}/groups/${a.id}/move`, "editor", { direction: "down" });
+		expect(down.body.responseObject.groups.map((g: { id: string }) => g.id)).toEqual([b.id, a.id, p6.id]);
+		const edge = await api("post", `/${id}/groups/${a.id}/move`, "editor", { direction: "down" });
+		expect(edge.status).toBe(200);
+		expect(edge.body.responseObject.groups.map((g: { id: string }) => g.id)).toEqual([b.id, a.id, p6.id]);
+	});
+
+	it("nhiều lần thêm nhóm cùng lúc vẫn cho vị trí khác nhau", async () => {
+		const id = await createExam();
+		const p5 = fixtureGroups()
+			.filter((g) => g.part === 5)
+			.slice(0, 5);
+		const results = await Promise.all(p5.map((g) => api("post", `/${id}/groups`, "editor", bodyOf(g))));
+		expect(results.map((r) => r.status)).toEqual([201, 201, 201, 201, 201]);
+		const { db } = await import("@/db");
+		const positions = (await db.select().from(examItem).where(eq(examItem.examId, id))).map((r) => r.position);
+		expect(new Set(positions).size).toBe(5);
 	});
 
 	it("xóa đề xóa luôn nhóm và câu hỏi của đề", async () => {
@@ -228,6 +255,8 @@ describe("kiểm tra và trạng thái", () => {
 
 	it("chặn xuất bản khi còn lỗi (422 kèm báo cáo), và khóa sửa khi không còn nháp", async () => {
 		const id = await createExam();
+		const added = await api("post", `/${id}/groups`, "editor", bodyOf(firstOfPart(5)));
+		const groupId = added.body.responseObject.groups[0].id;
 		expect((await api("post", `/${id}/status`, "editor", { status: "review" })).status).toBe(200);
 		expect((await api("patch", `/${id}`, "editor", { title: "x" })).status).toBe(409);
 		expect((await api("post", `/${id}/groups`, "editor", bodyOf(firstOfPart(5)))).status).toBe(409);
@@ -235,6 +264,10 @@ describe("kiểm tra và trạng thái", () => {
 		const blocked = await api("post", `/${id}/status`, "reviewer", { status: "published" });
 		expect(blocked.status).toBe(422);
 		expect(blocked.body.responseObject.errorCount).toBeGreaterThan(0);
+		expect((await api("get", `/${id}`, "reviewer")).body.responseObject.status).toBe("review");
+		expect((await api("put", `/${id}/groups/${groupId}`, "editor", bodyOf(firstOfPart(5)))).status).toBe(409);
+		expect((await api("delete", `/${id}/groups/${groupId}`, "editor")).status).toBe(409);
+		expect((await api("post", `/${id}/groups/${groupId}/move`, "editor", { direction: "up" })).status).toBe(409);
 		expect((await api("post", `/${id}/status`, "reviewer", { status: "draft" })).status).toBe(200);
 	});
 
@@ -248,7 +281,9 @@ describe("kiểm tra và trạng thái", () => {
 		const id = await createExam("Đề đầy đủ");
 		const editorId = await userId("editor@exam.test");
 		// Thêm thẳng qua repository cho nhanh; đường HTTP của từng nhóm đã thử ở trên.
-		for (const group of fixtureGroups()) await examRepository.addGroup(id, bodyOf(group), editorId);
+		await examRepository.transaction(async (tx) => {
+			for (const group of fixtureGroups()) await examRepository.addGroup(tx, id, bodyOf(group), editorId);
+		});
 		const report = await api("get", `/${id}/validation`, "reviewer");
 		expect(report.body.responseObject).toMatchObject({ errorCount: 0, warningCount: 0 });
 		const list = await api("get", "", "editor");
