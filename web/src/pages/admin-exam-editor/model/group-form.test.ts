@@ -165,3 +165,22 @@ test('Part 6 cho phép câu hỏi để trống (chỗ trống điền từ)', (
   }))
   expect(groupFormSchema.safeParse(values).success).toBe(true)
 })
+
+test('bỏ một câu ở giữa: extras vẫn đi theo đúng câu gốc', () => {
+  const group: ExamGroup = {
+    ...p7Group,
+    setType: 'single_passage',
+    content: { passages: [{ kind: 'email', text: 'Body' }] },
+    questions: [1, 2, 3].map((n) => ({
+      ...q(`Q${n}?`),
+      extras: { evidence: [`e${n}`] },
+    })),
+  }
+  const values = groupToValues(group)
+  values.questions.splice(1, 1)
+  const input = valuesToGroupInput(groupFormSchema.parse(values), group)
+  expect(input.questions.map((x) => x.extras)).toEqual([
+    { evidence: ['e1'] },
+    { evidence: ['e3'] },
+  ])
+})

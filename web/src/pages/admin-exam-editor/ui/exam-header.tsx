@@ -16,6 +16,7 @@ export function ExamHeader({
   exam,
   role,
   busy,
+  deleting,
   pendingStatus,
   onChangeStatus,
   onEditInfo,
@@ -25,6 +26,7 @@ export function ExamHeader({
   role: UserRole
   /** Một thao tác trên đề đang gửi. */
   busy: boolean
+  deleting: boolean
   /** Trạng thái đang chuyển tới (để nút hiện "Đang…"). */
   pendingStatus: ExamStatus | null
   onChangeStatus: (status: ExamStatus) => void
@@ -56,7 +58,13 @@ export function ExamHeader({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex max-w-[65ch] min-w-0 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-h1 break-words">{exam.title}</h1>
+            <h1
+              id="exam-title"
+              tabIndex={-1}
+              className="text-h1 break-words outline-none"
+            >
+              {exam.title}
+            </h1>
             <ExamStatusBadge status={exam.status} />
           </div>
           {exam.description && (
@@ -107,7 +115,7 @@ export function ExamHeader({
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="destructive" onClick={onDelete} disabled={busy}>
-              {busy ? 'Đang xóa…' : 'Xóa vĩnh viễn'}
+              {deleting ? 'Đang xóa…' : 'Xóa vĩnh viễn'}
             </Button>
             <Button
               ref={keepButton}

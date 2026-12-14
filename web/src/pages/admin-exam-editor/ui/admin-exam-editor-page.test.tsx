@@ -405,6 +405,7 @@ test('admin xóa đề sau khi xác nhận thì về danh sách', async () => {
   expect(screen.getByRole('button', { name: 'Giữ lại' })).toHaveFocus()
   await user.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' }))
   expect(await screen.findByText('Danh sách đề (trang)')).toBeInTheDocument()
+  expect(router.state.location.state).toEqual({ deleted: 'Đề luyện thi số 1' })
   expect(router.state.location.pathname).toBe('/admin/exams')
 })
 
@@ -425,28 +426,104 @@ test('đề không tồn tại: báo và có liên kết về danh sách', async
   )
 })
 
-test('đề bị người khác gửi duyệt (409): báo lỗi và tải lại đề', async () => {
+test('đề bị người khác gửi duyệt (409) khi đang sửa: báo lỗi, tải lại đề, đóng form', async () => {
   const { backend, user } = setup(
     baseExam({ groups: [p5('One _____.', 'g1')] }),
   )
-  await screen.findByRole('heading', { name: 'Câu 101' })
+  await user.click(await screen.findByRole('button', { name: 'Sửa câu 101' }))
+  const sheet = await screen.findByRole('dialog')
+  let reviewNow = false
   backend.override(async (method, path, body) => {
-    if (method === 'DELETE')
+    if (method === 'PUT') {
+      reviewNow = true
       throw new ApiError(
         409,
         'Đề không ở trạng thái nháp: trả về nháp trước khi sửa',
       )
-    return backend.handler(method, path, body)
+    }
+    const result = await backend.handler(method, path, body)
+    return reviewNow && method === 'GET' && path === '/admin/exams/e1'
+      ? { ...(result as ExamDetail), status: 'review' }
+      : result
   })
-  await user.click(screen.getByRole('button', { name: 'Xóa câu 101' }))
-  await user.click(screen.getByRole('button', { name: 'Xóa' }))
+  await user.click(within(sheet).getByRole('button', { name: 'Lưu nhóm câu' }))
   expect(
-    await screen.findByText(
-      'Đề không ở trạng thái nháp: trả về nháp trước khi sửa',
-    ),
+    await screen.findByText(/Đề đang chờ duyệt nên chỉ xem được/),
   ).toBeInTheDocument()
-  const gets = backend.calls.filter(
-    (c) => c.method === 'GET' && c.path === '/admin/exams/e1',
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Thêm nhóm' })).toBeNull()
+})
+
+test('đóng form bằng Hủy hoặc Esc: con trỏ về nút đã mở form', async () => {
+  const { user } = setup(baseExam())
+  const add = await screen.findByRole('button', { name: 'Thêm nhóm' })
+  await user.click(add)
+  await user.click(
+    within(await screen.findByRole('dialog')).getByRole('button', {
+      name: 'Hủy',
+    }),
   )
-  await vi.waitFor(() => expect(gets.length).toBeGreaterThanOrEqual(1))
+  await vi.waitFor(() => expect(add).toHaveFocus())
+
+  const info = screen.getByRole('button', { name: 'Sửa thông tin' })
+  await user.click(info)
+  await screen.findByRole('dialog')
+  await user.keyboard('{Escape}')
+  await vi.waitFor(() => expect(info).toHaveFocus())
+})
+
+test('lưu nhóm xong con trỏ tới nhóm vừa lưu', async () => {
+  const { user } = setup(baseExam())
+  await user.click(await screen.findByRole('button', { name: 'Thêm nhóm' }))
+  const sheet = await fillP5(user, 'The manager _____ every report.')
+  await user.click(within(sheet).getByRole('button', { name: 'Lưu nhóm câu' }))
+  await screen.findByText('Đã thêm nhóm câu 101 vào Part 5.')
+  await vi.waitFor(() => expect(document.activeElement?.id).toMatch(/^group-/))
+})
+
+test('mở nhóm Part 7 ngoài giới hạn: không tự cắt câu, form báo số câu sai', async () => {
+  const id = 'g7'
+  const group: ExamGroup = {
+    ...p5('x', id),
+    part: 7,
+    setType: 'single_passage',
+    content: { passages: [{ kind: 'email', text: 'Body' }] },
+    questions: [1, 2, 3, 4, 5].map((n) => ({
+      ...p5(`Q${n}?`).questions[0]!,
+      id: `q${n}`,
+    })),
+  }
+  const { backend, user } = setup(baseExam({ groups: [group] }))
+  await user.click(await screen.findByRole('button', { name: /^Part 7/ }))
+  await user.click(screen.getByRole('button', { name: /^Sửa câu/ }))
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getAllByLabelText('Lựa chọn A')).toHaveLength(5)
+  await user.click(within(sheet).getByRole('button', { name: 'Lưu nhóm câu' }))
+  expect(
+    await within(sheet).findByText('Bộ 1 văn bản cần 2–4 câu hỏi.'),
+  ).toBeInTheDocument()
+  expect(backend.calls.some((c) => c.method === 'PUT')).toBe(false)
+})
+
+test('đổi loại bộ Part 7 sang 2–3 văn bản: thêm văn bản và đủ 5 câu', async () => {
+  const { user } = setup(baseExam())
+  await user.click(await screen.findByRole('button', { name: /^Part 7/ }))
+  await user.click(screen.getByRole('button', { name: 'Thêm nhóm' }))
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getAllByLabelText('Lựa chọn A')).toHaveLength(2)
+  await user.selectOptions(
+    within(sheet).getByLabelText('Loại bộ'),
+    'multiple_passages',
+  )
+  expect(within(sheet).getAllByLabelText('Lựa chọn A')).toHaveLength(5)
+  expect(within(sheet).getAllByLabelText('Nội dung')).toHaveLength(2)
+})
+
+test('chuyển trạng thái xong con trỏ về tiêu đề đề', async () => {
+  const { user } = setup(baseExam())
+  await user.click(await screen.findByRole('button', { name: 'Gửi duyệt' }))
+  await screen.findByText(/Đã gửi duyệt/)
+  await vi.waitFor(() =>
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus(),
+  )
 })

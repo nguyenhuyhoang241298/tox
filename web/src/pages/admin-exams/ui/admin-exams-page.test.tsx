@@ -57,7 +57,7 @@ function EditorProbe() {
   )
 }
 
-function renderPage() {
+function renderPage(state?: unknown) {
   const client = new QueryClient({
     defaultOptions: {
       queries: { retry: false, retryDelay: 0 },
@@ -69,7 +69,7 @@ function renderPage() {
       { path: '/admin/exams', element: <AdminExamsPage /> },
       { path: '/admin/exams/:examId', element: <EditorProbe /> },
     ],
-    { initialEntries: ['/admin/exams'] },
+    { initialEntries: [{ pathname: '/admin/exams', state }] },
   )
   return render(
     <QueryClientProvider client={client}>
@@ -218,4 +218,12 @@ test('phiên hết hạn khi tạo đề: làm mới session, không hiện lỗ
   await user.click(screen.getByRole('button', { name: 'Tạo đề nháp' }))
   await vi.waitFor(() => expect(refetchSession).toHaveBeenCalled())
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('vừa xóa đề ở trình sửa: báo ở danh sách', async () => {
+  list.mockResolvedValue([])
+  renderPage({ deleted: 'Đề cũ' })
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Đã xóa đề “Đề cũ”.',
+  )
 })

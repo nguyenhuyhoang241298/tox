@@ -1,6 +1,6 @@
 import { FileText, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import {
   EXAM_QUESTION_TOTAL,
   ExamStatusBadge,
@@ -13,6 +13,7 @@ import {
   Button,
   Card,
   CardContent,
+  FormAlert,
   LoadErrorAlert,
   Skeleton,
 } from '@/shared/ui'
@@ -22,6 +23,15 @@ import { CreateExamForm } from './create-exam-form'
 /** Trang Quản trị › Đề thi: danh sách đề và nút tạo đề nháp. */
 export function AdminExamsPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const [deleted] = useState(
+    () => (location.state as { deleted?: string } | null)?.deleted ?? null,
+  )
+  // Câu "Đã xóa đề" chỉ hiện một lần: xóa state để tải lại trang không hiện lại
+  useEffect(() => {
+    if (location.state)
+      navigate(location.pathname, { replace: true, state: null })
+  }, [location.state, location.pathname, navigate])
   const exams = useExamsQuery()
   useSessionExpiry(exams.error)
   const [creating, setCreating] = useState(false)
@@ -67,6 +77,13 @@ export function AdminExamsPage() {
           }
         />
       )}
+      {/* Vùng live có sẵn từ đầu để trình đọc màn hình đọc câu báo */}
+      <div aria-live="polite" className="empty:-mt-6">
+        {deleted && (
+          <FormAlert variant="success">{`Đã xóa đề “${deleted}”.`}</FormAlert>
+        )}
+      </div>
+
       <ExamList query={exams} />
     </main>
   )

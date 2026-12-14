@@ -13,8 +13,10 @@ export function AdminExamEditorPage() {
   const exam = useExamQuery(examId)
   useSessionExpiry(exam.error)
 
+  // Đề bị xóa ở nơi khác: lần tải lại trả 404 dù cache còn dữ liệu cũ
+  const missing = exam.error?.status === 404 || exam.error?.status === 400
   // RequireRole đã bảo đảm có user và vai trò soạn đề
-  if (exam.data)
+  if (exam.data && !missing)
     return <ExamEditor exam={exam.data} role={user?.role ?? 'student'} />
 
   return (
@@ -26,7 +28,7 @@ export function AdminExamEditorPage() {
           <Skeleton className="h-32 w-full rounded-lg" />
           <Skeleton className="h-32 w-full rounded-lg" />
         </div>
-      ) : exam.error?.status === 404 || exam.error?.status === 400 ? (
+      ) : missing ? (
         <StatusPanel
           tone="danger"
           icon={

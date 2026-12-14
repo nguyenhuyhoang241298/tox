@@ -62,7 +62,16 @@ export function ExamEditor({
   const handleExpiry = useSessionExpiry()
   const guard = useInFlightGuard()
   const [part, setPart] = useState<PartNumber>(5)
-  const [panel, setPanel] = useState<Panel | null>(null)
+  const [panel, setPanelState] = useState<Panel | null>(null)
+  /** Nút đã mở Sheet: đóng Sheet thì con trỏ về đây (trừ khi đã chọn nơi khác, ví dụ nhóm vừa lưu). */
+  const opener = useRef<HTMLElement | null>(null)
+  const afterClose = useRef<string | null>(null)
+  const setPanel = (next: Panel | null) => {
+    if (next && document.activeElement instanceof HTMLElement) {
+      opener.current = document.activeElement
+    }
+    setPanelState(next)
+  }
   const location = useLocation()
   const created = (location.state as { created?: string } | null)?.created
   // Vừa tạo đề ở trang danh sách: báo ở đây (trang danh sách đã chuyển sang trình sửa)
@@ -82,6 +91,11 @@ export function ExamEditor({
     setFocusRequest((n) => n + 1)
   }
   const validationHeading = useRef<HTMLHeadingElement>(null)
+
+  // Câu "Đã tạo đề" chỉ hiện một lần: xóa state để tải lại trang hay quay lại không hiện lại
+  useEffect(() => {
+    if (created) navigate(location.pathname, { replace: true, state: null })
+  }, [created, location.pathname, navigate])
 
   const saveGroup = useExamMutation(
     id,
@@ -111,6 +125,8 @@ export function ExamEditor({
   const examBusy =
     setStatus.isPending || deleteExam.isPending || saveInfo.isPending
   const editable = exam.status === 'draft'
+  // Chỉ sửa được đề nháp: đề vừa chuyển trạng thái (kể cả do người khác, 409) thì đóng form đang mở
+  const shownPanel = editable ? panel : null
 
   // Sau thao tác, khi lần vẽ kế tiếp xong, đưa con trỏ tới phần tử theo id (nút vừa bấm, nhóm vừa lưu…)
   useEffect(() => {
@@ -156,6 +172,7 @@ export function ExamEditor({
       const group = editing
         ? saved.groups.find((g) => g.id === editing.id)
         : saved.groups.find((g) => !exam.groups.some((old) => old.id === g.id))
+      if (group) afterClose.current = `group-${group.id}`
       setPanel(null)
       const label = group ? questionRange(group).toLowerCase() : 'câu'
       setNotice({
@@ -164,7 +181,6 @@ export function ExamEditor({
           ? `Đã lưu nhóm ${label}.`
           : `Đã thêm nhóm ${label} vào Part ${input.part}.`,
       })
-      if (group) setFocusTarget(`group-${group.id}`)
     } catch (error) {
       if (handleExpiry(error)) return
       throw error
@@ -205,9 +221,19 @@ export function ExamEditor({
     )
     if (!sending) return
     sending.then(
-      (saved) =>
-        setNotice({ variant: 'success', text: STATUS_DONE[saved.status] }),
+      (saved) => {
+        setNotice({ variant: 'success', text: STATUS_DONE[saved.status] })
+        // Nút vừa bấm biến mất theo trạng thái mới: đưa con trỏ về tiêu đề đề
+        setFocusTarget('exam-title')
+      },
       (error: unknown) => {
+        if (error instanceof ApiError && error.status === 409) {
+          setNotice({
+            variant: 'error',
+            text: 'Trạng thái đề vừa được người khác đổi. Đề đã được tải lại, xem trạng thái mới rồi thử lại.',
+          })
+          return
+        }
         if (
           error instanceof ApiError &&
           error.status === 422 &&
@@ -242,7 +268,7 @@ export function ExamEditor({
     run(
       'delete-exam',
       () => deleteExam.mutateAsync(),
-      () => navigate(ROUTES.adminExams),
+      () => navigate(ROUTES.adminExams, { state: { deleted: exam.title } }),
     )
 
   const onShowGroup = (target: PartNumber, groupId: string) => {
@@ -256,6 +282,7 @@ export function ExamEditor({
         exam={exam}
         role={role}
         busy={examBusy}
+        deleting={deleteExam.isPending}
         pendingStatus={
           setStatus.isPending ? (setStatus.variables ?? null) : null
         }
@@ -287,16 +314,24 @@ export function ExamEditor({
       />
 
       <Sheet
-        open={panel !== null}
+        open={shownPanel !== null}
         onOpenChange={(open) => !open && setPanel(null)}
       >
         <SheetContent
           side="right"
           className="w-full overflow-y-auto p-4 sm:max-w-2xl md:p-6"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            const target = afterClose.current
+              ? document.getElementById(afterClose.current)
+              : opener.current
+            afterClose.current = null
+            target?.focus()
+          }}
         >
-          {panel && (
+          {shownPanel && (
             <PanelBody
-              panel={panel}
+              panel={shownPanel}
               exam={exam}
               onSaveGroup={onSaveGroup}
               onSaveInfo={onSaveInfo}

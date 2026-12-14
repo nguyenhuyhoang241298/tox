@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Minus, Plus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import {
   type ExamGroup,
@@ -79,8 +79,12 @@ export function GroupForm({
     setFocus(first as 'setType')
   }, [part, setFocus])
 
-  // Đổi loại bộ Part 7: thêm/bớt văn bản và câu hỏi cho vừa giới hạn mới (giữ nội dung đã nhập)
+  // Đổi loại bộ Part 7: thêm/bớt văn bản và câu hỏi cho vừa giới hạn mới (giữ nội dung đã nhập).
+  // Không chạy lúc mở form: nhóm cũ ngoài giới hạn giữ nguyên để người soạn tự sửa (form báo lỗi số lượng)
+  const shapedFor = useRef(setType)
   useEffect(() => {
+    if (shapedFor.current === setType) return
+    shapedFor.current = setType
     const [minP, maxP] = limits.passages
     for (let n = passages.fields.length; n < minP; n++)
       passages.append(emptyPassage(), { shouldFocus: false })

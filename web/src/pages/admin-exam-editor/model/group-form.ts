@@ -45,6 +45,8 @@ const questionSchema = z.object({
   difficulty: z.enum(['', 'easy', 'medium', 'hard']),
   skillTag: z.string().trim().max(60, 'Tối đa 60 ký tự.'),
   explanationVi: z.string().trim().max(4000, 'Tối đa 4000 ký tự.'),
+  /** Vị trí câu này trong nhóm gốc (null: câu mới), để giữ `extras` đúng câu khi bỏ câu ở giữa. */
+  sourceIndex: z.number().int().nullable(),
 })
 
 const passageSchema = z.object({
@@ -173,6 +175,7 @@ export function emptyQuestion(): QuestionValues {
     difficulty: '',
     skillTag: '',
     explanationVi: '',
+    sourceIndex: null,
   }
 }
 
@@ -228,7 +231,7 @@ export function groupToValues(group: ExamGroup): GroupFormValues {
         text: text(passage.text),
       }
     }),
-    questions: group.questions.map((question) => ({
+    questions: group.questions.map((question, index) => ({
       stem: question.stem,
       options: {
         A: question.options.A ?? '',
@@ -240,6 +243,7 @@ export function groupToValues(group: ExamGroup): GroupFormValues {
       difficulty: question.difficulty ?? '',
       skillTag: question.skillTag ?? '',
       explanationVi: question.explanationVi ?? '',
+      sourceIndex: index,
     })),
   }
 }
@@ -265,14 +269,17 @@ export function valuesToGroupInput(
     part: values.part,
     setType: values.setType,
     content,
-    questions: values.questions.map((question, index) => ({
+    questions: values.questions.map((question) => ({
       stem: question.stem,
       options: question.options,
       answer: question.answer as OptionLetter,
       difficulty: question.difficulty || null,
       skillTag: orNull(question.skillTag),
       explanationVi: orNull(question.explanationVi),
-      extras: original?.questions[index]?.extras ?? null,
+      extras:
+        question.sourceIndex === null
+          ? null
+          : (original?.questions[question.sourceIndex]?.extras ?? null),
     })),
   }
 }

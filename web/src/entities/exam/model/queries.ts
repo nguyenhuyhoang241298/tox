@@ -69,7 +69,8 @@ export function useExamMutation<TVariables>(
     mutationFn,
     onSuccess: (exam) => {
       queryClient.setQueryData(examKeys.detail(id), exam)
-      return refreshOthers()
+      // Không chờ: nút hết "đang gửi" ngay khi có đề mới, báo cáo và danh sách tải lại sau
+      void refreshOthers()
     },
     onError: (error) => {
       if (error.status === 409 || error.status === 404) {
