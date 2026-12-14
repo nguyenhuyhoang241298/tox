@@ -20,6 +20,8 @@ docs/
 - [Task triển khai xác thực](./tasks/auth.md)
 - [Thiết kế chat với trợ lý AI](./superpowers/specs/2026-12-03-chat-ai-design.md)
 - [Task triển khai chat với trợ lý AI](./tasks/ai.md)
+- [Thiết kế trang admin tạo đề thi](./superpowers/specs/2026-12-14-cms-tao-de-thi-design.md)
+- [Task triển khai trang admin tạo đề thi](./tasks/exam.md)
 - [Deploy lên VPS (Docker Compose, Caddy, CI/CD)](../deploy/README.md)
 - [Design system (phong cách thiết kế)](./design/README.md)
 - [Quy ước Git: tên branch, commit theo Conventional Commits 1.0.0](./conventions/git.md)

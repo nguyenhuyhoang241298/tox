@@ -106,6 +106,7 @@ Danh sách dùng trong repo:
 | `deploy` | `deploy/` (Docker Compose, Caddy, script VPS) |
 | `deps` | Cập nhật dependency (thường đi với `build` hoặc `chore`) |
 | `tasks` | `docs/tasks/` (đánh dấu task xong, đổi phạm vi) |
+| `exam` | Đề thi: CMS soạn đề, blueprint, validator, kịch bản audio (cả FE lẫn BE) |
 
 Thêm scope mới cho tính năng mới (vd. `exam`, `scoring`) thì bổ sung vào bảng này trong cùng PR.
 Không dùng mã task làm scope; mã task đặt ở footer `Refs:`.
