@@ -9,7 +9,7 @@ import {
 } from '@/entities/exam'
 import { Button } from '@/shared/ui'
 import { groupSummary, questionRange } from '../lib/question-range'
-import { isEditablePart, partCounts } from '../lib/part-counts'
+import { partCounts } from '../lib/part-counts'
 
 /** Danh sách nhóm câu của một Part: số câu, loại, tóm tắt, sửa, lên/xuống, xóa (có xác nhận). */
 export function GroupList({
@@ -36,7 +36,6 @@ export function GroupList({
   const info = PART_INFO[part]
   const groups = exam.groups.filter((g) => g.part === part)
   const count = partCounts(exam, part)
-  const formReady = isEditablePart(part)
 
   return (
     <section aria-labelledby="group-list-title" className="flex flex-col gap-3">
@@ -54,19 +53,13 @@ export function GroupList({
             {info.groups} nhóm
           </p>
         </div>
-        {editable && formReady && (
+        {editable && (
           <Button onClick={onAdd} disabled={busy}>
             <Plus strokeWidth={1.75} aria-hidden />
             Thêm nhóm
           </Button>
         )}
       </div>
-      {editable && !formReady && (
-        <p className="text-body text-muted-foreground">
-          Form soạn Part 1–4 (người nói, kịch bản, ảnh) có ở bước tiếp theo. Ở
-          đây vẫn sắp xếp và xóa được nhóm đã có.
-        </p>
-      )}
       {groups.length === 0 ? (
         <p className="text-body text-muted-foreground">
           Part này chưa có nhóm câu nào.
@@ -81,7 +74,6 @@ export function GroupList({
               key={group.id}
               group={group}
               editable={editable}
-              formReady={formReady}
               busy={busy}
               first={index === 0}
               last={index === groups.length - 1}
@@ -99,7 +91,6 @@ export function GroupList({
 function GroupRow({
   group,
   editable,
-  formReady,
   busy,
   first,
   last,
@@ -109,7 +100,6 @@ function GroupRow({
 }: {
   group: ExamGroup
   editable: boolean
-  formReady: boolean
   busy: boolean
   first: boolean
   last: boolean
@@ -168,17 +158,15 @@ function GroupRow({
           </div>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {formReady && (
-              <Button
-                variant="secondary"
-                onClick={onEdit}
-                disabled={busy}
-                aria-label={`Sửa ${range.toLowerCase()}`}
-              >
-                <Pencil strokeWidth={1.75} aria-hidden />
-                Sửa
-              </Button>
-            )}
+            <Button
+              variant="secondary"
+              onClick={onEdit}
+              disabled={busy}
+              aria-label={`Sửa ${range.toLowerCase()}`}
+            >
+              <Pencil strokeWidth={1.75} aria-hidden />
+              Sửa
+            </Button>
             <Button
               id={`move-up-${group.id}`}
               variant="secondary"

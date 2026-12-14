@@ -184,6 +184,14 @@ function setup(
   return { backend, router, user: userEvent.setup() }
 }
 
+type User = ReturnType<typeof userEvent.setup>
+
+async function openPart(user: User, part: number) {
+  await user.click(
+    await screen.findByRole('button', { name: new RegExp(`^Part ${part}`) }),
+  )
+}
+
 async function fillP5(user: ReturnType<typeof userEvent.setup>, stem: string) {
   const sheet = await screen.findByRole('dialog')
   await user.type(within(sheet).getByLabelText('Câu có chỗ trống'), stem)
@@ -219,7 +227,8 @@ test('tải đề: tiêu đề, trạng thái, 7 Part và báo cáo kiểm tra',
 
 test('thêm nhóm Part 5: gửi đúng body, đóng form, báo và hiện nhóm mới', async () => {
   const { backend, user } = setup(baseExam())
-  await user.click(await screen.findByRole('button', { name: 'Thêm nhóm' }))
+  await openPart(user, 5)
+  await user.click(screen.getByRole('button', { name: 'Thêm nhóm' }))
   const sheet = await fillP5(user, 'The manager _____ every report.')
   await user.click(within(sheet).getByRole('button', { name: 'Lưu nhóm câu' }))
   expect(
@@ -250,7 +259,8 @@ test('thêm nhóm Part 5: gửi đúng body, đóng form, báo và hiện nhóm 
 
 test('form báo lỗi ngay, không gửi khi thiếu lựa chọn hoặc đáp án', async () => {
   const { backend, user } = setup(baseExam())
-  await user.click(await screen.findByRole('button', { name: 'Thêm nhóm' }))
+  await openPart(user, 5)
+  await user.click(screen.getByRole('button', { name: 'Thêm nhóm' }))
   const sheet = await screen.findByRole('dialog')
   await user.click(within(sheet).getByRole('button', { name: 'Lưu nhóm câu' }))
   expect(
@@ -474,7 +484,8 @@ test('đóng form bằng Hủy hoặc Esc: con trỏ về nút đã mở form', 
 
 test('lưu nhóm xong con trỏ tới nhóm vừa lưu', async () => {
   const { user } = setup(baseExam())
-  await user.click(await screen.findByRole('button', { name: 'Thêm nhóm' }))
+  await openPart(user, 5)
+  await user.click(screen.getByRole('button', { name: 'Thêm nhóm' }))
   const sheet = await fillP5(user, 'The manager _____ every report.')
   await user.click(within(sheet).getByRole('button', { name: 'Lưu nhóm câu' }))
   await screen.findByText('Đã thêm nhóm câu 101 vào Part 5.')
@@ -526,4 +537,290 @@ test('chuyển trạng thái xong con trỏ về tiêu đề đề', async () =>
   await vi.waitFor(() =>
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus(),
   )
+})
+
+async function fillOptions(
+  user: User,
+  scope: HTMLElement,
+  label: (letter: string) => string,
+  texts: string[],
+) {
+  for (const [i, text] of texts.entries()) {
+    await user.type(within(scope).getByLabelText(label('ABCD'[i]!)), text)
+  }
+}
+
+async function pickVoice(
+  user: User,
+  scope: HTMLElement,
+  gender: string,
+  accent: string,
+) {
+  await user.selectOptions(within(scope).getByLabelText('Giới tính'), gender)
+  await user.selectOptions(within(scope).getByLabelText('Giọng'), accent)
+}
+
+test('đề trống mở ở Part 1; thêm nhóm Part 1 với ảnh và người đọc', async () => {
+  const { backend, user } = setup(baseExam())
+  expect(
+    await screen.findByRole('heading', { name: 'Part 1: Mô tả tranh' }),
+  ).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Thêm nhóm' }))
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByLabelText('Địa chỉ ảnh')).toHaveFocus()
+  expect(within(sheet).queryByLabelText('Câu hỏi')).toBeNull()
+  await user.type(
+    within(sheet).getByLabelText('Địa chỉ ảnh'),
+    'https://example.com/p1.jpg',
+  )
+  await user.type(
+    within(sheet).getByLabelText('Mô tả ảnh'),
+    'Một người đàn ông đọc sách',
+  )
+  await pickVoice(
+    user,
+    within(sheet).getByRole('group', { name: 'Người đọc' }),
+    'Nam',
+    'Canada',
+  )
+  await fillOptions(user, sheet, (l) => `Câu mô tả ${l}`, [
+    'He is reading a book.',
+    'He is opening a door.',
+    'He is drinking coffee.',
+    'He is typing a letter.',
+  ])
+  await user.click(within(sheet).getByRole('radio', { name: 'A' }))
+  await user.click(within(sheet).getByRole('button', { name: 'Lưu nhóm câu' }))
+  expect(
+    await screen.findByText('Đã thêm nhóm câu 1 vào Part 1.'),
+  ).toBeInTheDocument()
+  const post = backend.calls.find((c) => c.method === 'POST')
+  expect(post?.body).toMatchObject({
+    part: 1,
+    setType: 'photo',
+    content: {
+      speaker: { role: 'N', gender: 'M', accent: 'Cn' },
+      image: {
+        url: 'https://example.com/p1.jpg',
+        source: 'own',
+        altText: 'Một người đàn ông đọc sách',
+      },
+    },
+    questions: [{ stem: '', answer: 'A' }],
+  })
+  expect(
+    within(screen.getByRole('list', { name: 'Nhóm câu Part 1' })).getByText(
+      'Tranh · Một người đàn ông đọc sách',
+    ),
+  ).toBeInTheDocument()
+})
+
+test('Part 2: người hỏi và đáp cùng giọng thì báo lỗi; chỉ có 3 phản hồi', async () => {
+  const { backend, user } = setup(baseExam())
+  await openPart(user, 2)
+  await user.click(screen.getByRole('button', { name: 'Thêm nhóm' }))
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).queryByLabelText('Phản hồi D')).toBeNull()
+  const asker = within(sheet).getByRole('group', { name: 'Người hỏi' })
+  const responder = within(sheet).getByRole('group', { name: 'Người đáp' })
+  await pickVoice(user, asker, 'Nữ', 'Mỹ')
+  await pickVoice(user, responder, 'Nữ', 'Mỹ')
+  await user.type(
+    within(sheet).getByLabelText('Câu hỏi hoặc câu nói'),
+    'When does the meeting start?',
+  )
+  await fillOptions(user, sheet, (l) => `Phản hồi ${l}`, [
+    'At ten.',
+    'In room 3.',
+    'Let me check the schedule.',
+  ])
+  await user.click(within(sheet).getByRole('radio', { name: 'C' }))
+  await user.click(
+    within(sheet).getByLabelText('Đáp án đúng là phản hồi gián tiếp'),
+  )
+  await user.click(within(sheet).getByRole('button', { name: 'Lưu nhóm câu' }))
+  expect(
+    await within(sheet).findByText(
+      'Người đáp cần khác người hỏi về giới tính hoặc giọng.',
+    ),
+  ).toBeInTheDocument()
+  expect(backend.calls.some((c) => c.method === 'POST')).toBe(false)
+
+  await user.selectOptions(within(responder).getByLabelText('Giọng'), 'Úc')
+  await user.click(within(sheet).getByRole('button', { name: 'Lưu nhóm câu' }))
+  await screen.findByText('Đã thêm nhóm câu 7 vào Part 2.')
+  const post = backend.calls.find((c) => c.method === 'POST')
+  expect(post?.body).toMatchObject({
+    setType: 'question_response',
+    content: {
+      speakers: [
+        { role: 'Q', gender: 'W', accent: 'Am' },
+        { role: 'R', gender: 'W', accent: 'Au' },
+      ],
+    },
+    questions: [
+      {
+        options: {
+          A: 'At ten.',
+          B: 'In room 3.',
+          C: 'Let me check the schedule.',
+        },
+        answer: 'C',
+        extras: { isIndirect: true },
+      },
+    ],
+  })
+})
+
+test('Part 3: hội thoại 3 người, kịch bản, đồ họa và câu hàm ý', async () => {
+  const { backend, user } = setup(baseExam())
+  await openPart(user, 3)
+  await user.click(screen.getByRole('button', { name: 'Thêm nhóm' }))
+  const sheet = await screen.findByRole('dialog')
+  await user.selectOptions(
+    within(sheet).getByLabelText('Loại hội thoại'),
+    'conversation_three_speakers',
+  )
+  const voices = [
+    ['Người nói 1', 'Mỹ'],
+    ['Người nói 2', 'Anh'],
+    ['Người nói 3', 'Úc'],
+  ] as const
+  for (const [name, accent] of voices) {
+    await user.selectOptions(
+      within(within(sheet).getByRole('group', { name })).getByLabelText(
+        'Giọng',
+      ),
+      accent,
+    )
+  }
+  const lines = [
+    'Can we move the launch to Friday?',
+    "I'm afraid the printer is booked all week.",
+    'Then let me call another shop.',
+  ]
+  const addTurn = () =>
+    user.click(within(sheet).getByRole('button', { name: 'Thêm lượt thoại' }))
+  await addTurn()
+  expect(within(sheet).getByLabelText('Lượt 3: lời thoại')).toHaveFocus()
+  expect(within(sheet).getByLabelText('Lượt 3: người nói')).toHaveValue('M2')
+  await addTurn()
+  expect(within(sheet).getByLabelText('Lượt 4: người nói')).toHaveValue('M')
+  for (const [i, line] of [...lines, 'Good idea.'].entries()) {
+    await user.type(
+      within(sheet).getByLabelText(`Lượt ${i + 1}: lời thoại`),
+      line,
+    )
+  }
+
+  for (const i of [1, 2, 3]) {
+    const q = within(sheet).getByRole('group', { name: `Câu hỏi ${i}` })
+    await user.type(within(q).getByLabelText('Câu hỏi'), `Question ${i}?`)
+    await fillOptions(user, q, (l) => `Lựa chọn ${l}`, [
+      `a${i}`,
+      `b${i}`,
+      `c${i}`,
+      `d${i}`,
+    ])
+    await user.click(within(q).getByRole('radio', { name: 'B' }))
+  }
+  const q2 = within(sheet).getByRole('group', { name: 'Câu hỏi 2' })
+  const q3 = within(sheet).getByRole('group', { name: 'Câu hỏi 3' })
+  await user.type(
+    within(q2).getByLabelText(/Câu trích/),
+    'the printer is fully booked',
+  )
+  await user.click(within(q3).getByLabelText('Câu hỏi dựa vào đồ họa'))
+  await user.click(within(sheet).getByRole('button', { name: 'Lưu nhóm câu' }))
+  expect(
+    await within(q2).findByText(
+      'Câu trích phải có nguyên văn trong một lượt thoại.',
+    ),
+  ).toBeInTheDocument()
+  expect(
+    within(q3).getByText(/Câu đồ họa cần nhóm có đồ họa/),
+  ).toBeInTheDocument()
+
+  const quote = within(q2).getByLabelText(/Câu trích/)
+  await user.clear(quote)
+  await user.type(quote, 'the printer is booked all week')
+  await user.click(within(sheet).getByLabelText('Có đồ họa'))
+  await user.type(
+    within(sheet).getByLabelText('Nội dung đồ họa'),
+    'Shop | Price{enter}Lee Print | $40',
+  )
+  await user.click(within(sheet).getByRole('button', { name: 'Lưu nhóm câu' }))
+  await screen.findByText('Đã thêm nhóm câu 32–34 vào Part 3.')
+  const post = backend.calls.find((c) => c.method === 'POST')
+  expect(post?.body).toMatchObject({
+    part: 3,
+    setType: 'conversation_three_speakers',
+    content: {
+      speakers: [
+        { role: 'M', gender: 'M', accent: 'Am' },
+        { role: 'W', gender: 'W', accent: 'Br' },
+        { role: 'M2', gender: 'M', accent: 'Au' },
+      ],
+      script: [
+        { speaker: 'M', text: lines[0] },
+        { speaker: 'W', text: lines[1] },
+        { speaker: 'M2', text: lines[2] },
+        { speaker: 'M', text: 'Good idea.' },
+      ],
+      graphic: { type: 'table', text: 'Shop | Price\nLee Print | $40' },
+    },
+  })
+  const questions = (post!.body as GroupInput).questions
+  expect(questions.map((q) => q.extras)).toEqual([
+    null,
+    { implicationQuote: 'the printer is booked all week' },
+    { isGraphic: true },
+  ])
+})
+
+test('sửa nhóm Part 4: giữ extras và nguồn gốc không có trên form', async () => {
+  const talk: ExamGroup = {
+    id: 'g4',
+    part: 4,
+    setType: 'talk',
+    position: 0,
+    content: {
+      talkType: 'announcement',
+      speakers: [{ role: 'N', gender: 'W', accent: 'Au' }],
+      script: [{ speaker: 'N', text: 'Attention, shoppers.' }],
+      provenance: { createdBy: 'ai', model: 'm1' },
+    },
+    questions: [1, 2, 3].map((n) => ({
+      ...p5(`Who is the speaker ${n}?`).questions[0]!,
+      id: `t${n}`,
+      extras: { evidence: [`${n}`] },
+    })),
+  }
+  const { backend, user } = setup(baseExam({ groups: [talk] }))
+  expect(
+    await screen.findByRole('heading', { name: 'Part 4: Bài nói' }),
+  ).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Sửa câu 71–73' }))
+  const sheet = await screen.findByRole('dialog')
+  expect(
+    within(sheet).getByLabelText('Loại bài nói (không bắt buộc)'),
+  ).toHaveValue('announcement')
+  const turn = within(sheet).getByLabelText('Lượt 1: lời thoại')
+  await user.clear(turn)
+  await user.type(turn, 'Attention, all shoppers.')
+  await user.click(within(sheet).getByRole('button', { name: 'Lưu nhóm câu' }))
+  await screen.findByText(/Đã lưu nhóm câu 71–73/)
+  const put = backend.calls.find((c) => c.method === 'PUT')
+  expect(put?.body).toMatchObject({
+    content: {
+      talkType: 'announcement',
+      script: [{ speaker: 'N', text: 'Attention, all shoppers.' }],
+      provenance: { createdBy: 'ai', model: 'm1' },
+    },
+    questions: [
+      { extras: { evidence: ['1'] } },
+      { extras: { evidence: ['2'] } },
+      { extras: { evidence: ['3'] } },
+    ],
+  })
 })

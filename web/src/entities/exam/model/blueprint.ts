@@ -80,3 +80,16 @@ export const SET_TYPE_LABELS: Record<string, string> = {
 export function isPartNumber(value: number): value is PartNumber {
   return (PART_NUMBERS as readonly number[]).includes(value)
 }
+
+/** Giọng đọc phần nghe (khớp backend `ACCENTS`, `GENDERS`). */
+export const ACCENTS = ['Am', 'Br', 'Cn', 'Au'] as const
+export type Accent = (typeof ACCENTS)[number]
+export const ACCENT_LABELS: Record<Accent, string> = {
+  Am: 'Mỹ',
+  Br: 'Anh',
+  Cn: 'Canada',
+  Au: 'Úc',
+}
+export const GENDERS = ['M', 'W'] as const
+export type Gender = (typeof GENDERS)[number]
+export const GENDER_LABELS: Record<Gender, string> = { M: 'Nam', W: 'Nữ' }

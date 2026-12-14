@@ -1,26 +1,38 @@
 import { CircleAlert } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { FieldErrors, UseFormRegister } from 'react-hook-form'
-import { OPTION_LETTERS } from '@/entities/exam'
+import { OPTION_LETTERS, type OptionLetter } from '@/entities/exam'
 import { cn } from '@/shared/lib'
 import { FormField, Input, Label, NativeSelect, Textarea } from '@/shared/ui'
-import { DIFFICULTY_LABELS, type GroupFormValues } from '../model/group-form'
+import { DIFFICULTY_LABELS, type QuestionValues } from '../model/group-form'
 
-/** Các ô của một câu hỏi: câu hỏi, 4 lựa chọn, đáp án, độ khó, kỹ năng, giải thích. */
+/** Phần form mà ô câu hỏi dùng: form Part 1–4 và Part 5–7 đều có `questions` dạng này. */
+export type QuestionsForm = { questions: QuestionValues[] }
+
+/** Các ô của một câu hỏi: câu hỏi, các lựa chọn, đáp án, độ khó, kỹ năng, giải thích. */
 export function QuestionFields({
   index,
   label,
   stemLabel,
   stemDescription,
+  letters = OPTION_LETTERS,
+  optionLabel = (letter) => `Lựa chọn ${letter}`,
+  children,
   register,
   errors,
 }: {
   index: number
   /** Ví dụ "Câu 101" hoặc "Câu hỏi 2". */
   label: string
-  stemLabel: string
+  /** Bỏ trống: câu không có phần câu hỏi (Part 1). */
+  stemLabel?: string
   stemDescription?: string
-  register: UseFormRegister<GroupFormValues>
-  errors: FieldErrors<GroupFormValues>
+  letters?: readonly OptionLetter[]
+  optionLabel?: (letter: OptionLetter) => string
+  /** Ô riêng của loại câu (câu đồ họa, câu trích…), đặt sau đáp án. */
+  children?: ReactNode
+  register: UseFormRegister<QuestionsForm>
+  errors: FieldErrors<QuestionsForm>
 }) {
   const id = (name: string) => `q${index}-${name}`
   const e = errors.questions?.[index]
@@ -28,20 +40,22 @@ export function QuestionFields({
   return (
     <fieldset className="border-border flex flex-col gap-4 rounded-lg border p-4">
       <legend className="text-h3 px-1">{label}</legend>
-      <FormField
-        id={id('stem')}
-        label={stemLabel}
-        description={stemDescription}
-        error={e?.stem?.message}
-      >
-        <Textarea rows={2} {...register(`questions.${index}.stem`)} />
-      </FormField>
+      {stemLabel && (
+        <FormField
+          id={id('stem')}
+          label={stemLabel}
+          description={stemDescription}
+          error={e?.stem?.message}
+        >
+          <Textarea rows={2} {...register(`questions.${index}.stem`)} />
+        </FormField>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
-        {OPTION_LETTERS.map((letter) => (
+        {letters.map((letter) => (
           <FormField
             key={letter}
             id={id(`option-${letter}`)}
-            label={`Lựa chọn ${letter}`}
+            label={optionLabel(letter)}
             error={e?.options?.[letter]?.message}
           >
             <Input
@@ -57,7 +71,7 @@ export function QuestionFields({
       >
         <legend className="text-label mb-1.5 font-semibold">Đáp án đúng</legend>
         <div className="flex flex-wrap gap-2">
-          {OPTION_LETTERS.map((letter) => (
+          {letters.map((letter) => (
             <Label
               key={letter}
               className={cn(
@@ -91,6 +105,7 @@ export function QuestionFields({
           </p>
         )}
       </fieldset>
+      {children}
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField
           id={id('difficulty')}
