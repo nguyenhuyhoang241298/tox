@@ -120,6 +120,7 @@ Do not use Tailwind's raw `text-sm`, `text-xl`, … in new code; use the scale a
 | `Button` | Variants `primary` (default), `secondary` (border + card bg), `ghost`, `destructive`, `link`. Sizes `default` (h-11 = 44px, px-5), `lg` (h-12), `icon` (44×44). 16px/600, radius md. Hover darkens 8%, active scales .98, disabled = 40% opacity + not-allowed cursor. |
 | `Card` (+ `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`) | radius lg, 1px border, `shadow-card`, padding 16/24, gap 16. Title = `text-h2`. |
 | `Input` | h-11, radius md, 1px `input` border, card background, 16px text, `aria-invalid` → danger border. |
+| `Textarea` | Same border, background, text and focus as `Input`; height from `rows` (default 3), no fixed height. Use inside `FormField`. |
 | `Badge` | radius full, `text-label`; variants `neutral`, `primary`, `success`, `danger`, `warning`. Pair status colors with an icon or word. |
 | `ProgressBar` | h-2, radius full, `muted` track, `primary` fill, always shows "12/50" text; `role="progressbar"`. |
 | `AnswerOption` | Full-width row, min-h 56px, 1.5px `input` border, radius md, gap 12, 32px letter circle. States: `default` → hover `muted` → `selected` (2px primary + primary-soft) → `correct` (success + check icon + "Đáp án đúng") → `wrong` (danger + x icon + "Bạn chọn"); `disabled` after submit. Use inside `role="radiogroup"`. |

@@ -1,4 +1,6 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
+import { CONTENT_ROLES } from '@/entities/session'
+import { AdminExamsPage } from '@/pages/admin-exams'
 import { ComingSoonPage } from '@/pages/coming-soon'
 import { ForgotPasswordPage } from '@/pages/forgot-password'
 import { LoginPage } from '@/pages/login'
@@ -12,6 +14,7 @@ import { ROUTES } from '@/shared/config'
 import { AppLayout } from './app-layout'
 import { GuestOnly } from './guest-only'
 import { RequireAuth } from './require-auth'
+import { RequireRole } from './require-role'
 import { RootPage } from './root-page'
 
 /**
@@ -96,6 +99,15 @@ export const routes: RouteObject[] = [
           { path: 'security', element: <SecuritySettingsPage /> },
           { path: 'ai', element: <AiSettingsPage /> },
         ],
+      },
+      {
+        // Quản trị đề thi: editor, reviewer, admin (API kiểm tra lại vai trò)
+        path: ROUTES.adminExams,
+        element: (
+          <RequireRole roles={CONTENT_ROLES}>
+            <AdminExamsPage />
+          </RequireRole>
+        ),
       },
     ],
   },

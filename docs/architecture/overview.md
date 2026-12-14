@@ -25,16 +25,16 @@ Node 24 LTS và pnpm, phiên bản ghi trong `.tool-versions` ở gốc repo. CI
 web/src/
 ├── app/       # Khởi tạo ứng dụng: provider, router, style toàn cục
 ├── pages/     # Mỗi trang là một slice: landing (trang giới thiệu cho khách), home (trang chủ học viên),
-│   │          # coming-soon (trang chờ cho tính năng chưa làm), register (đăng ký), verify-email (xác minh email), settings-ai (Cài đặt › Trợ lý AI), dev-ui (kitchen sink, chỉ khi dev)
+│   │          # coming-soon (trang chờ cho tính năng chưa làm), register (đăng ký), verify-email (xác minh email), settings-ai (Cài đặt › Trợ lý AI), admin-exams (Quản trị › Đề thi, chỉ editor/reviewer/admin qua `RequireRole`), dev-ui (kitchen sink, chỉ khi dev)
 │   └── landing/
 │       ├── ui/      # Component của trang
 │       ├── config/  # Nội dung tĩnh (tính năng, bảng giá, hỏi đáp)
 │       └── index.ts # Public API của slice
 ├── features/  # Tính năng của người dùng: sign-up (form đăng ký), verify-email (xác minh email, nhập lại mật khẩu), ai-chat (bong bóng chat với trợ lý AI và công tắc bật/tắt trong Cài đặt)
-├── entities/  # Thực thể nghiệp vụ dùng chung (hiện có: session = trạng thái đăng nhập, lấy từ Better Auth qua useSession())
+├── entities/  # Thực thể nghiệp vụ dùng chung (session = trạng thái đăng nhập và vai trò `user.role`, lấy từ Better Auth qua useSession(); exam = kiểu, query và API client của đề thi `/api/v1/admin/exams`)
 └── shared/    # Code dùng chung, không phụ thuộc nghiệp vụ
     ├── ui/      # Component dùng chung theo design system (button, card, input, badge, progress-bar, answer-option, reading-passage)
-    ├── api/     # Cấu hình TanStack Query, `authClient` (Better Auth client gọi /api/v1/auth), `anthropic-client` (SDK Anthropic gọi proxy /api/v1/ai)
+    ├── api/     # Cấu hình TanStack Query, `authClient` (Better Auth client gọi /api/v1/auth), `anthropic-client` (SDK Anthropic gọi proxy /api/v1/ai), `apiRequest` (gọi API `/api/v1/*` kèm cookie, đọc `ServiceResponse`, lỗi thành `ApiError`)
     ├── config/  # Biến môi trường, danh sách route (ROUTES), cấu hình test
     └── lib/     # Tiện ích (ví dụ hàm cn)
 ```

@@ -61,6 +61,7 @@ export {
 export { Skeleton } from './skeleton'
 export { StatusPanel } from './status-panel'
 export { Switch } from './switch'
+export { Textarea } from './textarea'
 export {
   Tooltip,
   TooltipContent,

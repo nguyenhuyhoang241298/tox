@@ -43,6 +43,7 @@ function setSession(createdAt: Date | null = minutesAgo(1)) {
       name: 'Lan',
       email: 'lan@example.vn',
       aiChatEnabled: true,
+      role: 'student',
     },
     sessionId: 's1',
     sessionCreatedAt: createdAt,

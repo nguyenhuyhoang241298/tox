@@ -11,7 +11,13 @@ function mockSession(value: {
 }) {
   vi.mocked(useSession).mockReturnValue({
     user: value.user
-      ? { id: '1', email: 'a@b.vn', aiChatEnabled: true, ...value.user }
+      ? {
+          id: '1',
+          email: 'a@b.vn',
+          aiChatEnabled: true,
+          role: 'student' as const,
+          ...value.user,
+        }
       : null,
     sessionId: null,
     sessionCreatedAt: null,

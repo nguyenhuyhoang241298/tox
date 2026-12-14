@@ -19,6 +19,7 @@ export const ROUTES = {
   privacy: '/privacy',
   settings: '/settings',
   settingsSecurity: '/settings/security',
+  adminExams: '/admin/exams',
 } as const
 
 export type AppRoute = (typeof ROUTES)[keyof typeof ROUTES]
