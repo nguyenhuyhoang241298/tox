@@ -824,3 +824,87 @@ test('sửa nhóm Part 4: giữ extras và nguồn gốc không có trên form',
     ],
   })
 })
+
+test('đổi hội thoại 3 người về 2 người: lượt của vai bị bỏ vẫn hiện và báo lỗi; đổi mã vai thì lượt đi theo', async () => {
+  const { backend, user } = setup(baseExam())
+  await openPart(user, 3)
+  await user.click(screen.getByRole('button', { name: 'Thêm nhóm' }))
+  const sheet = await screen.findByRole('dialog')
+  const type = within(sheet).getByLabelText('Loại hội thoại')
+  await user.selectOptions(type, 'conversation_three_speakers')
+  await user.click(
+    within(sheet).getByRole('button', { name: 'Thêm lượt thoại' }),
+  )
+  expect(within(sheet).getByLabelText('Lượt 3: người nói')).toHaveValue('M2')
+  await user.selectOptions(type, 'conversation')
+  const orphan = within(sheet).getByLabelText('Lượt 3: người nói')
+  expect(orphan).toHaveValue('M2')
+  expect(
+    within(orphan).getByRole('option', { selected: true }),
+  ).toHaveTextContent('M2 (không còn trong danh sách)')
+  await user.click(within(sheet).getByRole('button', { name: 'Lưu nhóm câu' }))
+  expect(
+    await within(sheet).findByText(
+      'Chọn người nói có trong danh sách người nói.',
+    ),
+  ).toBeInTheDocument()
+  expect(backend.calls.some((c) => c.method === 'POST')).toBe(false)
+
+  const firstRole = within(
+    within(sheet).getByRole('group', { name: 'Người nói 1' }),
+  ).getByLabelText('Mã vai')
+  await user.type(firstRole, 'a')
+  expect(within(sheet).getByLabelText('Lượt 1: người nói')).toHaveValue('Ma')
+})
+
+test('sửa nhóm cũ sai số người nói: Part 2 thiếu người đáp được thêm, Part 4 thừa người nói bỏ được', async () => {
+  const p2: ExamGroup = {
+    ...p5('When is it?', 'g2'),
+    part: 2,
+    setType: 'question_response',
+    content: { speakers: [{ role: 'Q', gender: 'M', accent: 'Am' }] },
+  }
+  const talk: ExamGroup = {
+    id: 'g4',
+    part: 4,
+    setType: 'talk',
+    position: 0,
+    content: {
+      speakers: [
+        { role: 'N', gender: 'W', accent: 'Au' },
+        { role: 'X', gender: 'M', accent: 'Br' },
+      ],
+      script: [{ speaker: 'N', text: 'Attention, shoppers.' }],
+      graphic: { type: 'map', text: 'A | B' },
+    },
+    questions: [1, 2, 3].map((n) => ({
+      ...p5(`Q${n}?`).questions[0]!,
+      id: `t${n}`,
+    })),
+  }
+  const { backend, user } = setup(baseExam({ groups: [p2, talk] }))
+  await openPart(user, 2)
+  await user.click(screen.getByRole('button', { name: 'Sửa câu 7' }))
+  let sheet = await screen.findByRole('dialog')
+  expect(
+    within(sheet).getByRole('group', { name: 'Người đáp' }),
+  ).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+
+  await openPart(user, 4)
+  await user.click(screen.getByRole('button', { name: 'Sửa câu 71–73' }))
+  sheet = await screen.findByRole('dialog')
+  await user.click(
+    within(sheet).getByRole('button', { name: 'Bỏ người nói 2' }),
+  )
+  expect(
+    within(sheet).getByRole('group', { name: 'Người nói' }),
+  ).toBeInTheDocument()
+  await user.click(within(sheet).getByLabelText('Có đồ họa'))
+  await user.click(within(sheet).getByRole('button', { name: 'Lưu nhóm câu' }))
+  await screen.findByText(/Đã lưu nhóm câu 71–73/)
+  const put = backend.calls.find((c) => c.method === 'PUT')
+  const content = (put!.body as GroupInput).content
+  expect(content.speakers).toEqual([{ role: 'N', gender: 'W', accent: 'Au' }])
+  expect(content).not.toHaveProperty('graphic')
+})

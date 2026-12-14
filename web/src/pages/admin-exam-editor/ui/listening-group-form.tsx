@@ -79,6 +79,8 @@ export function ListeningGroupForm({
     handleSubmit,
     watch,
     setFocus,
+    getValues,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<ListeningFormValues>({
     resolver: zodResolver(listeningFormSchema),
@@ -92,6 +94,8 @@ export function ListeningGroupForm({
   const questions = useFieldArray({ control, name: 'questions' })
   const setType = watch('setType')
   const roles = watch('speakers').map((s) => s.role.trim())
+  const turnSpeakers = watch('script').map((t) => t.speaker)
+  const roleOptions = [...new Set(roles.filter(Boolean))]
   const hasGraphic = watch('hasGraphic')
   const guard = useInFlightGuard()
   const [formError, setFormError] = useState<string | null>(null)
@@ -114,6 +118,29 @@ export function ListeningGroupForm({
     // Chỉ chạy khi đổi loại hội thoại
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setType])
+
+  // Đổi mã vai: các lượt thoại đang gán vai cũ đi theo vai mới (chỉ khi đổi từ một mã sang mã khác)
+  const rolesKey = roles.join('\u0000')
+  const previousRoles = useRef(roles)
+  useEffect(() => {
+    const before = previousRoles.current
+    previousRoles.current = roles
+    if (before.length !== roles.length) return
+    const changed = roles.flatMap((role, i) => (role !== before[i] ? [i] : []))
+    if (changed.length !== 1) return
+    const from = before[changed[0]!]
+    const to = roles[changed[0]!]
+    if (!from || !to || before.includes(to)) return
+    getValues('script').forEach((turn, i) => {
+      if (turn.speaker === from) setValue(`script.${i}.speaker`, to)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rolesKey])
+
+  const removeTurn = (index: number) => {
+    script.remove(index)
+    setFocus(`script.${Math.max(0, index - 1)}.text`)
+  }
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null)
@@ -142,16 +169,12 @@ export function ListeningGroupForm({
   const scriptError = errors.script?.root?.message ?? errors.script?.message
   const questionLabel = (index: number) =>
     firstNumber ? `Câu ${firstNumber + index}` : `Câu hỏi ${index + 1}`
-  const speakerLegend = (index: number) =>
-    part === 1
-      ? 'Người đọc'
-      : part === 2
-        ? index === 0
-          ? 'Người hỏi'
-          : 'Người đáp'
-        : part === 4
-          ? 'Người nói'
-          : `Người nói ${index + 1}`
+  const speakerLegend = (index: number) => {
+    if (speakers.fields.length === 1)
+      return part === 1 ? 'Người đọc' : 'Người nói'
+    if (part === 2 && index < 2) return index === 0 ? 'Người hỏi' : 'Người đáp'
+    return `Người nói ${index + 1}`
+  }
   const questionRegister = register as unknown as UseFormRegister<QuestionsForm>
   const questionErrors = errors as FieldErrors<QuestionsForm>
   const busy = isSubmitting
@@ -304,6 +327,17 @@ export function ListeningGroupForm({
                 </NativeSelect>
               </FormField>
             </div>
+            {speakers.fields.length > speakerCount(setType) && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="self-start"
+                onClick={() => speakers.remove(index)}
+              >
+                <Minus strokeWidth={1.75} aria-hidden />
+                Bỏ {speakerLegend(index).toLowerCase()}
+              </Button>
+            )}
           </fieldset>
         )
       })}
@@ -329,13 +363,15 @@ export function ListeningGroupForm({
                     >
                       <NativeSelect {...register(`script.${index}.speaker`)}>
                         <option value="">Chọn người nói</option>
-                        {roles
-                          .filter((role) => role)
-                          .map((role) => (
-                            <option key={role} value={role}>
-                              {role}
+                        {/* Vai đã bỏ hoặc đổi tên vẫn là một lựa chọn (cùng key) để hiện đúng giá trị đang lưu;
+                            form báo lỗi để gán lại */}
+                        {speakerChoices(roleOptions, turnSpeakers[index]).map(
+                          ({ value, label }) => (
+                            <option key={value} value={value}>
+                              {label}
                             </option>
-                          ))}
+                          ),
+                        )}
                       </NativeSelect>
                     </FormField>
                     <FormField
@@ -354,7 +390,7 @@ export function ListeningGroupForm({
                       type="button"
                       variant="secondary"
                       className="self-start"
-                      onClick={() => script.remove(index)}
+                      onClick={() => removeTurn(index)}
                     >
                       <Minus strokeWidth={1.75} aria-hidden />
                       Bỏ lượt {index + 1}
@@ -371,9 +407,7 @@ export function ListeningGroupForm({
             onClick={() =>
               script.append(
                 emptyTurn(
-                  part === 4
-                    ? (roles[0] ?? '')
-                    : (roles[script.fields.length % roles.length] ?? ''),
+                  roleOptions[script.fields.length % roleOptions.length] ?? '',
                 ),
                 { focusName: `script.${script.fields.length}.text` },
               )
@@ -500,6 +534,16 @@ export function ListeningGroupForm({
       </div>
     </form>
   )
+}
+
+function speakerChoices(roles: string[], current: string | undefined) {
+  const choices = roles.map((role) => ({ value: role, label: role }))
+  if (current && !roles.includes(current))
+    choices.push({
+      value: current,
+      label: `${current} (không còn trong danh sách)`,
+    })
+  return choices
 }
 
 function range(from: number, to: number) {

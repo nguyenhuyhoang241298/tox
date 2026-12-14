@@ -148,11 +148,14 @@ export const listeningFormSchema = z
       issue(['speakers'], `${label} cần đúng ${shape.roles.length} người nói.`)
     }
     const roles = values.speakers.map((s) => s.role.trim())
-    roles.forEach((role, index) => {
-      if (role && roles.indexOf(role) !== index) {
-        issue(['speakers', index, 'role'], 'Mã vai bị trùng.')
-      }
-    })
+    // Mã vai chỉ hiện và chỉ có nghĩa ở Part 3–4 (gán lượt thoại)
+    if (values.part >= 3) {
+      roles.forEach((role, index) => {
+        if (role && roles.indexOf(role) !== index) {
+          issue(['speakers', index, 'role'], 'Mã vai bị trùng.')
+        }
+      })
+    }
 
     const letters = optionLettersFor(values.part)
     values.questions.forEach((question, index) => {
@@ -315,6 +318,8 @@ export function emptyListeningValues(
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
+const range = (from: number, to: number) =>
+  Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i)
 const record = (value: unknown) =>
   (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
 const choice = <T extends string>(
@@ -331,18 +336,28 @@ function speakerValues(value: unknown): SpeakerValues {
 /** Nhóm nghe từ API → giá trị form. */
 export function listeningGroupToValues(group: ExamGroup): ListeningFormValues {
   const content = group.content
-  const setType = group.setType as ListeningSetType
   const part = group.part as ListeningPart
-  const speakers =
+  // Loại nhóm lạ hoặc không thuộc Part này: dùng loại mặc định để form vẫn sửa được
+  const setType =
+    group.setType in SHAPE &&
+    SHAPE[group.setType as ListeningSetType].part === part
+      ? (group.setType as ListeningSetType)
+      : defaultSetType(part)
+  const stored =
     setType === 'photo'
-      ? [
-          content.speaker
-            ? speakerValues(content.speaker)
-            : defaultSpeaker('photo', 0),
-        ]
+      ? content.speaker
+        ? [speakerValues(content.speaker)]
+        : []
       : Array.isArray(content.speakers)
         ? content.speakers.map(speakerValues)
         : []
+  // Thiếu người nói thì thêm người mặc định; thừa thì giữ để người soạn tự chọn người bỏ
+  const speakers = [
+    ...stored,
+    ...range(stored.length, speakerCount(setType)).map((i) =>
+      defaultSpeaker(setType, i),
+    ),
+  ]
   const image = record(content.image)
   const graphic = record(content.graphic)
   return {

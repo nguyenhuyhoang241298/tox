@@ -179,3 +179,36 @@ test('form trống Part 3, 3 người và Part 4 có đúng số người nói, 
     'questions.0.answer': 'Chọn đáp án đúng.',
   })
 })
+
+test('Part 1 sửa lại giữ ảnh và người đọc; nhóm sai loại dùng loại mặc định của Part', () => {
+  const photo: ExamGroup = {
+    id: 'g1',
+    part: 1,
+    setType: 'photo',
+    position: 0,
+    content: {
+      speaker: { role: 'N', gender: 'W', accent: 'Br' },
+      image: {
+        url: 'https://x.test/a.jpg',
+        source: 'stock',
+        license: 'CC0',
+        altText: 'Hai người',
+      },
+    },
+    questions: [
+      {
+        ...question('', null),
+        options: { A: 'a b c d e', B: 'b', C: 'c', D: 'd' },
+        answer: 'A',
+      },
+    ],
+  }
+  const input = listeningValuesToGroupInput(
+    listeningFormSchema.parse(listeningGroupToValues(photo)),
+    photo,
+  )
+  expect(input.content).toEqual(photo.content)
+  expect(listeningGroupToValues({ ...photo, part: 3 }).setType).toBe(
+    'conversation',
+  )
+})
