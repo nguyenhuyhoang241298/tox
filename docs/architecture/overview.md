@@ -56,6 +56,7 @@ backend/src/
 ├── api/            # Các module tính năng
 │   ├── auth/         # Better Auth: /api/v1/auth/* (auth.ts, password.ts, hooks.ts, clientIp.ts, plugin verify-email, test); roles.ts = vai trò student/editor/reviewer/admin (user.role)
 │   ├── ai/           # Chat AI: POST /api/v1/ai/v1/messages (aiChatService, aiChatModel, aiChatRateLimiter, aiChatController, aiRouter, systemPrompt)
+│   ├── exams/        # CMS đề thi: /api/v1/admin/exams (editor/reviewer/admin); blueprint 7 Part, examContentModel (Zod nội dung từng Part), validation/ (kiểm tra đề 200 câu), examRepository/Service/Controller/Router; bảng exam, question_group, exam_item, question
 │   ├── healthCheck/  # GET /api/v1/health-check
 │   └── users/        # /api/v1/users
 │       ├── userRouter.ts      # Khai báo route + tài liệu OpenAPI
@@ -77,4 +78,4 @@ Thứ tự middleware trong `server.ts`: JSON/urlencoded parser → CORS → Hel
 
 Rate limit tính theo IP: mặc định 300 request mỗi 60 giây (`COMMON_RATE_LIMIT_MAX_REQUESTS`, `COMMON_RATE_LIMIT_WINDOW_MS`). `TRUST_PROXY` là số reverse proxy đứng trước backend (0 khi chạy local), để IP lấy từ `X-Forwarded-For` không bị giả.
 
-Backend kết nối PostgreSQL qua Drizzle ORM (`pg` pool, biến `DATABASE_URL`), kiểm tra kết nối khi khởi động và đóng pool khi tắt. Migration do `drizzle-kit` sinh vào `backend/drizzle/`, chạy bằng user `tox_owner` (`MIGRATION_DATABASE_URL`); backend chạy bằng `tox_app` chỉ có quyền đọc/ghi. Ở local, `pnpm dev` tự mở SSH tunnel tới DB trên VPS (xem `backend/README.md`). Chưa có bảng nào, `userRepository` vẫn dùng dữ liệu mẫu trong bộ nhớ.
+Backend kết nối PostgreSQL qua Drizzle ORM (`pg` pool, biến `DATABASE_URL`), kiểm tra kết nối khi khởi động và đóng pool khi tắt. Migration do `drizzle-kit` sinh vào `backend/drizzle/`, chạy bằng user `tox_owner` (`MIGRATION_DATABASE_URL`); backend chạy bằng `tox_app` chỉ có quyền đọc/ghi. Ở local, `pnpm dev` tự mở SSH tunnel tới DB trên VPS (xem `backend/README.md`). Bảng hiện có: bảng của Better Auth (`user` có cột `role`) và bảng đề thi (`exam`, `question_group`, `exam_item`, `question`); `userRepository` mẫu vẫn dùng dữ liệu trong bộ nhớ.
