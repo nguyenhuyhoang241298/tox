@@ -35,8 +35,9 @@ Ký hiệu phần: **BE** backend, **FE** web, **Docs** tài liệu.
 - [x] **EXAM-06** (FE) Trình sửa đề: tổng quan Part, báo cáo kiểm tra, chuyển trạng thái, form Part 5–7.
   - Xong khi: thêm/sửa/xóa/sắp xếp nhóm Part 5–7 và xuất bản được một đề hợp lệ (test).
     ([#26](https://github.com/nguyenhuyhoang241298/tox/pull/26))
-- [ ] **EXAM-07** (FE) Form Part 1–4 (người nói, accent, lượt thoại, đồ họa, ảnh, câu hàm ý).
+- [x] **EXAM-07** (FE) Form Part 1–4 (người nói, accent, lượt thoại, đồ họa, ảnh, câu hàm ý).
   - Xong khi: thêm/sửa nhóm Part 1–4 có test.
+    ([#27](https://github.com/nguyenhuyhoang241298/tox/pull/27))
 - [ ] **EXAM-08** (BE + FE) Kịch bản audio, thời lượng ước lượng, bảng gán giọng, interface TTS + stub.
   - Xong khi: kịch bản đúng khoảng lặng của từng Part (test), web hiển thị kịch bản và tổng thời lượng.
 

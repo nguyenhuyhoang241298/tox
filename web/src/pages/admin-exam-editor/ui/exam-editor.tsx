@@ -10,6 +10,7 @@ import {
   type ExamStatus,
   type GroupInput,
   PART_INFO,
+  isPartNumber,
   type PartNumber,
   useDeleteExam,
   useExamMutation,
@@ -28,18 +29,18 @@ import {
   SheetTitle,
 } from '@/shared/ui'
 import { questionRange } from '../lib/question-range'
-import type { EditablePart } from '../model/group-form'
 import { ExamHeader } from './exam-header'
 import { ExamInfoForm } from './exam-info-form'
 import { GroupForm } from './group-form'
-import { isEditablePart } from '../lib/part-counts'
+import { ListeningGroupForm } from './listening-group-form'
+import { isListeningPart } from '../model/listening-form'
 import { GroupList } from './group-list'
 import { PartOverview } from './part-overview'
 import { ValidationCard } from './validation-card'
 
 type Notice = { variant: 'success' | 'error'; text: string }
 type Panel =
-  | { kind: 'add'; part: EditablePart }
+  | { kind: 'add'; part: PartNumber }
   | { kind: 'edit'; group: ExamGroup }
   | { kind: 'info' }
 
@@ -61,7 +62,11 @@ export function ExamEditor({
   const queryClient = useQueryClient()
   const handleExpiry = useSessionExpiry()
   const guard = useInFlightGuard()
-  const [part, setPart] = useState<PartNumber>(5)
+  // Mở ở Part của nhóm đầu tiên (đề trống: Part 1)
+  const [part, setPart] = useState<PartNumber>(() => {
+    const first = exam.groups[0]?.part
+    return first !== undefined && isPartNumber(first) ? first : 1
+  })
   const [panel, setPanelState] = useState<Panel | null>(null)
   /** Nút đã mở Sheet: đóng Sheet thì con trỏ về đây (trừ khi đã chọn nơi khác, ví dụ nhóm vừa lưu). */
   const opener = useRef<HTMLElement | null>(null)
@@ -307,7 +312,7 @@ export function ExamEditor({
         part={part}
         editable={editable}
         busy={groupBusy}
-        onAdd={() => isEditablePart(part) && setPanel({ kind: 'add', part })}
+        onAdd={() => setPanel({ kind: 'add', part })}
         onEdit={(group) => setPanel({ kind: 'edit', group })}
         onMove={onMove}
         onRemove={onRemove}
@@ -378,7 +383,7 @@ function PanelBody({
   }
   const part = (
     panel.kind === 'add' ? panel.part : panel.group.part
-  ) as EditablePart
+  ) as PartNumber
   const group = panel.kind === 'edit' ? panel.group : undefined
   const firstNumber = group?.questions[0]?.number ?? null
   return (
@@ -394,13 +399,23 @@ function PanelBody({
           theo nội dung mới.
         </SheetDescription>
       </SheetHeader>
-      <GroupForm
-        part={part}
-        group={group}
-        firstNumber={firstNumber}
-        onSave={onSaveGroup}
-        onCancel={onClose}
-      />
+      {isListeningPart(part) ? (
+        <ListeningGroupForm
+          part={part}
+          group={group}
+          firstNumber={firstNumber}
+          onSave={onSaveGroup}
+          onCancel={onClose}
+        />
+      ) : (
+        <GroupForm
+          part={part}
+          group={group}
+          firstNumber={firstNumber}
+          onSave={onSaveGroup}
+          onCancel={onClose}
+        />
+      )}
     </>
   )
 }

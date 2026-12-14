@@ -1,7 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Minus, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useFieldArray, useForm } from 'react-hook-form'
+import {
+  type FieldErrors,
+  useFieldArray,
+  useForm,
+  type UseFormRegister,
+} from 'react-hook-form'
 import {
   type ExamGroup,
   type GroupInput,
@@ -28,7 +33,7 @@ import {
   emptyGroupValues,
   valuesToGroupInput,
 } from '../model/group-form'
-import { QuestionFields } from './question-fields'
+import { QuestionFields, type QuestionsForm } from './question-fields'
 
 const P7_SET_TYPES: ReadingSetType[] = ['single_passage', 'multiple_passages']
 
@@ -222,8 +227,8 @@ export function GroupForm({
             index={index}
             label={questionLabel(index)}
             part={part}
-            register={register}
-            errors={errors}
+            register={register as unknown as UseFormRegister<QuestionsForm>}
+            errors={errors as FieldErrors<QuestionsForm>}
           />
           {questions.fields.length > limits.questions[0] && (
             <Button

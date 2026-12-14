@@ -1,5 +1,11 @@
 export { examApi } from './api/exam-api'
 export {
+  type Accent,
+  ACCENT_LABELS,
+  ACCENTS,
+  type Gender,
+  GENDER_LABELS,
+  GENDERS,
   isPartNumber,
   PART_INFO,
   PART_NUMBERS,
