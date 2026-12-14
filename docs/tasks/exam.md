@@ -19,9 +19,10 @@ Ký hiệu phần: **BE** backend, **FE** web, **Docs** tài liệu.
 
 - [x] **EXAM-01** (Docs) Thiết kế, file task, scope `exam` trong quy ước Git.
   - Xong khi: tài liệu nằm trên `main`. ([#21](https://github.com/nguyenhuyhoang241298/tox/pull/21))
-- [ ] **EXAM-02** (BE) Cột `user.role` (`student` mặc định, `editor`, `reviewer`, `admin`; không sửa được qua
+- [x] **EXAM-02** (BE) Cột `user.role` (`student` mặc định, `editor`, `reviewer`, `admin`; không sửa được qua
   `update-user`), middleware `requireRole`, script `setUserRole`.
   - Xong khi: test chứng minh học viên bị 403, người dùng không tự đổi được vai trò, script đổi được vai trò.
+    ([#22](https://github.com/nguyenhuyhoang241298/tox/pull/22))
 - [ ] **EXAM-03** (BE) Blueprint, model Zod nội dung từng Part, validator đề.
   - Xong khi: test cho từng quy tắc lỗi/cảnh báo ở mục 4 của thiết kế.
 - [ ] **EXAM-04** (BE) Bảng `exam`, `question_group`, `exam_item`, `question` (migration chỉ thêm), API quản trị đề thi.
