@@ -23,8 +23,9 @@ Ký hiệu phần: **BE** backend, **FE** web, **Docs** tài liệu.
   `update-user`), middleware `requireRole`, script `setUserRole`.
   - Xong khi: test chứng minh học viên bị 403, người dùng không tự đổi được vai trò, script đổi được vai trò.
     ([#22](https://github.com/nguyenhuyhoang241298/tox/pull/22))
-- [ ] **EXAM-03** (BE) Blueprint, model Zod nội dung từng Part, validator đề.
+- [x] **EXAM-03** (BE) Blueprint, model Zod nội dung từng Part, validator đề.
   - Xong khi: test cho từng quy tắc lỗi/cảnh báo ở mục 4 của thiết kế.
+    ([#23](https://github.com/nguyenhuyhoang241298/tox/pull/23))
 - [ ] **EXAM-04** (BE) Bảng `exam`, `question_group`, `exam_item`, `question` (migration chỉ thêm), API quản trị đề thi.
   - Xong khi: test tích hợp cho CRUD, phân quyền, chuyển trạng thái, xuất bản bị chặn khi còn lỗi.
 - [ ] **EXAM-05** (FE) Vai trò trong session, `RequireRole`, menu Quản trị, trang danh sách và tạo đề.
