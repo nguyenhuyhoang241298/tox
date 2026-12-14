@@ -1,5 +1,6 @@
 import { apiRequest } from '@/shared/api'
 import type {
+  AudioScript,
   ExamDetail,
   ExamInput,
   ExamStatus,
@@ -29,6 +30,8 @@ export const examApi = {
     apiRequest<ExamDetail>('POST', `${group(id, groupId)}/move`, { direction }),
   validation: (id: string) =>
     apiRequest<ValidationReport>('GET', `${exam(id)}/validation`),
+  audioScript: (id: string) =>
+    apiRequest<AudioScript>('GET', `${exam(id)}/audio-script`),
   setStatus: (id: string, status: ExamStatus) =>
     apiRequest<ExamDetail>('POST', `${exam(id)}/status`, { status }),
 }

@@ -271,6 +271,25 @@ describe("kiểm tra và trạng thái", () => {
 		expect((await api("post", `/${id}/status`, "reviewer", { status: "draft" })).status).toBe(200);
 	});
 
+	it("kịch bản audio: 404 với đề không có, học viên bị chặn, đề đủ phần nghe có thời lượng 44–46 phút", async () => {
+		expect((await api("get", `/${crypto.randomUUID()}/audio-script`, "editor")).status).toBe(404);
+		const id = await createExam();
+		expect((await api("get", `/${id}/audio-script`, "student")).status).toBe(403);
+		const empty = await api("get", `/${id}/audio-script`, "reviewer");
+		expect(empty.status).toBe(200);
+		expect(empty.body.responseObject).toMatchObject({ segments: [], totalMs: 0, listeningQuestions: 0 });
+		const editorId = await userId("editor@exam.test");
+		await examRepository.transaction(async (tx) => {
+			for (const group of fixtureGroups().filter((g) => g.part <= 4))
+				await examRepository.addGroup(tx, id, bodyOf(group), editorId);
+		});
+		const res = await api("get", `/${id}/audio-script`, "editor");
+		expect(res.body.responseObject.listeningQuestions).toBe(100);
+		expect(res.body.responseObject.totalMs).toBeGreaterThanOrEqual(44 * 60_000);
+		expect(res.body.responseObject.totalMs).toBeLessThanOrEqual(46 * 60_000);
+		expect(res.body.responseObject.segments[0]).toMatchObject({ kind: "speech", part: 1, role: "N" });
+	});
+
 	it("409 với chuyển trạng thái không hợp lệ", async () => {
 		const id = await createExam();
 		expect((await api("post", `/${id}/status`, "admin", { status: "published" })).status).toBe(409);

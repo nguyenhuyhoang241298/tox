@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ApiError, retryTransient } from '@/shared/api'
 import { examApi } from '../api/exam-api'
 import type {
+  AudioScript,
   ExamDetail,
   ExamInput,
   ExamSummary,
@@ -13,6 +14,7 @@ export const examKeys = {
   list: () => [...examKeys.all, 'list'] as const,
   detail: (id: string) => [...examKeys.all, 'detail', id] as const,
   validation: (id: string) => [...examKeys.all, 'validation', id] as const,
+  audioScript: (id: string) => [...examKeys.all, 'audio-script', id] as const,
 }
 
 export function useExamsQuery() {
@@ -35,6 +37,14 @@ export function useExamValidationQuery(id: string) {
   return useQuery<ValidationReport, ApiError>({
     queryKey: examKeys.validation(id),
     queryFn: () => examApi.validation(id),
+    retry: retryTransient,
+  })
+}
+
+export function useExamAudioScriptQuery(id: string) {
+  return useQuery<AudioScript, ApiError>({
+    queryKey: examKeys.audioScript(id),
+    queryFn: () => examApi.audioScript(id),
     retry: retryTransient,
   })
 }
@@ -63,6 +73,7 @@ export function useExamMutation<TVariables>(
   const refreshOthers = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: examKeys.validation(id) }),
+      queryClient.invalidateQueries({ queryKey: examKeys.audioScript(id) }),
       queryClient.invalidateQueries({ queryKey: examKeys.list() }),
     ])
   return useMutation<ExamDetail, ApiError, TVariables>({
@@ -91,6 +102,7 @@ export function useDeleteExam(id: string) {
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: examKeys.detail(id) })
       queryClient.removeQueries({ queryKey: examKeys.validation(id) })
+      queryClient.removeQueries({ queryKey: examKeys.audioScript(id) })
       return queryClient.invalidateQueries({ queryKey: examKeys.list() })
     },
   })
