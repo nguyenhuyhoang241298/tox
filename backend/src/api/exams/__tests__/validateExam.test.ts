@@ -10,7 +10,7 @@ describe("validateExam: đề mẫu", () => {
 	it("đề mẫu đầy đủ không có lỗi", () => {
 		const issues = validateExam(validExam());
 		expect(hasBlockingErrors(issues)).toBe(false);
-		expect(issues.map((i) => i.code)).toEqual(["listening_duration"]);
+		expect(issues).toEqual([]);
 	});
 
 	it("đánh số câu 1–200 theo Part và vị trí, không theo thứ tự lưu", () => {
@@ -108,7 +108,7 @@ describe("validateExam: câu hỏi", () => {
 		expect(issue).toMatchObject({
 			severity: "warning",
 			part: 6,
-			message: "Part 6: 4 câu chưa có giải thích tiếng Việt",
+			message: "Part 6: 4 câu chưa có giải thích tiếng Việt (câu 131, 132, 133, 134)",
 		});
 	});
 });
@@ -184,9 +184,10 @@ describe("validateExam: phần nghe", () => {
 
 	it("thiếu accent và lệch giới", () => {
 		const exam = validExam();
-		for (const group of exam.groups.filter((g) => g.part >= 2 && g.part <= 4)) {
-			const content = group.content as { speakers: { gender: string; accent: string }[] };
-			content.speakers.forEach((s, i) => {
+		for (const group of exam.groups.filter((g) => g.part <= 4)) {
+			const content = group.content as { speakers?: { gender: string; accent: string }[]; speaker?: object };
+			if (group.part === 1) content.speaker = { role: "M", gender: "M", accent: "Am" };
+			content.speakers?.forEach((s, i) => {
 				s.accent = "Am";
 				s.gender = group.part === 2 && i === 1 ? "W" : "M";
 			});
@@ -222,10 +223,43 @@ describe("validateExam: phần nghe", () => {
 		expect(estimateListeningMs([], contentOf)).toBe(0);
 	});
 
+	it("cảnh báo thời lượng khi kịch bản Part 3–4 quá ngắn", () => {
+		const exam = validExam();
+		for (const group of exam.groups.filter((g) => g.part === 3 || g.part === 4)) {
+			const content = group.content as ScriptedContent;
+			content.script = content.script.map((t) => ({ ...t, text: words(5) }));
+		}
+		expect(codes(exam)).toContain("listening_duration");
+	});
+
 	it("chỉ ước lượng thời lượng khi đủ 100 câu nghe", () => {
 		const exam = validExam();
+		for (const group of exam.groups.filter((g) => g.part === 4)) {
+			const content = group.content as ScriptedContent;
+			content.script = content.script.map((t) => ({ ...t, text: words(5) }));
+		}
 		exam.groups = exam.groups.filter((g) => g !== firstGroup(exam, 1));
 		expect(codes(exam)).not.toContain("listening_duration");
+	});
+
+	it("hội thoại 2 người có 3 người nói gợi ý đổi loại", () => {
+		const exam = validExam();
+		const group = firstGroup(exam, 3, 4);
+		(group.content as ScriptedContent).speakers.push({ role: "X", gender: "W", accent: "Au" });
+		expect(validateExam(exam).find((i) => i.code === "p3_speaker_count")?.message).toBe(
+			"Nhóm này cần 2 người nói, hiện có 3: hãy chọn loại hội thoại 3 người",
+		);
+	});
+
+	it("câu trích nối qua hai lượt thoại không tính là nguyên văn", () => {
+		const exam = validExam();
+		const group = firstGroup(exam, 3, 5);
+		const content = group.content as ScriptedContent;
+		const firstEnd = content.script[0]?.text.split(" ").at(-1);
+		const secondStart = content.script[1]?.text.split(" ")[0];
+		const q = group.questions[1];
+		if (q) q.extras = { implicationQuote: `${firstEnd} ${secondStart}` };
+		expect(codes(exam)).toContain("implication_quote_missing");
 	});
 });
 
@@ -249,6 +283,8 @@ describe("validateExam: phần đọc", () => {
 		const q = group.questions[0];
 		if (q) q.extras = { implicationQuote: "word3 word4" };
 		expect(codes(exam)).not.toContain("implication_quote_missing");
+		if (q) q.extras = { implicationQuote: "We are fully booked." };
+		expect(codes(exam)).toContain("implication_quote_missing");
 	});
 });
 

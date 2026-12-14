@@ -28,7 +28,7 @@ export function questionRules(numbered: readonly NumberedQuestion[]): Validation
 		if (new Set(filled).size !== filled.length) {
 			issues.push(error("option_duplicate", `Câu ${number} có hai lựa chọn giống nhau`, where));
 		}
-		if (!expected.includes(question.answer as never) || !options[question.answer]?.trim()) {
+		if (!(expected as readonly string[]).includes(question.answer) || !options[question.answer]?.trim()) {
 			issues.push(error("answer_not_in_options", `Đáp án câu ${number} không nằm trong các lựa chọn`, where));
 		}
 
@@ -46,10 +46,16 @@ export function questionRules(numbered: readonly NumberedQuestion[]): Validation
 		if (inPart.length >= 4 && inPart.every(isAnswerStrictlyLongest)) {
 			issues.push(warning("answer_always_longest", `Part ${part}: đáp án đúng luôn là lựa chọn dài nhất`, { part }));
 		}
-		const missing = inPart.filter((n) => !n.question.explanationVi?.trim()).length;
-		if (missing > 0) {
+		const missing = inPart.filter((n) => !n.question.explanationVi?.trim()).map((n) => n.number);
+		if (missing.length > 0) {
+			const shown = missing.slice(0, 5).join(", ");
+			const more = missing.length > 5 ? "…" : "";
 			issues.push(
-				warning("missing_explanation", `Part ${part}: ${missing} câu chưa có giải thích tiếng Việt`, { part }),
+				warning(
+					"missing_explanation",
+					`Part ${part}: ${missing.length} câu chưa có giải thích tiếng Việt (câu ${shown}${more})`,
+					{ part },
+				),
 			);
 		}
 	}

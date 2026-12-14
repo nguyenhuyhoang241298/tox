@@ -1,3 +1,4 @@
+import { partOfSetType } from "@/api/exams/blueprint";
 import type { GroupForValidation } from "@/api/exams/examContentModel";
 import { contentSchemaBySetType } from "@/api/exams/examContentModel";
 import { error, type ValidationIssue } from "@/api/exams/validation/types";
@@ -12,14 +13,19 @@ export function parseGroupContents(groups: readonly GroupForValidation[]): {
 	const parsed: ParsedContent = new Map();
 	const issues: ValidationIssue[] = [];
 	for (const group of groups) {
+		// Loại nhóm không thuộc Part: structureRules đã báo set_type_mismatch, bỏ qua các quy tắc nội dung.
+		if (partOfSetType(group.setType) !== group.part) {
+			parsed.set(group.id, null);
+			continue;
+		}
 		const schema = contentSchemaBySetType[group.setType];
-		const result = schema ? schema.safeParse(group.content) : null;
-		if (result?.success) {
+		const result = schema.safeParse(group.content);
+		if (result.success) {
 			parsed.set(group.id, result.data as Record<string, unknown>);
 			continue;
 		}
 		parsed.set(group.id, null);
-		const firstPath = result?.error.issues[0]?.path.join(".");
+		const firstPath = result.error.issues[0]?.path.join(".");
 		issues.push(
 			error("invalid_content", `Nội dung nhóm không đúng định dạng${firstPath ? ` (trường ${firstPath})` : ""}`, {
 				part: group.part,

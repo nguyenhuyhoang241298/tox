@@ -1,5 +1,5 @@
 import { P7_BLUEPRINT } from "@/api/exams/blueprint";
-import { type GroupForValidation, P6_BLANK_PATTERN } from "@/api/exams/examContentModel";
+import { type GroupForValidation, p6BlankNumbers } from "@/api/exams/examContentModel";
 import type { ParsedContent } from "@/api/exams/validation/parseContent";
 import { error, type ValidationIssue } from "@/api/exams/validation/types";
 
@@ -12,7 +12,7 @@ export function readingRules(groups: readonly GroupForValidation[], parsed: Pars
 
 		if (group.setType === "text_completion") {
 			const { text } = content.passage as { text: string };
-			const blanks = [...text.matchAll(P6_BLANK_PATTERN)].map((m) => m[1]);
+			const blanks = p6BlankNumbers(text);
 			if (blanks.join() !== "1,2,3,4") {
 				issues.push(
 					error(

@@ -150,6 +150,8 @@ export type Gender = (typeof GENDERS)[number];
  * Ước lượng thời gian phần hướng dẫn mỗi Part (ms), gồm cả ví dụ Part 1. Chỉ dùng để ước lượng tổng thời lượng.
  * Mỗi câu thêm ~1,5 giây cho "Number N." và mỗi nhóm Part 3–4 ~3 giây cho câu giới thiệu.
  */
-export const DIRECTIONS_MS: Record<1 | 2 | 3 | 4, number> = { 1: 90_000, 2: 30_000, 3: 25_000, 4: 25_000 };
+export const DIRECTIONS_MS: Record<1 | 2 | 3 | 4, number> = { 1: 180_000, 2: 30_000, 3: 30_000, 4: 30_000 };
 export const QUESTION_NUMBER_MS = 1500;
 export const GROUP_INTRO_MS = 3000;
+/** Part 1–2: đọc "(A)" và nghỉ ngắn giữa các lựa chọn. */
+export const OPTION_OVERHEAD_MS = 1200;

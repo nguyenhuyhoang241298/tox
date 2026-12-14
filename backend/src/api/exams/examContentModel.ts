@@ -61,12 +61,14 @@ const talkContent = scriptedContent.extend({
 	intro: z.string().trim().optional(),
 });
 
-/** Chỗ trống Part 6 đánh dấu `{{1}}`…`{{4}}` trong `passage.text`. */
-export const P6_BLANK_PATTERN = /\{\{(\d+)\}\}/g;
+/** Số của các chỗ trống Part 6 (đánh dấu `{{1}}`…`{{4}}` trong `passage.text`), theo thứ tự xuất hiện. */
+export function p6BlankNumbers(text: string): string[] {
+	return [...text.matchAll(/\{\{(\d+)\}\}/g)].map((m) => m[1] ?? "");
+}
 
 export const contentSchemaBySetType = {
 	// Thiếu ảnh báo bằng lỗi p1_missing_image của validator (dễ hiểu hơn lỗi parse); form vẫn lưu nháp được.
-	photo: z.object({ ...base, image: imageSchema.optional() }),
+	photo: z.object({ ...base, image: imageSchema.optional(), speaker: speakerSchema.optional() }),
 	question_response: z.object({
 		...base,
 		/** [người hỏi, người đáp] */

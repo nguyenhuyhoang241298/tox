@@ -8,6 +8,7 @@ import { numberQuestions, orderGroups } from "@/api/exams/validation/numbering";
 import { parseGroupContents } from "@/api/exams/validation/parseContent";
 import { questionRules } from "@/api/exams/validation/questionRules";
 import { readingRules } from "@/api/exams/validation/readingRules";
+import { sanitizeGroups } from "@/api/exams/validation/sanitize";
 import { structureRules } from "@/api/exams/validation/structureRules";
 import type { ValidationIssue } from "@/api/exams/validation/types";
 
@@ -16,10 +17,13 @@ export { numberQuestions, orderGroups } from "@/api/exams/validation/numbering";
 export type { ValidationIssue } from "@/api/exams/validation/types";
 
 export function validateExam(exam: ExamForValidation): ValidationIssue[] {
-	const groups = orderGroups(exam.groups);
+	// Dữ liệu từ DB có thể sai kiểu: sanitizeGroups ép về dạng an toàn và báo lỗi, các quy tắc sau tin kiểu.
+	const sanitized = sanitizeGroups(exam.groups);
+	const groups = orderGroups(sanitized.groups);
 	const { parsed, issues: contentIssues } = parseGroupContents(groups);
 	const numbered = numberQuestions(groups);
 	const issues = [
+		...sanitized.issues,
 		...contentIssues,
 		...structureRules(groups),
 		...questionRules(numbered),

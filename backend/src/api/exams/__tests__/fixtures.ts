@@ -35,12 +35,15 @@ export function question(overrides: Partial<QuestionInput> & { answer: string },
 	};
 }
 
-const SPEAKERS: Speaker[] = [
+const SPEAKER_POOL: Speaker[] = [
 	{ role: "M", gender: "M", accent: "Am" },
 	{ role: "W", gender: "W", accent: "Br" },
 	{ role: "M2", gender: "M", accent: "Cn" },
 	{ role: "W2", gender: "W", accent: "Au" },
 ];
+
+/** Bản sao mới mỗi lần gọi, để test sửa một nhóm không ảnh hưởng nhóm khác. */
+const speakerAt = (i: number): Speaker => ({ ...(SPEAKER_POOL[i % SPEAKER_POOL.length] as Speaker) });
 
 /** Bộ sinh đáp án xoay vòng A, B, C, D (Part 2: A, B, C) để phân bố đều và không có chuỗi dài. */
 function answerCycle(letters: OptionLetter[]) {
@@ -84,14 +87,21 @@ export function validExam(): ExamForValidation {
 
 	for (let i = 0; i < 6; i++) {
 		groups.push(
-			group(1, "photo", i, { image: { url: `https://example.com/p1-${i}.jpg`, source: "own", altText: "Ảnh mẫu" } }, [
-				question({ stem: "", answer: next4(), options: options(LETTERS4, 7) }),
-			]),
+			group(
+				1,
+				"photo",
+				i,
+				{
+					image: { url: `https://example.com/p1-${i}.jpg`, source: "own", altText: "Ảnh mẫu" },
+					speaker: speakerAt(i),
+				},
+				[question({ stem: "", answer: next4(), options: options(LETTERS4, 7) })],
+			),
 		);
 	}
 	for (let i = 0; i < 25; i++) {
-		const asker = SPEAKERS[i % 4] as Speaker;
-		const responder = SPEAKERS[(i + 1) % 4] as Speaker;
+		const asker = speakerAt(i);
+		const responder = speakerAt(i + 1);
 		groups.push(
 			group(2, "question_response", i, { speakers: [asker, responder] }, [
 				question(
@@ -103,7 +113,7 @@ export function validExam(): ExamForValidation {
 	}
 	for (let i = 0; i < 13; i++) {
 		const three = i === 0;
-		const speakers = three ? SPEAKERS.slice(0, 3) : [SPEAKERS[i % 4] as Speaker, SPEAKERS[(i + 1) % 4] as Speaker];
+		const speakers = three ? [0, 1, 2].map(speakerAt) : [speakerAt(i), speakerAt(i + 1)];
 		const content = {
 			speakers,
 			script: script(speakers.map((s) => s.role)),
@@ -122,7 +132,7 @@ export function validExam(): ExamForValidation {
 		);
 	}
 	for (let i = 0; i < 10; i++) {
-		const speaker = SPEAKERS[i % 4] as Speaker;
+		const speaker = speakerAt(i);
 		const content = {
 			talkType: "announcement",
 			speakers: [speaker],
