@@ -40,6 +40,7 @@ export const examController = {
 			await examService.moveGroup(param(req, "id"), param(req, "groupId"), MoveBodySchema.parse(req.body).direction),
 		),
 	validation: async (req, res) => send(res, await examService.validation(param(req, "id"))),
+	audioScript: async (req, res) => send(res, await examService.audioScript(param(req, "id"))),
 	changeStatus: async (req, res) =>
 		send(res, await examService.changeStatus(param(req, "id"), StatusBodySchema.parse(req.body).status, actorOf(res))),
 } satisfies Record<string, RequestHandler>;

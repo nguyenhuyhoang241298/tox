@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type {
+  AudioScript,
   ExamDetail,
   ExamGroup,
   GroupInput,
@@ -35,6 +36,13 @@ const FIRST_NUMBER: Record<number, number> = {
 function fakeBackend(initial: ExamDetail) {
   let exam = structuredClone(initial)
   let report: ValidationReport = { issues: [], errorCount: 0, warningCount: 0 }
+  let audio: AudioScript = {
+    segments: [],
+    totalMs: 0,
+    targetMs: [44 * 60_000, 46 * 60_000],
+    listeningQuestions: 0,
+    voices: [],
+  }
   let nextId = 1
   const calls: { method: string; path: string; body?: unknown }[] = []
   const renumber = () => {
@@ -73,6 +81,7 @@ function fakeBackend(initial: ExamDetail) {
       throw new ApiError(404, 'Không tìm thấy đề')
     if (method === 'GET' && rest === '') return renumber()
     if (method === 'GET' && rest === '/validation') return report
+    if (method === 'GET' && rest === '/audio-script') return audio
     if (method === 'POST' && rest === '/groups') {
       exam.groups.push(toGroup(body as GroupInput, `g${nextId++}`))
       return renumber()
@@ -102,6 +111,9 @@ function fakeBackend(initial: ExamDetail) {
     handler,
     setReport: (r: ValidationReport) => {
       report = r
+    },
+    setAudio: (a: AudioScript) => {
+      audio = a
     },
     override: (fn: typeof handler) => {
       vi.mocked(apiRequest).mockImplementation(fn as never)
@@ -907,4 +919,111 @@ test('sửa nhóm cũ sai số người nói: Part 2 thiếu người đáp đư
   const content = (put!.body as GroupInput).content
   expect(content.speakers).toEqual([{ role: 'N', gender: 'W', accent: 'Au' }])
   expect(content).not.toHaveProperty('graphic')
+})
+
+test('kịch bản audio: đề chưa có phần nghe thì báo chưa có kịch bản', async () => {
+  setup(baseExam({ groups: [p5('One _____.')] }))
+  expect(
+    await screen.findByText(/chưa có nhóm câu phần nghe nào/),
+  ).toBeInTheDocument()
+})
+
+test('kịch bản audio: thời lượng so mục tiêu, bảng giọng, đoạn theo Part', async () => {
+  const { backend, user } = setup(baseExam())
+  backend.setAudio({
+    segments: [
+      {
+        kind: 'speech',
+        part: 1,
+        questionNumber: null,
+        role: 'narrator',
+        voice: 'N',
+        text: 'Part 1 directions.',
+        durationMs: 30_000,
+      },
+      {
+        kind: 'speech',
+        part: 1,
+        questionNumber: 1,
+        role: 'N',
+        voice: 'W-Br',
+        text: '(A) A man is reading.',
+        durationMs: 3000,
+      },
+      {
+        kind: 'silence',
+        part: 1,
+        questionNumber: 1,
+        reason: 'after_question',
+        durationMs: 5000,
+      },
+      {
+        kind: 'speech',
+        part: 3,
+        questionNumber: 32,
+        role: 'Woman',
+        voice: 'W-Am',
+        text: 'Hello there.',
+        durationMs: 45 * 60_000 - 38_000,
+      },
+    ],
+    totalMs: 45 * 60_000,
+    targetMs: [44 * 60_000, 46 * 60_000],
+    listeningQuestions: 100,
+    voices: [
+      {
+        code: 'N',
+        provider: 'azure',
+        name: 'en-US-DavisNeural',
+        locale: 'en-US',
+        segments: 1,
+        durationMs: 30_000,
+      },
+      {
+        code: 'W-Br',
+        provider: 'azure',
+        name: 'en-GB-SoniaNeural',
+        locale: 'en-GB',
+        segments: 1,
+        durationMs: 3000,
+      },
+    ],
+  })
+  expect(
+    await screen.findByText(
+      /Ước lượng 45 phút cho 100 câu nghe, nằm trong mục tiêu 44–46 phút/,
+    ),
+  ).toBeInTheDocument()
+  const table = screen.getByRole('table', {
+    name: 'Giọng đọc dùng trong kịch bản',
+  })
+  expect(
+    within(table).getByRole('row', { name: /Nữ · Anh en-GB-SoniaNeural/ }),
+  ).toBeInTheDocument()
+  await user.click(screen.getByText(/^Kịch bản Part 1 · bắt đầu 0:00/))
+  expect(screen.getByText('(A) A man is reading.')).toBeVisible()
+  expect(screen.getByText('Khoảng lặng để trả lời, 5 giây')).toBeInTheDocument()
+  expect(screen.getByText(/Nữ · Mỹ \(Woman\):/)).toBeInTheDocument()
+  expect(screen.getByText('Nữ · Anh:')).toBeInTheDocument()
+  expect(
+    screen.getByRole('region', { name: 'Kịch bản audio' }),
+  ).toBeInTheDocument()
+})
+
+test('kịch bản audio: sửa đề thì tải lại kịch bản', async () => {
+  const { backend, user } = setup(baseExam())
+  await screen.findByText(/chưa có nhóm câu phần nghe nào/)
+  const before = backend.calls.filter((c) =>
+    c.path.endsWith('/audio-script'),
+  ).length
+  await openPart(user, 5)
+  await user.click(screen.getByRole('button', { name: 'Thêm nhóm' }))
+  const sheet = await fillP5(user, 'The manager _____ every report.')
+  await user.click(within(sheet).getByRole('button', { name: 'Lưu nhóm câu' }))
+  await screen.findByText('Đã thêm nhóm câu 101 vào Part 5.')
+  await vi.waitFor(() =>
+    expect(
+      backend.calls.filter((c) => c.path.endsWith('/audio-script')).length,
+    ).toBeGreaterThan(before),
+  )
 })

@@ -80,6 +80,48 @@ export type ValidationReport = {
   warningCount: number
 }
 
+export type AudioSilenceReason =
+  'after_question' | 'graphic_question' | 'between_turns' | 'next_page'
+
+/** Một đoạn trong kịch bản audio phần nghe (GET /:id/audio-script). */
+export type AudioSegment =
+  | {
+      kind: 'speech'
+      part: number
+      questionNumber: number | null
+      /** Vai trong kịch bản ("narrator" là người dẫn). */
+      role: string
+      /** Mã giọng: "N" là người dẫn, "W-Br", "W-Br-2"… */
+      voice: string
+      text: string
+      durationMs: number
+    }
+  | {
+      kind: 'silence'
+      part: number
+      questionNumber: number | null
+      reason: AudioSilenceReason
+      durationMs: number
+    }
+
+export type AudioVoiceUsage = {
+  code: string
+  provider: string
+  name: string
+  locale: string
+  segments: number
+  durationMs: number
+}
+
+export type AudioScript = {
+  segments: AudioSegment[]
+  totalMs: number
+  /** Khoảng mục tiêu khi đủ 100 câu nghe (ms). */
+  targetMs: [number, number]
+  listeningQuestions: number
+  voices: AudioVoiceUsage[]
+}
+
 export type QuestionInput = {
   stem: string
   options: Partial<Record<OptionLetter, string>>

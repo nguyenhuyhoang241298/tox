@@ -2,6 +2,7 @@
 // chuyển trạng thái hợp lệ, chặn xuất bản khi validator còn lỗi.
 import { StatusCodes } from "http-status-codes";
 import { ADMIN_ROLES, CONTENT_ROLES, REVIEW_ROLES, type Role } from "@/api/auth/roles";
+import { buildAudioScript } from "@/api/exams/audio/audioScript";
 import { partOfSetType } from "@/api/exams/blueprint";
 import { contentSchemaBySetType } from "@/api/exams/examContentModel";
 import type { ExamStatus, GroupBody } from "@/api/exams/examModel";
@@ -180,6 +181,13 @@ export const examService = {
 		const exam = await examRepository.findWithGroups(id);
 		if (!exam) return notFound();
 		return ServiceResponse.success("Báo cáo kiểm tra", report(validateExam(exam)));
+	},
+
+	/** Kịch bản audio phần nghe và thời lượng ước lượng (chưa tạo file audio). */
+	async audioScript(id: string) {
+		const exam = await examRepository.findWithGroups(id);
+		if (!exam) return notFound();
+		return ServiceResponse.success("Kịch bản audio", buildAudioScript(exam));
 	},
 
 	/** Khóa đề, kiểm tra chuyển hợp lệ và quyền; xuất bản kiểm tra đúng nội dung đang khóa rồi mới ghi. */

@@ -38,8 +38,9 @@ Ký hiệu phần: **BE** backend, **FE** web, **Docs** tài liệu.
 - [x] **EXAM-07** (FE) Form Part 1–4 (người nói, accent, lượt thoại, đồ họa, ảnh, câu hàm ý).
   - Xong khi: thêm/sửa nhóm Part 1–4 có test.
     ([#27](https://github.com/nguyenhuyhoang241298/tox/pull/27))
-- [ ] **EXAM-08** (BE + FE) Kịch bản audio, thời lượng ước lượng, bảng gán giọng, interface TTS + stub.
+- [x] **EXAM-08** (BE + FE) Kịch bản audio, thời lượng ước lượng, bảng gán giọng, interface TTS + stub.
   - Xong khi: kịch bản đúng khoảng lặng của từng Part (test), web hiển thị kịch bản và tổng thời lượng.
+    ([#28](https://github.com/nguyenhuyhoang241298/tox/pull/28))
 
 ## Việc phụ thuộc / còn lại
 

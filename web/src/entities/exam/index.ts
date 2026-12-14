@@ -18,11 +18,16 @@ export {
   useCreateExam,
   useDeleteExam,
   useExamMutation,
+  useExamAudioScriptQuery,
   useExamQuery,
   useExamsQuery,
   useExamValidationQuery,
 } from './model/queries'
 export {
+  type AudioScript,
+  type AudioSegment,
+  type AudioSilenceReason,
+  type AudioVoiceUsage,
   EXAM_QUESTION_TOTAL,
   EXAM_STATUS_LABELS,
   EXAM_STATUSES,

@@ -36,6 +36,7 @@ import { ListeningGroupForm } from './listening-group-form'
 import { isListeningPart } from '../model/listening-form'
 import { GroupList } from './group-list'
 import { PartOverview } from './part-overview'
+import { AudioScriptCard } from './audio-script-card'
 import { ValidationCard } from './validation-card'
 
 type Notice = { variant: 'success' | 'error'; text: string }
@@ -317,6 +318,7 @@ export function ExamEditor({
         onMove={onMove}
         onRemove={onRemove}
       />
+      <AudioScriptCard exam={exam} />
 
       <Sheet
         open={shownPanel !== null}

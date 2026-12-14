@@ -42,6 +42,46 @@ const ValidationReportSchema = z
 	.object({ issues: z.array(ValidationIssueSchema), errorCount: z.number(), warningCount: z.number() })
 	.openapi("ExamValidationReport");
 
+const AudioSegmentSchema = z
+	.discriminatedUnion("kind", [
+		z.object({
+			kind: z.literal("speech"),
+			part: z.number(),
+			questionNumber: z.number().nullable(),
+			role: z.string().openapi({ description: '"narrator" là người dẫn' }),
+			voice: z.string(),
+			text: z.string(),
+			durationMs: z.number(),
+		}),
+		z.object({
+			kind: z.literal("silence"),
+			part: z.number(),
+			questionNumber: z.number().nullable(),
+			reason: z.enum(["after_question", "graphic_question", "between_turns", "next_page"]),
+			durationMs: z.number(),
+		}),
+	])
+	.openapi("ExamAudioSegment");
+
+const AudioScriptSchema = z
+	.object({
+		segments: z.array(AudioSegmentSchema),
+		totalMs: z.number(),
+		targetMs: z.tuple([z.number(), z.number()]),
+		listeningQuestions: z.number(),
+		voices: z.array(
+			z.object({
+				code: z.string(),
+				provider: z.string(),
+				name: z.string(),
+				locale: z.string(),
+				segments: z.number(),
+				durationMs: z.number(),
+			}),
+		),
+	})
+	.openapi("ExamAudioScript");
+
 const json = (schema: z.ZodTypeAny) => ({ content: { "application/json": { schema } } });
 const commonErrors = {
 	400: { description: "Dữ liệu không hợp lệ" },
@@ -109,6 +149,13 @@ const paths = [
 		response: ValidationReportSchema,
 	},
 	{
+		method: "get",
+		path: "/{id}/audio-script",
+		summary: "Kịch bản audio phần nghe, bảng gán giọng và thời lượng ước lượng",
+		params: ExamIdParams,
+		response: AudioScriptSchema,
+	},
+	{
 		method: "post",
 		path: "/{id}/status",
 		summary: "Chuyển trạng thái: nháp, chờ duyệt, xuất bản (422 kèm báo cáo nếu đề còn lỗi)",
@@ -159,4 +206,5 @@ examRouter.put("/:id/groups/:groupId", v.putGroup, examController.replaceGroup);
 examRouter.delete("/:id/groups/:groupId", v.group, examController.removeGroup);
 examRouter.post("/:id/groups/:groupId/move", v.move, examController.moveGroup);
 examRouter.get("/:id/validation", v.exam, examController.validation);
+examRouter.get("/:id/audio-script", v.exam, examController.audioScript);
 examRouter.post("/:id/status", v.status, examController.changeStatus);
