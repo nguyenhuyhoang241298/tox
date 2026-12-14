@@ -56,6 +56,7 @@ backend/src/
 ├── api/            # Các module tính năng
 │   ├── auth/         # Better Auth: /api/v1/auth/* (auth.ts, password.ts, hooks.ts, clientIp.ts, plugin verify-email, test); roles.ts = vai trò student/editor/reviewer/admin (user.role)
 │   ├── ai/           # Chat AI: POST /api/v1/ai/v1/messages (aiChatService, aiChatModel, aiChatRateLimiter, aiChatController, aiRouter, systemPrompt)
+│   ├── exams/        # CMS đề thi: /api/v1/admin/exams (editor/reviewer/admin); blueprint 7 Part, examContentModel (Zod nội dung từng Part), validation/ (kiểm tra đề 200 câu), examRepository/Service/Controller/Router; bảng exam, question_group, exam_item, question
 │   ├── healthCheck/  # GET /api/v1/health-check
 │   └── users/        # /api/v1/users
 │       ├── userRouter.ts      # Khai báo route + tài liệu OpenAPI

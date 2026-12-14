@@ -29,6 +29,13 @@
 			"when": 1797262003793,
 			"tag": "0003_user_role",
 			"breakpoints": true
+		},
+		{
+			"idx": 4,
+			"version": "7",
+			"when": 1797263209259,
+			"tag": "0004_exam_tables",
+			"breakpoints": true
 		}
 	]
 }

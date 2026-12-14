@@ -7,6 +7,7 @@ import { aiRouter } from "@/api/ai/aiRouter";
 import { auth } from "@/api/auth/auth";
 import { clientIp } from "@/api/auth/clientIp";
 import { AUTH_RESPONSE_FLOORS_MS, minResponseTime } from "@/api/auth/minResponseTime";
+import { examRouter } from "@/api/exams/examRouter";
 import { healthCheckRouter } from "@/api/healthCheck/healthCheckRouter";
 import { userRouter } from "@/api/users/userRouter";
 import { openAPIRouter } from "@/api-docs/openAPIRouter";
@@ -47,6 +48,7 @@ const apiV1 = express.Router();
 apiV1.use("/health-check", healthCheckRouter);
 apiV1.use("/users", userRouter);
 apiV1.use("/ai", aiRouter);
+apiV1.use("/admin/exams", examRouter);
 app.use("/api/v1", apiV1);
 
 // Swagger UI

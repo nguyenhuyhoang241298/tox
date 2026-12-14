@@ -26,8 +26,9 @@ Ký hiệu phần: **BE** backend, **FE** web, **Docs** tài liệu.
 - [x] **EXAM-03** (BE) Blueprint, model Zod nội dung từng Part, validator đề.
   - Xong khi: test cho từng quy tắc lỗi/cảnh báo ở mục 4 của thiết kế.
     ([#23](https://github.com/nguyenhuyhoang241298/tox/pull/23))
-- [ ] **EXAM-04** (BE) Bảng `exam`, `question_group`, `exam_item`, `question` (migration chỉ thêm), API quản trị đề thi.
+- [x] **EXAM-04** (BE) Bảng `exam`, `question_group`, `exam_item`, `question` (migration chỉ thêm), API quản trị đề thi.
   - Xong khi: test tích hợp cho CRUD, phân quyền, chuyển trạng thái, xuất bản bị chặn khi còn lỗi.
+    ([#24](https://github.com/nguyenhuyhoang241298/tox/pull/24))
 - [ ] **EXAM-05** (FE) Vai trò trong session, `RequireRole`, menu Quản trị, trang danh sách và tạo đề.
   - Xong khi: học viên không thấy menu và bị chặn ở `/admin/*`; tạo đề chỉ gửi một request khi bấm hai lần.
 - [ ] **EXAM-06** (FE) Trình sửa đề: tổng quan Part, báo cáo kiểm tra, chuyển trạng thái, form Part 5–7.
