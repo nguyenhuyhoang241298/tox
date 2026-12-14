@@ -2,6 +2,7 @@ import { fromNodeHeaders } from "better-auth/node";
 import type { RequestHandler } from "express";
 import { StatusCodes } from "http-status-codes";
 import { auth } from "@/api/auth/auth";
+import { hasRole, type Role } from "@/api/auth/roles";
 import { FRESH_SESSION_MAX_AGE_SECONDS, isSessionFresh, SESSION_NOT_FRESH } from "@/api/auth/sessionFreshness";
 import { ServiceResponse } from "@/common/models/serviceResponse";
 
@@ -64,6 +65,28 @@ export function requireFreshSession({
 							StatusCodes.FORBIDDEN,
 						),
 					);
+				return;
+			}
+			next();
+		});
+	};
+}
+
+/**
+ * Như requireSession, và vai trò của tài khoản phải nằm trong `allowed` (EXAM-02).
+ * Chưa đăng nhập: 401. Sai vai trò: 403, không nói tài nguyên có tồn tại hay không.
+ */
+export function requireRole(allowed: readonly Role[]): RequestHandler {
+	return (req, res, next) => {
+		requireSession(req, res, (err?: unknown) => {
+			if (err) {
+				next(err);
+				return;
+			}
+			if (!hasRole(res.locals.session.user, allowed)) {
+				res
+					.status(StatusCodes.FORBIDDEN)
+					.json(ServiceResponse.failure("Bạn không có quyền thực hiện thao tác này", null, StatusCodes.FORBIDDEN));
 				return;
 			}
 			next();

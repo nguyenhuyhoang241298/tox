@@ -18,6 +18,7 @@ import {
 	RESET_PASSWORD_PREFIX,
 	sendResetPasswordEmail,
 } from "@/api/auth/resetPassword";
+import { DEFAULT_ROLE } from "@/api/auth/roles";
 import { verifyEmailWithPassword } from "@/api/auth/verifyEmailPlugin";
 import { sendInBackground } from "@/common/mailer";
 import { env } from "@/common/utils/envConfig";
@@ -97,6 +98,14 @@ export const auth = betterAuth({
 				defaultValue: true,
 				input: true,
 				validator: { input: z.boolean() },
+			},
+			// Vai trò (EXAM-02): get-session trả về để web ẩn/hiện menu Quản trị.
+			// input: false → sign-up / update-user không đặt được; đổi bằng script cli/setUserRole.ts.
+			role: {
+				type: "string",
+				required: false,
+				defaultValue: DEFAULT_ROLE,
+				input: false,
 			},
 		},
 	},

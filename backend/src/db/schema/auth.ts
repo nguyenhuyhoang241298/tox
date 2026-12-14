@@ -1,21 +1,27 @@
 // Sinh bằng `auth@1.7.29 generate` rồi sửa tay sang timestamptz; khi sinh lại phải áp dụng lại chỗ này.
 import { relations, sql } from "drizzle-orm";
-import { boolean, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
-export const user = pgTable("user", {
-	id: uuid("id").default(sql`pg_catalog.gen_random_uuid()`).primaryKey(),
-	name: text("name").notNull(),
-	email: text("email").notNull().unique(),
-	emailVerified: boolean("email_verified").default(false).notNull(),
-	image: text("image"),
-	// Sửa tay (additionalFields của Better Auth, AI-04): phải áp dụng lại khi sinh lại file này.
-	aiChatEnabled: boolean("ai_chat_enabled").default(true).notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-	updatedAt: timestamp("updated_at", { withTimezone: true })
-		.defaultNow()
-		.$onUpdate(() => /* @__PURE__ */ new Date())
-		.notNull(),
-});
+export const user = pgTable(
+	"user",
+	{
+		id: uuid("id").default(sql`pg_catalog.gen_random_uuid()`).primaryKey(),
+		name: text("name").notNull(),
+		email: text("email").notNull().unique(),
+		emailVerified: boolean("email_verified").default(false).notNull(),
+		image: text("image"),
+		// Sửa tay (additionalFields của Better Auth, AI-04): phải áp dụng lại khi sinh lại file này.
+		aiChatEnabled: boolean("ai_chat_enabled").default(true).notNull(),
+		// Sửa tay (additionalFields, EXAM-02): vai trò, xem api/auth/roles.ts. Phải áp dụng lại khi sinh lại file này.
+		role: text("role").default("student").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.$onUpdate(() => /* @__PURE__ */ new Date())
+			.notNull(),
+	},
+	(table) => [check("user_role_check", sql`${table.role} in ('student', 'editor', 'reviewer', 'admin')`)],
+);
 
 export const session = pgTable(
 	"session",

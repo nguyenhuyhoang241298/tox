@@ -21,7 +21,8 @@
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "drizzle-kit migrate",
 		"db:studio": "drizzle-kit studio",
-		"e2e:seed": "tsx scripts/e2e-seed.ts"
+		"e2e:seed": "tsx scripts/e2e-seed.ts",
+		"user:role": "tsx src/cli/setUserRole.ts"
 	},
 	"dependencies": {
 		"@anthropic-ai/sdk": "1.16.0",
@@ -71,7 +72,8 @@
 	"tsup": {
 		"entry": [
 			"src/index.ts",
-			"src/db/migrate.ts"
+			"src/db/migrate.ts",
+			"src/cli/setUserRole.ts"
 		],
 		"outDir": "dist",
 		"format": [
