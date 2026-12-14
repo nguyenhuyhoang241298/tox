@@ -3,7 +3,14 @@
 // Thời lượng lời nói ước lượng theo số từ / WPM của Part, cùng công thức với `estimateListeningMs`.
 // Lời hướng dẫn tự viết, không chép của ETS.
 
-import { DEFAULT_VOICES, NARRATOR, type VoiceCode, voiceCodeOf } from "@/api/exams/audio/voices";
+import {
+	assignVoices,
+	DEFAULT_VOICES,
+	NARRATOR,
+	NARRATOR_ROLE,
+	type VoiceCode,
+	voiceCodeOf,
+} from "@/api/exams/audio/voices";
 import {
 	DIRECTIONS_MS,
 	GROUP_INTRO_MS,
@@ -72,20 +79,25 @@ const DIRECTIONS: Record<ListeningPart, string> = {
 
 const speechMs = (text: string, part: ListeningPart) => (wordCount(text) / WPM[part]) * 60_000;
 
-function introText(setType: string, first: number, last: number, hasGraphic: boolean): string {
+function introText(setType: string, numbers: readonly number[], hasGraphic: boolean): string {
 	const kind =
 		setType === "talk"
 			? "talk"
 			: setType === "conversation_three_speakers"
 				? "conversation with three speakers"
 				: "conversation";
-	return `Questions ${first} through ${last} refer to the following ${kind}${hasGraphic ? " and graphic" : ""}.`;
+	const which =
+		numbers.length > 0
+			? `Questions ${Math.min(...numbers)} through ${Math.max(...numbers)}`
+			: "The following questions";
+	return `${which} refer to the following ${kind}${hasGraphic ? " and graphic" : ""}.`;
 }
 
 export function buildAudioScript(exam: Pick<ExamForValidation, "groups">): AudioScript {
 	const groups = orderGroups(sanitizeGroups(exam.groups).groups).filter((g) => g.part <= 4);
 	const { parsed } = parseGroupContents(groups);
-	const numberOf = new Map(numberQuestions(groups).map((n) => [n.question.id, n.number]));
+	// Khóa theo chính đối tượng câu hỏi: id dự phòng của dữ liệu hỏng có thể trùng giữa các nhóm
+	const numberOf = new Map(numberQuestions(groups).map((n) => [n.question, n.number]));
 	const raw: { segment: AudioSegment; ms: number }[] = [];
 
 	const speech = (
@@ -103,7 +115,7 @@ export function buildAudioScript(exam: Pick<ExamForValidation, "groups">): Audio
 	const silence = (part: ListeningPart, questionNumber: number | null, reason: SilenceReason, ms: number) =>
 		raw.push({ segment: { kind: "silence", part, questionNumber, reason, durationMs: ms }, ms });
 	const narrate = (part: ListeningPart, n: number | null, text: string, ms: number) =>
-		speech(part, n, NARRATOR, NARRATOR, text, ms);
+		speech(part, n, NARRATOR_ROLE, NARRATOR, text, ms);
 
 	for (const part of LISTENING_PARTS) {
 		const inPart = groups.filter((g) => g.part === part);
@@ -118,19 +130,22 @@ export function buildAudioScript(exam: Pick<ExamForValidation, "groups">): Audio
 				const speakers = (content?.speakers as Speaker[] | undefined) ?? [];
 				const asker = part === 1 ? (content?.speaker as Speaker | undefined) : speakers[0];
 				const responder = part === 1 ? asker : speakers[1];
+				const voices = assignVoices(speakers);
+				const voiceFor = (speaker: Speaker | undefined) =>
+					part === 2 && speaker ? (voices.get(speaker.role) ?? voiceCodeOf(speaker)) : voiceCodeOf(speaker);
 				for (const q of questions) {
-					const n = numberOf.get(q.id) ?? null;
+					const n = numberOf.get(q) ?? null;
 					narrate(part, n, `Number ${n}.`, QUESTION_NUMBER_MS);
 					if (q.stem.trim()) {
-						speech(part, n, asker?.role ?? NARRATOR, voiceCodeOf(asker), q.stem, speechMs(q.stem, part));
+						speech(part, n, asker?.role ?? NARRATOR_ROLE, voiceFor(asker), q.stem, speechMs(q.stem, part));
 					}
 					const options = Object.entries(q.options ?? {}).sort(([a], [b]) => a.localeCompare(b));
 					for (const [letter, text] of options) {
 						speech(
 							part,
 							n,
-							responder?.role ?? NARRATOR,
-							voiceCodeOf(responder),
+							responder?.role ?? NARRATOR_ROLE,
+							voiceFor(responder),
 							`(${letter}) ${text ?? ""}`,
 							speechMs(text ?? "", part) + OPTION_OVERHEAD_MS,
 						);
@@ -141,19 +156,19 @@ export function buildAudioScript(exam: Pick<ExamForValidation, "groups">): Audio
 			}
 
 			const scripted = content as ScriptedContent | null;
-			const voiceOf = new Map((scripted?.speakers ?? []).map((s) => [s.role, s]));
-			const numbers = questions.map((q) => numberOf.get(q.id) ?? 0);
+			const voiceOf = assignVoices(scripted?.speakers ?? []);
+			const numbers = questions.flatMap((q) => numberOf.get(q) ?? []);
 			const intro =
 				(part === 4 && typeof content?.intro === "string" && content.intro.trim()) ||
-				introText(group.setType, Math.min(...numbers), Math.max(...numbers), !!scripted?.graphic);
+				introText(group.setType, numbers, !!scripted?.graphic);
 			narrate(part, null, intro, GROUP_INTRO_MS);
 			const turns = scripted?.script ?? [];
 			turns.forEach((turn, index) => {
 				if (index > 0) silence(part, null, "between_turns", SILENCE_MS.betweenTurns);
-				speech(part, null, turn.speaker, voiceCodeOf(voiceOf.get(turn.speaker)), turn.text, speechMs(turn.text, part));
+				speech(part, null, turn.speaker, voiceOf.get(turn.speaker) ?? NARRATOR, turn.text, speechMs(turn.text, part));
 			});
 			for (const q of questions) {
-				const n = numberOf.get(q.id) ?? null;
+				const n = numberOf.get(q) ?? null;
 				narrate(part, n, `Number ${n}. ${q.stem}`.trim(), QUESTION_NUMBER_MS + speechMs(q.stem, part));
 				const graphic = q.extras?.isGraphic === true;
 				silence(

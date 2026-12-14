@@ -3,6 +3,8 @@ import {
   durationVerdict,
   formatDuration,
   formatMinutes,
+  formatSeconds,
+  namedRole,
   partTimelines,
   voiceLabel,
 } from './audio-script'
@@ -32,11 +34,28 @@ describe('formatMinutes', () => {
   })
 })
 
+describe('formatSeconds', () => {
+  it('giữ phần lẻ của giây', () => {
+    expect(formatSeconds(400)).toBe('0,4 giây')
+    expect(formatSeconds(12_000)).toBe('12 giây')
+  })
+})
+
+describe('namedRole', () => {
+  it('ẩn người dẫn và vai mặc định N', () => {
+    expect(namedRole('narrator')).toBeNull()
+    expect(namedRole('N')).toBeNull()
+    expect(namedRole('Woman')).toBe('Woman')
+  })
+})
+
 describe('voiceLabel', () => {
   it('người dẫn, giới tính · giọng, mã lạ giữ nguyên', () => {
     expect(voiceLabel('N')).toBe('Người dẫn')
     expect(voiceLabel('W-Br')).toBe('Nữ · Anh')
+    expect(voiceLabel('W-Br-2')).toBe('Nữ · Anh (giọng 2)')
     expect(voiceLabel('X-Y')).toBe('X-Y')
+    expect(voiceLabel('W-Br-3')).toBe('W-Br-3')
   })
 })
 

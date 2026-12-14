@@ -16,6 +16,8 @@ import {
   durationVerdict,
   formatDuration,
   formatMinutes,
+  formatSeconds,
+  namedRole,
   partTimelines,
   SILENCE_LABELS,
   voiceLabel,
@@ -30,7 +32,7 @@ export function AudioScriptCard({ exam }: { exam: ExamDetail }) {
   useSessionExpiry(script.error)
 
   return (
-    <Card>
+    <Card role="region" aria-labelledby="audio-script-title">
       <CardHeader>
         <h2 id="audio-script-title" className="text-h2">
           Kịch bản audio
@@ -78,8 +80,8 @@ function ScriptBody({ script }: { script: AudioScript }) {
             className="border-border rounded-md border p-3"
           >
             <summary className="text-body cursor-pointer font-semibold">
-              Part {part.part} · bắt đầu {formatDuration(part.startMs)} · dài{' '}
-              {formatDuration(part.durationMs)}
+              Kịch bản Part {part.part} · bắt đầu {formatDuration(part.startMs)}{' '}
+              · dài {formatDuration(part.durationMs)}
             </summary>
             <ol className="mt-3 flex flex-col gap-1">
               {part.segments.map((segment, index) => (
@@ -94,8 +96,8 @@ function ScriptBody({ script }: { script: AudioScript }) {
                     <span>
                       <span className="font-semibold">
                         {voiceLabel(segment.voice)}
-                        {segment.role !== 'N' && segment.role !== segment.voice
-                          ? ` (${segment.role})`
+                        {namedRole(segment.role)
+                          ? ` (${namedRole(segment.role)})`
                           : ''}
                         :
                       </span>{' '}
@@ -104,7 +106,7 @@ function ScriptBody({ script }: { script: AudioScript }) {
                   ) : (
                     <span className="text-muted-foreground italic">
                       {SILENCE_LABELS[segment.reason]},{' '}
-                      {formatDuration(segment.durationMs)}
+                      {formatSeconds(segment.durationMs)}
                     </span>
                   )}
                 </li>
@@ -171,7 +173,7 @@ function VoiceTable({ script }: { script: AudioScript }) {
         <thead>
           <tr className="border-border border-b">
             <th scope="col" className="py-2 pr-3 font-semibold">
-              Vai
+              Giọng
             </th>
             <th scope="col" className="py-2 pr-3 font-semibold">
               Giọng Azure

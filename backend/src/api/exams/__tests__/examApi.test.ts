@@ -287,7 +287,12 @@ describe("kiểm tra và trạng thái", () => {
 		expect(res.body.responseObject.listeningQuestions).toBe(100);
 		expect(res.body.responseObject.totalMs).toBeGreaterThanOrEqual(44 * 60_000);
 		expect(res.body.responseObject.totalMs).toBeLessThanOrEqual(46 * 60_000);
-		expect(res.body.responseObject.segments[0]).toMatchObject({ kind: "speech", part: 1, role: "N" });
+		expect(res.body.responseObject.segments[0]).toMatchObject({
+			kind: "speech",
+			part: 1,
+			role: "narrator",
+			voice: "N",
+		});
 	});
 
 	it("409 với chuyển trạng thái không hợp lệ", async () => {

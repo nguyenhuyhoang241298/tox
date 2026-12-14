@@ -89,8 +89,9 @@ export type AudioSegment =
       kind: 'speech'
       part: number
       questionNumber: number | null
-      /** Vai trong kịch bản ("N" là người dẫn). */
+      /** Vai trong kịch bản ("narrator" là người dẫn). */
       role: string
+      /** Mã giọng: "N" là người dẫn, "W-Br", "W-Br-2"… */
       voice: string
       text: string
       durationMs: number

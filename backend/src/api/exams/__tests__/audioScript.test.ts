@@ -1,6 +1,6 @@
 import { buildAudioScript } from "@/api/exams/audio/audioScript";
 import { stubTtsProvider, TtsNotConfiguredError } from "@/api/exams/audio/tts";
-import { DEFAULT_VOICES, voiceCodeOf } from "@/api/exams/audio/voices";
+import { assignVoices, DEFAULT_VOICES, voiceCodeOf } from "@/api/exams/audio/voices";
 import { LISTENING_DURATION_MS, SILENCE_MS } from "@/api/exams/blueprint";
 import { estimateListeningMs } from "@/api/exams/validation";
 import { parseGroupContents } from "@/api/exams/validation/parseContent";
@@ -25,7 +25,11 @@ describe("buildAudioScript", () => {
 		expect(script.segments.every((s) => s.part <= 4)).toBe(true);
 		for (const part of [1, 2, 3, 4]) {
 			const inPart = script.segments.filter((s) => s.part === part);
-			expect(inPart[0]).toMatchObject({ kind: "speech", role: "N", text: expect.stringMatching(`^Part ${part}\\.`) });
+			expect(inPart[0]).toMatchObject({
+				kind: "speech",
+				role: "narrator",
+				text: expect.stringMatching(`^Part ${part}\\.`),
+			});
 			expect(inPart.at(-1)).toEqual({
 				kind: "silence",
 				part,
@@ -52,7 +56,7 @@ describe("buildAudioScript", () => {
 		const q1 = speech.filter((s) => s.questionNumber === 1);
 		const reader = (firstGroup(exam, 1).content as { speaker: { gender: "M" | "W"; accent: "Am" } }).speaker;
 		expect(q1.map((s) => s.text.slice(0, 4))).toEqual(["Numb", "(A) ", "(B) ", "(C) ", "(D) "]);
-		expect(q1[0]).toMatchObject({ role: "N", voice: "N", text: "Number 1." });
+		expect(q1[0]).toMatchObject({ role: "narrator", voice: "N", text: "Number 1." });
 		expect(q1.slice(1).every((s) => s.voice === voiceCodeOf(reader as never))).toBe(true);
 	});
 
@@ -71,13 +75,13 @@ describe("buildAudioScript", () => {
 		const graphicIntro = speech.find((s) => s.text.startsWith("Questions 35"));
 		expect(graphicIntro?.text).toBe("Questions 35 through 37 refer to the following conversation and graphic.");
 		const group = firstGroup(exam, 3) as { content: { speakers: { role: string }[]; script: { speaker: string }[] } };
-		const turns = speech.filter((s) => s.part === 3 && s.questionNumber === null && s.role !== "N").slice(0, 6);
+		const turns = speech.filter((s) => s.part === 3 && s.questionNumber === null && s.role !== "narrator").slice(0, 6);
 		expect(turns.map((t) => t.role)).toEqual(group.content.script.map((t) => t.speaker));
 		expect(turns.every((t) => t.voice !== "N")).toBe(true);
 		const between = silences.filter((s) => s.reason === "between_turns");
 		expect(between.every((s) => s.durationMs === 400)).toBe(true);
 		expect(between).toHaveLength(13 * 5 + 10 * 4);
-		expect(speech.find((s) => s.questionNumber === 32 && s.role === "N")?.text).toMatch(/^Number 32\. What is/);
+		expect(speech.find((s) => s.questionNumber === 32 && s.role === "narrator")?.text).toMatch(/^Number 32\. What is/);
 	});
 
 	it("bảng gán giọng: mỗi mã giọng dùng trong đề kèm giọng Azure, số đoạn và thời lượng", () => {
@@ -114,6 +118,46 @@ describe("buildAudioScript", () => {
 				.filter((s) => s.questionNumber === 1 && s.kind === "speech")
 				.every((s) => s.kind === "speech" && s.voice === "N"),
 		).toBe(true);
+	});
+});
+
+describe("buildAudioScript: trường hợp biên", () => {
+	it("nhóm Part 3–4 không có câu hỏi: câu giới thiệu không có số câu", () => {
+		const exam = validExam();
+		firstGroup(exam, 4).questions = [];
+		const intro = buildAudioScript(exam).segments.find(
+			(s) => s.kind === "speech" && s.part === 4 && s.text.includes("refer to the following"),
+		);
+		expect(intro).toMatchObject({ text: expect.not.stringMatching(/Infinity/) });
+	});
+
+	it("id câu hỏi trùng giữa các nhóm: vẫn đếm đủ số câu như validator", () => {
+		const exam = validExam();
+		for (const group of exam.groups) for (const q of group.questions) q.id = "trung";
+		expect(buildAudioScript(exam).listeningQuestions).toBe(100);
+	});
+
+	it("hai người nói trùng giới và giọng vùng trong một nhóm: người sau nhận giọng thứ hai", () => {
+		const voices = assignVoices([
+			{ role: "M", gender: "M", accent: "Am" },
+			{ role: "W", gender: "W", accent: "Br" },
+			{ role: "M2", gender: "M", accent: "Am" },
+		] as never);
+		expect([...voices.entries()]).toEqual([
+			["M", "M-Am"],
+			["W", "W-Br"],
+			["M2", "M-Am-2"],
+		]);
+		expect(DEFAULT_VOICES["M-Am-2"].name).not.toBe(DEFAULT_VOICES["M-Am"].name);
+
+		const exam = validExam();
+		const group = firstGroup(exam, 3) as { content: { speakers: { gender: string; accent: string }[] } };
+		for (const speaker of group.content.speakers) Object.assign(speaker, { gender: "W", accent: "Au" });
+		const turns = buildAudioScript(exam).segments.filter(
+			(s) => s.kind === "speech" && s.part === 3 && s.questionNumber === null && s.role !== "narrator",
+		);
+		const used = new Set(turns.slice(0, 3).map((t) => t.kind === "speech" && t.voice));
+		expect(used.has("W-Au") && used.has("W-Au-2")).toBe(true);
 	});
 });
 

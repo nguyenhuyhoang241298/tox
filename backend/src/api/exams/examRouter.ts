@@ -43,16 +43,24 @@ const ValidationReportSchema = z
 	.openapi("ExamValidationReport");
 
 const AudioSegmentSchema = z
-	.object({
-		kind: z.enum(["speech", "silence"]),
-		part: z.number(),
-		questionNumber: z.number().nullable(),
-		role: z.string().optional(),
-		voice: z.string().optional(),
-		text: z.string().optional(),
-		reason: z.enum(["after_question", "graphic_question", "between_turns", "next_page"]).optional(),
-		durationMs: z.number(),
-	})
+	.discriminatedUnion("kind", [
+		z.object({
+			kind: z.literal("speech"),
+			part: z.number(),
+			questionNumber: z.number().nullable(),
+			role: z.string().openapi({ description: '"narrator" là người dẫn' }),
+			voice: z.string(),
+			text: z.string(),
+			durationMs: z.number(),
+		}),
+		z.object({
+			kind: z.literal("silence"),
+			part: z.number(),
+			questionNumber: z.number().nullable(),
+			reason: z.enum(["after_question", "graphic_question", "between_turns", "next_page"]),
+			durationMs: z.number(),
+		}),
+	])
 	.openapi("ExamAudioSegment");
 
 const AudioScriptSchema = z

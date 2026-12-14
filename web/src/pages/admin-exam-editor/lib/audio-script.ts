@@ -20,6 +20,11 @@ export function formatMinutes(ms: number): string {
   return (Math.round(ms / 6000) / 10).toLocaleString('vi-VN')
 }
 
+/** Độ dài khoảng lặng theo giây, giữ phần thập phân ("0,4 giây", "12 giây"). */
+export function formatSeconds(ms: number): string {
+  return `${(Math.round(ms / 100) / 10).toLocaleString('vi-VN')} giây`
+}
+
 export const SILENCE_LABELS: Record<AudioSilenceReason, string> = {
   after_question: 'Khoảng lặng để trả lời',
   graphic_question: 'Khoảng lặng câu có hình',
@@ -27,13 +32,20 @@ export const SILENCE_LABELS: Record<AudioSilenceReason, string> = {
   next_page: 'Nghỉ chuyển phần',
 }
 
-/** "N" → "Người dẫn"; "W-Br" → "Nữ · Anh"; mã lạ giữ nguyên. */
+/** "N" → "Người dẫn"; "W-Br" → "Nữ · Anh"; "W-Br-2" → "Nữ · Anh (giọng 2)"; mã lạ giữ nguyên. */
 export function voiceLabel(code: string): string {
   if (code === 'N') return 'Người dẫn'
-  const [gender, accent] = code.split('-')
+  const [gender, accent, alt, ...rest] = code.split('-')
   const g = GENDER_LABELS[gender as keyof typeof GENDER_LABELS]
   const a = ACCENT_LABELS[accent as keyof typeof ACCENT_LABELS]
-  return g && a ? `${g} · ${a}` : code
+  if (!g || !a || rest.length > 0 || (alt !== undefined && alt !== '2'))
+    return code
+  return alt ? `${g} · ${a} (giọng 2)` : `${g} · ${a}`
+}
+
+/** Vai đặt tên riêng trong kịch bản (bỏ người dẫn và vai mặc định "N" của form Part 1, Part 4). */
+export function namedRole(role: string): string | null {
+  return role === 'narrator' || role === 'N' ? null : role
 }
 
 export type TimedSegment = AudioSegment & { startMs: number }
@@ -72,7 +84,8 @@ export type DurationVerdict = 'empty' | 'partial' | 'short' | 'ok' | 'long'
 /** So tổng thời lượng với mục tiêu; chỉ so khi đủ 100 câu nghe. */
 export function durationVerdict(script: AudioScript): DurationVerdict {
   if (script.listeningQuestions === 0) return 'empty'
-  if (script.listeningQuestions < 100) return 'partial'
+  // Mục tiêu 44–46 phút chỉ áp cho đề đúng 100 câu nghe, như bộ kiểm tra đề
+  if (script.listeningQuestions !== 100) return 'partial'
   const [min, max] = script.targetMs
   if (script.totalMs < min) return 'short'
   if (script.totalMs > max) return 'long'

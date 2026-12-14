@@ -936,7 +936,7 @@ test('kịch bản audio: thời lượng so mục tiêu, bảng giọng, đoạ
         kind: 'speech',
         part: 1,
         questionNumber: null,
-        role: 'N',
+        role: 'narrator',
         voice: 'N',
         text: 'Part 1 directions.',
         durationMs: 30_000,
@@ -945,7 +945,7 @@ test('kịch bản audio: thời lượng so mục tiêu, bảng giọng, đoạ
         kind: 'speech',
         part: 1,
         questionNumber: 1,
-        role: 'W-Br',
+        role: 'N',
         voice: 'W-Br',
         text: '(A) A man is reading.',
         durationMs: 3000,
@@ -1000,10 +1000,14 @@ test('kịch bản audio: thời lượng so mục tiêu, bảng giọng, đoạ
   expect(
     within(table).getByRole('row', { name: /Nữ · Anh en-GB-SoniaNeural/ }),
   ).toBeInTheDocument()
-  await user.click(screen.getByText(/^Part 1 · bắt đầu 0:00/))
+  await user.click(screen.getByText(/^Kịch bản Part 1 · bắt đầu 0:00/))
   expect(screen.getByText('(A) A man is reading.')).toBeVisible()
-  expect(screen.getByText('Khoảng lặng để trả lời, 0:05')).toBeInTheDocument()
+  expect(screen.getByText('Khoảng lặng để trả lời, 5 giây')).toBeInTheDocument()
   expect(screen.getByText(/Nữ · Mỹ \(Woman\):/)).toBeInTheDocument()
+  expect(screen.getByText('Nữ · Anh:')).toBeInTheDocument()
+  expect(
+    screen.getByRole('region', { name: 'Kịch bản audio' }),
+  ).toBeInTheDocument()
 })
 
 test('kịch bản audio: sửa đề thì tải lại kịch bản', async () => {
