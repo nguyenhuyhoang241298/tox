@@ -227,5 +227,6 @@ hoặc chuyển trạng thái không hợp lệ, 422 xuất bản khi còn lỗi
 ## 10. Việc người dùng phải làm sau khi merge
 
 - Cấp vai trò cho tài khoản của mình trên VPS:
-  `cd /srv/tox && docker compose run --rm backend node dist/setUserRole.js <email> admin`.
+  `cd /srv/tox && docker compose run --rm backend node dist/cli/setUserRole.js <email> admin`
+  (local: `cd backend && pnpm user:role <email> admin`). Đăng xuất rồi đăng nhập lại không cần: phiên đọc vai trò từ DB.
 - Khi muốn tạo audio thật: tài khoản Azure AI Speech (key + region) và object storage (R2/S3) — chưa cần ở giai đoạn này.

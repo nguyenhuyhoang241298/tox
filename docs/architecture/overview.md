@@ -54,7 +54,7 @@ backend/src/
 ├── index.ts        # Điểm khởi động server
 ├── server.ts       # Tạo app Express, gắn middleware và route
 ├── api/            # Các module tính năng
-│   ├── auth/         # Better Auth: /api/v1/auth/* (auth.ts, password.ts, hooks.ts, clientIp.ts, plugin verify-email, test)
+│   ├── auth/         # Better Auth: /api/v1/auth/* (auth.ts, password.ts, hooks.ts, clientIp.ts, plugin verify-email, test); roles.ts = vai trò student/editor/reviewer/admin (user.role)
 │   ├── ai/           # Chat AI: POST /api/v1/ai/v1/messages (aiChatService, aiChatModel, aiChatRateLimiter, aiChatController, aiRouter, systemPrompt)
 │   ├── healthCheck/  # GET /api/v1/health-check
 │   └── users/        # /api/v1/users
@@ -64,10 +64,11 @@ backend/src/
 │       ├── userRepository.ts  # Truy cập dữ liệu (hiện là dữ liệu mẫu trong bộ nhớ)
 │       └── userModel.ts       # Schema Zod và kiểu dữ liệu
 ├── api-docs/       # Sinh tài liệu OpenAPI, phục vụ Swagger UI
+├── cli/            # Lệnh quản trị chạy tay, ví dụ setUserRole.ts (cấp vai trò; trong image: node dist/cli/setUserRole.js)
 ├── db/             # Drizzle: kết nối PostgreSQL (index.ts) và schema (schema/)
 └── common/
     ├── mailer/     # interface Mailer + ConsoleMailer (dev/test)
-    ├── middleware/ # errorHandler, rateLimiter, requestLogger
+    ├── middleware/ # errorHandler, rateLimiter, requestLogger, requireSession/requireFreshSession/requireRole
     ├── models/     # ServiceResponse: định dạng response thống nhất
     └── utils/      # envConfig, validate request, helper HTTP
 ```
