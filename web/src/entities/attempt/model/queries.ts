@@ -3,6 +3,9 @@ import { type ApiError, retryTransient } from '@/shared/api'
 import { attemptApi, catalogApi } from '../api/attempt-api'
 import type {
   AttemptDetail,
+  AttemptHistoryItem,
+  AttemptResult,
+  AttemptReview,
   AttemptSummary,
   CatalogExam,
   ExamMode,
@@ -17,6 +20,9 @@ export const catalogKeys = {
 export const attemptKeys = {
   all: ['attempts'] as const,
   detail: (id: string) => [...attemptKeys.all, 'detail', id] as const,
+  result: (id: string) => [...attemptKeys.all, 'result', id] as const,
+  review: (id: string) => [...attemptKeys.all, 'review', id] as const,
+  history: () => [...attemptKeys.all, 'history'] as const,
 }
 
 export function useCatalogQuery() {
@@ -65,12 +71,42 @@ export function useAttemptQuery(id: string) {
   })
 }
 
-/** Nộp bài; xong thì kho đề tải lại (thẻ đề hết "Làm tiếp"). */
+/** Nộp bài; xong thì kho đề (thẻ đề hết "Làm tiếp") và lịch sử tải lại. */
 export function useSubmitAttempt() {
   const queryClient = useQueryClient()
   return useMutation<unknown, ApiError, string>({
     mutationFn: (id) => attemptApi.submit(id),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: catalogKeys.all }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: catalogKeys.all }),
+        queryClient.invalidateQueries({ queryKey: attemptKeys.history() }),
+      ]),
+  })
+}
+
+export function useAttemptResultQuery(id: string) {
+  return useQuery<AttemptResult, ApiError>({
+    queryKey: attemptKeys.result(id),
+    queryFn: () => attemptApi.result(id),
+    retry: retryTransient,
+    // Lượt đã nộp không đổi nữa: không cần tải lại ngầm
+    staleTime: Infinity,
+  })
+}
+
+export function useAttemptReviewQuery(id: string) {
+  return useQuery<AttemptReview, ApiError>({
+    queryKey: attemptKeys.review(id),
+    queryFn: () => attemptApi.review(id),
+    retry: retryTransient,
+    staleTime: Infinity,
+  })
+}
+
+export function useAttemptHistoryQuery() {
+  return useQuery<AttemptHistoryItem[], ApiError>({
+    queryKey: attemptKeys.history(),
+    queryFn: attemptApi.history,
+    retry: retryTransient,
   })
 }

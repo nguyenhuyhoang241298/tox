@@ -7,10 +7,13 @@ import {
 import { CONTENT_ROLES } from '@/entities/session'
 import { AdminExamEditorPage } from '@/pages/admin-exam-editor'
 import { AdminExamsPage } from '@/pages/admin-exams'
+import { AttemptResultPage } from '@/pages/attempt-result'
+import { AttemptReviewPage } from '@/pages/attempt-review'
 import { ComingSoonPage } from '@/pages/coming-soon'
 import { ExamIntroPage } from '@/pages/exam-intro'
 import { ExamRoomPage } from '@/pages/exam-room'
 import { ForgotPasswordPage } from '@/pages/forgot-password'
+import { HistoryPage } from '@/pages/history'
 import { LoginPage } from '@/pages/login'
 import { RegisterPage } from '@/pages/register'
 import { ResetPasswordPage } from '@/pages/reset-password'
@@ -45,12 +48,6 @@ const COMING_SOON: {
     path: ROUTES.miniTest,
     title: 'Mini test',
     description: 'Đề rút gọn 15–30 phút cho ngày bận rộn sẽ sớm có mặt.',
-  },
-  {
-    path: ROUTES.history,
-    title: 'Lịch sử làm bài',
-    description:
-      'Bạn sẽ xem lại được mọi lượt làm cùng đáp án đã chọn sau khi có tài khoản.',
   },
   {
     path: ROUTES.premium,
@@ -100,6 +97,26 @@ export const routes: RouteObject[] = [
         ],
       },
       {
+        // Kết quả, xem lại, lịch sử (ROOM-07): đường dẫn đầy đủ, không lồng dưới /attempts/:attemptId để khỏi
+        // tranh với phòng thi (nằm ngoài khung app)
+        element: (
+          <RequireAuth>
+            <Outlet />
+          </RequireAuth>
+        ),
+        children: [
+          { path: ROUTES.history, element: <HistoryPage /> },
+          {
+            path: `${ROUTES.attempts}/:attemptId/result`,
+            element: <AttemptResultPage />,
+          },
+          {
+            path: `${ROUTES.attempts}/:attemptId/review`,
+            element: <AttemptReviewPage />,
+          },
+        ],
+      },
+      {
         // Mục mới: thêm vào SETTINGS_SECTIONS (src/pages/settings/config/sections.ts) và một route con ở đây
         path: ROUTES.settings,
         element: (
@@ -135,25 +152,14 @@ export const routes: RouteObject[] = [
     ],
   },
   {
-    // Phòng thi toàn màn hình, không thanh bên (ROOM-06). Trang kết quả có ở ROOM-07, tới lúc đó là trang tạm.
+    // Phòng thi toàn màn hình, không thanh bên (ROOM-06). Kết quả và xem lại nằm trong khung app (ở trên).
     path: ROUTES.attempts,
     element: (
       <RequireAuth>
         <Outlet />
       </RequireAuth>
     ),
-    children: [
-      { path: ':attemptId', element: <ExamRoomPage /> },
-      {
-        path: ':attemptId/result',
-        element: (
-          <ComingSoonPage
-            title="Kết quả bài làm"
-            description="Bài của bạn đã được nộp và chấm. Trang xem điểm và xem lại đáp án sẽ có trong bản cập nhật tới."
-          />
-        ),
-      },
-    ],
+    children: [{ path: ':attemptId', element: <ExamRoomPage /> }],
   },
   {
     path: ROUTES.register,

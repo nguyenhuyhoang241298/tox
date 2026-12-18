@@ -102,3 +102,56 @@ export interface SaveAnswersResult {
   saved: number
   serverNow: string
 }
+
+/** Số câu đúng / sai / bỏ trống trên tổng số câu. */
+export interface Tally {
+  correct: number
+  wrong: number
+  blank: number
+  total: number
+}
+
+export type SubmitReason = 'user' | 'timeout'
+
+/** Kết quả lượt đã nộp (`GET /attempts/:id/result`). Điểm là điểm quy đổi ước tính, không phải điểm ETS. */
+export interface AttemptResult extends AttemptSummary {
+  submitReason: SubmitReason | null
+  durationMs: number
+  scoreIsEstimate: true
+  scoreTableVersion: number | null
+  listeningCorrect: number | null
+  readingCorrect: number | null
+  listeningScore: number | null
+  readingScore: number | null
+  /** null ở chế độ Reading. */
+  totalScore: number | null
+  overall: Tally
+  byPart: (Tally & { part: number })[]
+  bySkillTag: (Tally & { skillTag: string })[]
+}
+
+export interface ReviewQuestion {
+  questionId: string
+  number: number
+  part: number
+  choice: OptionLetter | null
+  answer: OptionLetter
+  correct: boolean
+  explanationVi: string | null
+  evidence: string[]
+}
+
+/** Xem lại lượt đã nộp (`GET /attempts/:id/review`): đề, đáp án đúng, giải thích. */
+export interface AttemptReview extends AttemptSummary {
+  exam: StudentExam
+  questions: ReviewQuestion[]
+}
+
+/** Một lượt trong lịch sử (`GET /attempts`), mới nhất trước. */
+export interface AttemptHistoryItem extends AttemptSummary {
+  submitReason: SubmitReason | null
+  readingCorrect: number | null
+  readingScore: number | null
+  listeningScore: number | null
+  totalScore: number | null
+}

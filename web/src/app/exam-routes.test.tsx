@@ -9,27 +9,29 @@ vi.mock('@/entities/session', async (importOriginal) => ({
   useSession: vi.fn(),
 }))
 
-test.each(['/tests', '/tests/e1', '/attempts/a1'])(
-  'khách mở %s thì đi qua trang đăng nhập rồi quay lại',
-  async (path) => {
-    vi.mocked(useSession).mockReturnValue({
-      user: null,
-      sessionId: null,
-      sessionCreatedAt: null,
-      isPending: false,
-      refetch: vi.fn(),
-    })
-    const router = createMemoryRouter(routes, { initialEntries: [path] })
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
-    )
-    await vi.waitFor(() =>
-      expect(router.state.location.pathname).toBe('/login'),
-    )
-    expect(router.state.location.search).toBe(
-      `?redirectTo=${encodeURIComponent(path)}`,
-    )
-  },
-)
+test.each([
+  '/tests',
+  '/tests/e1',
+  '/attempts/a1',
+  '/attempts/a1/result',
+  '/attempts/a1/review',
+  '/history',
+])('khách mở %s thì đi qua trang đăng nhập rồi quay lại', async (path) => {
+  vi.mocked(useSession).mockReturnValue({
+    user: null,
+    sessionId: null,
+    sessionCreatedAt: null,
+    isPending: false,
+    refetch: vi.fn(),
+  })
+  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+  expect(router.state.location.search).toBe(
+    `?redirectTo=${encodeURIComponent(path)}`,
+  )
+})

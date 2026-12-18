@@ -1,15 +1,8 @@
-import { FileQuestion } from 'lucide-react'
-import { Link, Navigate, useParams } from 'react-router'
-import { useAttemptQuery } from '@/entities/attempt'
+import { Navigate, useParams } from 'react-router'
+import { AttemptNotFound, useAttemptQuery } from '@/entities/attempt'
 import { useSessionExpiry } from '@/entities/session'
-import { attemptResultPath, ROUTES } from '@/shared/config'
-import {
-  Button,
-  Card,
-  CardContent,
-  LoadErrorAlert,
-  Skeleton,
-} from '@/shared/ui'
+import { attemptResultPath } from '@/shared/config'
+import { LoadErrorAlert, Skeleton } from '@/shared/ui'
 import { ExamRoom } from './exam-room'
 
 /** `/attempts/:attemptId`: tải lượt rồi mở phòng thi; lượt đã nộp thì sang trang kết quả. */
@@ -31,24 +24,7 @@ export function ExamRoomPage() {
     return (
       <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-4 px-4 py-12">
         {query.error.status === 404 ? (
-          <Card>
-            <CardContent className="flex flex-col items-start gap-3 pt-6">
-              <span className="bg-muted text-muted-foreground flex size-11 items-center justify-center rounded-md">
-                <FileQuestion
-                  className="size-6"
-                  strokeWidth={1.75}
-                  aria-hidden
-                />
-              </span>
-              <h1 className="text-h2">Không tìm thấy lượt làm bài</h1>
-              <p className="text-body text-muted-foreground">
-                Đường dẫn này không còn đúng hoặc không phải lượt làm của bạn.
-              </p>
-              <Button asChild>
-                <Link to={ROUTES.tests}>Về kho đề</Link>
-              </Button>
-            </CardContent>
-          </Card>
+          <AttemptNotFound />
         ) : (
           <LoadErrorAlert
             onRetry={() => query.refetch()}

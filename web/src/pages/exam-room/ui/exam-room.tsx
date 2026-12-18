@@ -3,7 +3,9 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import {
   type AttemptDetail,
+  hasPassage,
   type OptionLetter,
+  PassagePanel,
   useSubmitAttempt,
 } from '@/entities/attempt'
 import { attemptResultPath } from '@/shared/config'
@@ -37,8 +39,6 @@ import {
 import { useAutosave } from '../model/use-autosave'
 import { useExamClock } from '../model/use-exam-clock'
 import { useExamKeys } from '../model/use-exam-keys'
-import { hasPassage } from '../model/passages'
-import { PassagePanel } from './passage-panel'
 import { QuestionPanel } from './question-panel'
 import { SaveBanner, SaveIndicator } from './save-status'
 

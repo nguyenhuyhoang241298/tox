@@ -3,6 +3,7 @@ export {
   adminExamPath,
   attemptPath,
   attemptResultPath,
+  attemptReviewPath,
   examIntroPath,
   ROUTES,
   type AppRoute,

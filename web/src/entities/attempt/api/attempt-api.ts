@@ -2,6 +2,9 @@ import { apiRequest } from '@/shared/api'
 import type {
   AnswerInput,
   AttemptDetail,
+  AttemptHistoryItem,
+  AttemptResult,
+  AttemptReview,
   AttemptSummary,
   CatalogExam,
   ExamMode,
@@ -30,4 +33,11 @@ export const attemptApi = {
       { keepalive },
     ),
   submit: (id: string) => apiRequest<unknown>('POST', `${attempt(id)}/submit`),
+  /** 409 khi lượt chưa nộp. */
+  result: (id: string) =>
+    apiRequest<AttemptResult>('GET', `${attempt(id)}/result`),
+  /** 409 khi lượt chưa nộp: chưa nộp thì không xem được đáp án. */
+  review: (id: string) =>
+    apiRequest<AttemptReview>('GET', `${attempt(id)}/review`),
+  history: () => apiRequest<AttemptHistoryItem[]>('GET', '/attempts'),
 }

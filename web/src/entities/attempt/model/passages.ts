@@ -1,4 +1,4 @@
-import type { StudentGroup, StudentPassage } from '@/entities/attempt'
+import type { StudentGroup, StudentPassage } from './types'
 
 /** Các đoạn văn của nhóm câu (Part 6 một đoạn, Part 7 một hoặc nhiều đoạn). */
 export function passagesOf(group: StudentGroup): StudentPassage[] {
@@ -6,7 +6,7 @@ export function passagesOf(group: StudentGroup): StudentPassage[] {
   return group.content.passages ?? []
 }
 
-/** Nhóm có đoạn văn thì phòng thi chia đôi màn hình. */
+/** Nhóm có đoạn văn (Part 6–7): phòng thi chia đôi màn hình, trang xem lại hiện đoạn văn trên các câu. */
 export function hasPassage(group: StudentGroup): boolean {
   return passagesOf(group).length > 0
 }

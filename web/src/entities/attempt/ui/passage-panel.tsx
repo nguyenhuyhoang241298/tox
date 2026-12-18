@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
-import type { StudentGroup } from '@/entities/attempt'
 import { ReadingPassage } from '@/shared/ui'
 import { passagesOf } from '../model/passages'
+import type { StudentGroup } from '../model/types'
 
 const KIND_LABELS: Record<string, string> = {
   email: 'Email',
@@ -33,7 +33,7 @@ function PassageText({
 }: {
   text: string
   blankNumbers: number[]
-  currentNumber: number
+  currentNumber?: number
 }) {
   const paragraphs = text.split(/\n\s*\n/)
   return paragraphs.map((paragraph, i) => {
@@ -43,7 +43,7 @@ function PassageText({
       const index = match.index ?? 0
       parts.push(paragraph.slice(last, index))
       const number = blankNumbers[Number(match[1]) - 1]
-      const current = number === currentNumber
+      const current = number !== undefined && number === currentNumber
       parts.push(
         <span
           key={index}
@@ -70,13 +70,16 @@ function PassageText({
   })
 }
 
-/** Đoạn văn của nhóm câu Part 6–7 (chế độ đọc: nền giấy, chữ Literata). */
+/**
+ * Đoạn văn của nhóm câu Part 6–7 (chế độ đọc: nền giấy, chữ Literata). `currentNumber`: câu đang xem, chỗ trống của
+ * câu đó được làm nổi bật.
+ */
 export function PassagePanel({
   group,
   currentNumber,
 }: {
   group: StudentGroup
-  currentNumber: number
+  currentNumber?: number
 }) {
   const numbers = group.questions.map((q) => q.number)
   const range =
