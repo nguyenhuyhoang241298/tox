@@ -36,4 +36,8 @@ export const examIntroPath = (examId: string) =>
 export const attemptPath = (attemptId: string) =>
   `${ROUTES.attempts}/${encodeURIComponent(attemptId)}`
 
+/** Kết quả của một lượt đã nộp: `/attempts/:attemptId/result`. */
+export const attemptResultPath = (attemptId: string) =>
+  `${attemptPath(attemptId)}/result`
+
 export type AppRoute = (typeof ROUTES)[keyof typeof ROUTES]

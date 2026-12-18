@@ -1,3 +1,14 @@
+export {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from './alert-dialog'
 export { AnswerOption, type AnswerOptionState } from './answer-option'
 export { AuthPageShell } from './auth-page-shell'
 export { Badge, badgeVariants } from './badge'
@@ -11,6 +22,7 @@ export {
   CardHeader,
   CardTitle,
 } from './card'
+export { ExamTimer } from './exam-timer'
 export { FormAlert } from './form-alert'
 export { FormField, type FormFieldProps } from './form-field'
 export { GoogleIcon } from './google-icon'
@@ -23,6 +35,7 @@ export { NewPasswordField } from './new-password-field'
 export { PasswordInput } from './password-input'
 export { PasswordStrengthMeter } from './password-strength-meter'
 export { ProgressBar } from './progress-bar'
+export { type NavigatorItem, QuestionNavigator } from './question-navigator'
 export { ReadingPassage } from './reading-passage'
 export { Separator } from './separator'
 export {

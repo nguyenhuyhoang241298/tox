@@ -15,3 +15,12 @@ export function writeStorage(key: string, value: string): void {
     // Bỏ qua: trạng thái trong component vẫn đúng trong phiên này
   }
 }
+
+/** Xóa một khóa `localStorage`; storage bị chặn thì bỏ qua. */
+export function removeStorage(key: string): void {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // Bỏ qua như writeStorage
+  }
+}

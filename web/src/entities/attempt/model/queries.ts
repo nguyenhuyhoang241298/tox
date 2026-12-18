@@ -1,12 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ApiError, retryTransient } from '@/shared/api'
 import { attemptApi, catalogApi } from '../api/attempt-api'
-import type { AttemptSummary, CatalogExam, ExamMode } from './types'
+import type {
+  AttemptDetail,
+  AttemptSummary,
+  CatalogExam,
+  ExamMode,
+} from './types'
 
 export const catalogKeys = {
   all: ['catalog'] as const,
   list: () => [...catalogKeys.all, 'list'] as const,
   detail: (examId: string) => [...catalogKeys.all, 'detail', examId] as const,
+}
+
+export const attemptKeys = {
+  all: ['attempts'] as const,
+  detail: (id: string) => [...attemptKeys.all, 'detail', id] as const,
 }
 
 export function useCatalogQuery() {
@@ -34,6 +44,32 @@ export function useStartAttempt() {
     { examId: string; mode: ExamMode }
   >({
     mutationFn: ({ examId, mode }) => attemptApi.start(examId, mode),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: catalogKeys.all }),
+  })
+}
+
+/**
+ * Lượt làm bài cho phòng thi. Tải một lần: trong phòng thi đáp án sống ở trạng thái của trang, tải lại ngầm sẽ ghi
+ * đè lựa chọn chưa kịp gửi.
+ */
+export function useAttemptQuery(id: string) {
+  return useQuery<AttemptDetail, ApiError>({
+    queryKey: attemptKeys.detail(id),
+    queryFn: () => attemptApi.get(id),
+    retry: retryTransient,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  })
+}
+
+/** Nộp bài; xong thì kho đề tải lại (thẻ đề hết "Làm tiếp"). */
+export function useSubmitAttempt() {
+  const queryClient = useQueryClient()
+  return useMutation<unknown, ApiError, string>({
+    mutationFn: (id) => attemptApi.submit(id),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: catalogKeys.all }),
   })
