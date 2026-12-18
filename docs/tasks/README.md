@@ -14,4 +14,5 @@ Thư mục này chứa danh sách việc cần làm cho từng tính năng lớn
 | --- | --- | --- |
 | [ai.md](./ai.md) | Chat với trợ lý AI (bong bóng chat) | Xong |
 | [exam.md](./exam.md) | Trang admin tạo đề thi (CMS đề thi) | Đang làm |
+| [exam-room.md](./exam-room.md) | Trang làm bài thi cho học viên (phòng thi) | Đang làm |
 | [auth.md](./auth.md) | Đăng ký, đăng nhập (email, Google, passkey), quên mật khẩu | Xong phần cốt lõi; còn nâng cấp làm sau |
