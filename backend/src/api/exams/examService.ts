@@ -216,6 +216,18 @@ export const examService = {
 		});
 	},
 
+	/** Bản chụp mới nhất của mọi đề đang xuất bản, cho kho đề của học viên. */
+	async publishedVersions(): Promise<ExamVersionRow[]> {
+		const ids = await examRepository.listPublishedIds();
+		const versions = await Promise.all(ids.map((id) => this.publishedVersion(id)));
+		return versions.filter((v): v is ExamVersionRow => v !== undefined);
+	},
+
+	/** Bản chụp theo id, kể cả của đề đã thôi xuất bản hay đã xóa (để làm tiếp, xem lại lượt cũ). */
+	versionById(id: string): Promise<ExamVersionRow | undefined> {
+		return examRepository.findVersion(id);
+	},
+
 	/** Khóa đề, kiểm tra chuyển hợp lệ và quyền; xuất bản kiểm tra đúng nội dung đang khóa rồi mới ghi. */
 	async changeStatus(id: string, status: ExamStatus, actor: Actor) {
 		const failed = await examRepository.transaction(async (tx): Promise<Response | undefined> => {
