@@ -5,7 +5,10 @@ import { z } from "zod";
 import { attemptController } from "@/api/attempts/attemptController";
 import {
 	AttemptDetailSchema,
+	AttemptHistoryItemSchema,
 	AttemptIdParams,
+	AttemptResultSchema,
+	AttemptReviewSchema,
 	AttemptSummarySchema,
 	SaveAnswersBodySchema,
 	SaveAnswersResultSchema,
@@ -61,7 +64,40 @@ attemptRegistry.registerPath({
 	},
 });
 
+attemptRegistry.registerPath({
+	method: "post",
+	path: `${BASE}/{id}/submit`,
+	tags: TAGS,
+	summary: "Nộp và chấm; nộp lần nữa trả kết quả cũ",
+	request: { params: AttemptIdParams },
+	responses: { ...createApiResponse(AttemptResultSchema, "Kết quả"), ...errors },
+});
+attemptRegistry.registerPath({
+	method: "get",
+	path: `${BASE}/{id}/result`,
+	tags: TAGS,
+	summary: "Điểm ước tính, đúng / sai / bỏ trống, theo Part và dạng câu",
+	request: { params: AttemptIdParams },
+	responses: { ...createApiResponse(AttemptResultSchema, "Kết quả"), ...errors, 409: { description: "Chưa nộp" } },
+});
+attemptRegistry.registerPath({
+	method: "get",
+	path: `${BASE}/{id}/review`,
+	tags: TAGS,
+	summary: "Xem lại: lựa chọn, đáp án, giải thích, bằng chứng",
+	request: { params: AttemptIdParams },
+	responses: { ...createApiResponse(AttemptReviewSchema, "Thành công"), ...errors, 409: { description: "Chưa nộp" } },
+});
+attemptRegistry.registerPath({
+	method: "get",
+	path: BASE,
+	tags: TAGS,
+	summary: "Lịch sử lượt đã nộp, mới nhất trước",
+	responses: { ...createApiResponse(z.array(AttemptHistoryItemSchema), "Thành công"), 401: errors[401] },
+});
+
 attemptRouter.use(requireSession);
+attemptRouter.get("/", attemptController.history);
 attemptRouter.post("/", validateRequest(z.object({ body: StartAttemptBodySchema })), attemptController.start);
 attemptRouter.get("/:id", validateRequest(z.object({ params: AttemptIdParams })), attemptController.get);
 attemptRouter.patch(
@@ -69,3 +105,7 @@ attemptRouter.patch(
 	validateRequest(z.object({ params: AttemptIdParams, body: SaveAnswersBodySchema })),
 	attemptController.saveAnswers,
 );
+const byId = validateRequest(z.object({ params: AttemptIdParams }));
+attemptRouter.post("/:id/submit", byId, attemptController.submit);
+attemptRouter.get("/:id/result", byId, attemptController.result);
+attemptRouter.get("/:id/review", byId, attemptController.review);

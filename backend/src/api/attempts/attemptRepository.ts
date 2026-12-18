@@ -80,6 +80,39 @@ export const attemptRepository = {
 			});
 	},
 
+	async markSubmitted(
+		tx: Tx,
+		id: string,
+		values: Pick<
+			AttemptRow,
+			| "submittedAt"
+			| "submitReason"
+			| "listeningCorrect"
+			| "readingCorrect"
+			| "listeningScore"
+			| "readingScore"
+			| "totalScore"
+			| "scoreTableVersion"
+		>,
+	): Promise<AttemptRow> {
+		const [row] = await tx
+			.update(attempt)
+			.set({ ...values, status: "submitted" })
+			.where(eq(attempt.id, id))
+			.returning();
+		if (!row) throw new Error("Không cập nhật được lượt làm bài");
+		return row;
+	},
+
+	/** Lượt đã nộp của người này, nộp gần nhất trước. */
+	async listSubmitted(userId: string): Promise<AttemptRow[]> {
+		return db
+			.select()
+			.from(attempt)
+			.where(and(eq(attempt.userId, userId), eq(attempt.status, "submitted")))
+			.orderBy(desc(attempt.submittedAt));
+	},
+
 	/** Mọi lượt của người này, mới nhất trước (cho kho đề: lượt dở và điểm gần nhất). */
 	async listByUser(userId: string): Promise<AttemptRow[]> {
 		return db.select().from(attempt).where(eq(attempt.userId, userId)).orderBy(desc(attempt.startedAt));

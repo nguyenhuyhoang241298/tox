@@ -60,3 +60,44 @@ export const AttemptDetailSchema = AttemptSummarySchema.extend({
 export const SaveAnswersResultSchema = z
 	.object({ saved: z.number(), serverNow: z.string() })
 	.openapi("SaveAnswersResult");
+
+const TallySchema = z.object({ correct: z.number(), wrong: z.number(), blank: z.number(), total: z.number() });
+
+export const AttemptResultSchema = AttemptSummarySchema.extend({
+	submitReason: z.enum(["user", "timeout"]).nullable(),
+	durationMs: z.number(),
+	scoreIsEstimate: z.literal(true).openapi({ description: "Điểm quy đổi ước tính, không phải điểm ETS" }),
+	scoreTableVersion: z.number().nullable(),
+	listeningCorrect: z.number().nullable(),
+	readingCorrect: z.number().nullable(),
+	listeningScore: z.number().nullable(),
+	readingScore: z.number().nullable(),
+	totalScore: z.number().nullable().openapi({ description: "null ở chế độ Reading" }),
+	overall: TallySchema,
+	byPart: z.array(TallySchema.extend({ part: z.number() })),
+	bySkillTag: z.array(TallySchema.extend({ skillTag: z.string() })),
+}).openapi("AttemptResult");
+
+export const AttemptReviewSchema = AttemptSummarySchema.extend({
+	exam: z.record(z.string(), z.unknown()),
+	questions: z.array(
+		z.object({
+			questionId: z.string().uuid(),
+			number: z.number(),
+			part: z.number(),
+			choice: z.enum(OPTION_LETTERS).nullable(),
+			answer: z.enum(OPTION_LETTERS),
+			correct: z.boolean(),
+			explanationVi: z.string().nullable(),
+			evidence: z.array(z.string()),
+		}),
+	),
+}).openapi("AttemptReview");
+
+export const AttemptHistoryItemSchema = AttemptSummarySchema.extend({
+	submitReason: z.enum(["user", "timeout"]).nullable(),
+	readingCorrect: z.number().nullable(),
+	readingScore: z.number().nullable(),
+	listeningScore: z.number().nullable(),
+	totalScore: z.number().nullable(),
+}).openapi("AttemptHistoryItem");
