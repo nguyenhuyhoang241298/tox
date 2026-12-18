@@ -1,2 +1,8 @@
 export { env } from './env'
-export { adminExamPath, ROUTES, type AppRoute } from './routes'
+export {
+  adminExamPath,
+  attemptPath,
+  examIntroPath,
+  ROUTES,
+  type AppRoute,
+} from './routes'
