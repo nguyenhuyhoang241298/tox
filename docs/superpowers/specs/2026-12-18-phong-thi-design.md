@@ -85,8 +85,8 @@ lại. Trong Reading đi lại tự do. Mỗi người chỉ có một lượt �
 ## 5. Dữ liệu (migration chỉ thêm)
 
 ```
-exam_version    id, exam_id → exam (cascade), version int, snapshot jsonb, question_count int, created_at;
-                unique (exam_id, version)
+exam_version    id, exam_id → exam (set null), title, version int, snapshot jsonb, question_count int,
+                created_at; unique (exam_id, version)
 attempt         id, user_id → user (cascade), exam_version_id → exam_version (restrict), mode (full | reading),
                 status (in_progress | submitted), section (listening | reading),
                 started_at, section_started_at, deadline_at, submitted_at, submit_reason (user | timeout),
@@ -98,6 +98,7 @@ attempt_answer  attempt_id → attempt (cascade), question_id uuid, choice (A–
 
 - `snapshot`: nhóm (Part, set type, content, thứ tự) và câu hỏi đầy đủ (kể cả đáp án, giải thích) đúng như lúc xuất
   bản; số câu tính lại từ bản chụp bằng hàm đánh số sẵn có. Chỉ server đọc.
+- Xóa đề không xóa lịch sử: `exam_id` thành null, bản chụp và lượt làm vẫn còn (tiêu đề lưu trên bản chụp).
 - Ghi `exam_version` trong cùng transaction chuyển sang `published`. Đề đã xuất bản trước khi có bảng: tạo bản chụp ở
   lượt làm đầu tiên.
 - `attempt_answer.question_id` là id trong bản chụp, không khóa ngoại vào `question` (câu có thể bị xóa sau).
