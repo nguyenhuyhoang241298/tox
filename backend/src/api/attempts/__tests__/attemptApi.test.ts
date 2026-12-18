@@ -16,6 +16,8 @@ import { examRepository } from "@/api/exams/examRepository";
 import { examService } from "@/api/exams/examService";
 import { validExam } from "@/api/exams/sampleExam";
 import { SAMPLE_EXAM_TITLE, seedSampleExam } from "@/api/exams/seedSampleExam";
+import { numberQuestions } from "@/api/exams/validation";
+import { estimateScore } from "@/api/scoring/scaleTable";
 import { mailer } from "@/common/mailer";
 import { attempt, attemptAnswer } from "@/db/schema";
 import { installCaptchaStub } from "@/test/captchaStub";
@@ -242,5 +244,126 @@ describe("kho đề và lượt làm bài (ROOM-03)", () => {
 		const titles = (await api("get", "/exams", "an")).body.responseObject.map((e: { title: string }) => e.title);
 		expect(titles.filter((t: string) => t === SAMPLE_EXAM_TITLE)).toHaveLength(1);
 		expect((await api("post", "/attempts", "an", { examId: second })).status).toBe(201);
+	});
+});
+
+describe("nộp bài, chấm điểm, kết quả, xem lại, lịch sử (ROOM-04)", () => {
+	/** Câu Part 5–7 theo thứ tự số câu, kèm đáp án đúng. */
+	async function readingKey(examId: string) {
+		const version = await examService.publishedVersion(examId);
+		return numberQuestions(version?.snapshot.groups ?? [])
+			.filter((n) => n.group.part >= 5)
+			.map((n) => ({ id: n.question.id, answer: n.question.answer as "A" | "B" | "C" | "D" }));
+	}
+	const otherLetter = (letter: string) => (letter === "A" ? "B" : "A");
+
+	it("chưa nộp thì không có kết quả, không xem lại được; nộp chấm đúng; nộp lại trả kết quả cũ", async () => {
+		const examId = await publishedExam("Đề chấm điểm");
+		const id = (await api("post", "/attempts", "an", { examId })).body.responseObject.id;
+		const key = await readingKey(examId);
+		expect((await api("get", `/attempts/${id}/result`, "an")).status).toBe(409);
+		expect((await api("get", `/attempts/${id}/review`, "an")).status).toBe(409);
+
+		// 60 câu đúng, 10 câu sai, 30 câu bỏ trống.
+		const answers = key
+			.slice(0, 70)
+			.map((q, i) => ({ questionId: q.id, choice: i < 60 ? q.answer : otherLetter(q.answer) }));
+		expect((await api("patch", `/attempts/${id}/answers`, "an", { answers })).status).toBe(200);
+
+		const submitted = await api("post", `/attempts/${id}/submit`, "an");
+		expect(submitted.status).toBe(200);
+		const result = submitted.body.responseObject;
+		expect(result).toMatchObject({
+			status: "submitted",
+			submitReason: "user",
+			scoreIsEstimate: true,
+			readingCorrect: 60,
+			readingScore: estimateScore("reading", 60),
+			listeningScore: null,
+			totalScore: null,
+			overall: { correct: 60, wrong: 10, blank: 30, total: 100 },
+		});
+		expect(result.byPart.map((p: { part: number }) => p.part)).toEqual([5, 6, 7]);
+		expect(result.durationMs).toBeGreaterThanOrEqual(0);
+
+		const again = await api("post", `/attempts/${id}/submit`, "an");
+		expect(again.body.responseObject.submittedAt).toBe(result.submittedAt);
+		expect((await api("get", `/attempts/${id}/result`, "an")).body.responseObject.readingScore).toBe(
+			result.readingScore,
+		);
+		expect((await api("patch", `/attempts/${id}/answers`, "an", { answers })).status).toBe(409);
+		expect((await api("get", `/attempts/${id}/result`, "binh")).status).toBe(404);
+		expect((await api("post", `/attempts/${id}/submit`, "binh")).status).toBe(404);
+
+		const review = await api("get", `/attempts/${id}/review`, "an");
+		expect(review.status).toBe(200);
+		expect(review.body.responseObject.questions).toHaveLength(100);
+		expect(review.body.responseObject.questions[0]).toMatchObject({
+			number: 101,
+			choice: key[0]?.answer,
+			answer: key[0]?.answer,
+			correct: true,
+			explanationVi: "Giải thích bằng tiếng Việt.",
+		});
+		expect(review.body.responseObject.questions[99]).toMatchObject({ choice: null, correct: false });
+
+		const catalog = await api("get", `/exams/${examId}`, "an");
+		expect(catalog.body.responseObject.progress).toMatchObject({
+			inProgress: null,
+			lastSubmitted: { id, readingScore: result.readingScore },
+		});
+	});
+
+	it("quá hạn chót + 30 giây: lần đọc lượt tiếp theo tự nộp, giờ nộp là hạn chót", async () => {
+		const examId = await publishedExam("Đề hết giờ");
+		const id = (await api("post", "/attempts", "binh", { examId })).body.responseObject.id;
+		const [first] = await readingKey(examId);
+		await api("patch", `/attempts/${id}/answers`, "binh", {
+			answers: [{ questionId: first?.id, choice: first?.answer }],
+		});
+		const deadline = new Date(Date.now() - 60_000);
+		const { db } = await import("@/db");
+		await db.update(attempt).set({ deadlineAt: deadline }).where(eq(attempt.id, id));
+
+		const read = await api("get", `/attempts/${id}`, "binh");
+		expect(read.body.responseObject).toMatchObject({ status: "submitted", submittedAt: deadline.toISOString() });
+		const result = await api("get", `/attempts/${id}/result`, "binh");
+		expect(result.body.responseObject).toMatchObject({ submitReason: "timeout", readingCorrect: 1 });
+	});
+
+	it("bắt đầu lại khi lượt dở đã quá hạn: lượt cũ được nộp, tạo lượt mới", async () => {
+		const examId = await publishedExam("Đề làm lại");
+		const oldId = (await api("post", "/attempts", "binh", { examId })).body.responseObject.id;
+		const { db } = await import("@/db");
+		await db
+			.update(attempt)
+			.set({ deadlineAt: new Date(Date.now() - 60_000) })
+			.where(eq(attempt.id, oldId));
+		const fresh = await api("post", "/attempts", "binh", { examId });
+		expect(fresh.status).toBe(201);
+		expect(fresh.body.responseObject.id).not.toBe(oldId);
+		expect((await api("get", `/attempts/${oldId}/result`, "binh")).body.responseObject.submitReason).toBe("timeout");
+	});
+
+	it("lịch sử chỉ có lượt đã nộp của mình, nộp gần nhất trước, kể cả lượt quá hạn chưa ai đụng tới", async () => {
+		const examId = await publishedExam("Đề lịch sử");
+		const first = (await api("post", "/attempts", "admin", { examId })).body.responseObject.id;
+		await api("post", `/attempts/${first}/submit`, "admin");
+		const second = (await api("post", "/attempts", "admin", { examId })).body.responseObject.id;
+		const { db } = await import("@/db");
+		// Lượt thứ hai quá hạn từ 1 phút trước: tự nộp với giờ nộp là hạn chót, nên đứng sau lượt đầu.
+		await db
+			.update(attempt)
+			.set({ deadlineAt: new Date(Date.now() - 60_000) })
+			.where(eq(attempt.id, second));
+
+		const history = await api("get", "/attempts", "admin");
+		expect(history.status).toBe(200);
+		const mine = history.body.responseObject.filter((h: { id: string }) => h.id === first || h.id === second);
+		expect(mine.map((h: { id: string }) => h.id)).toEqual([first, second]);
+		expect(mine[0]).toMatchObject({ title: "Đề lịch sử", status: "submitted", submitReason: "user" });
+		expect(mine[1]).toMatchObject({ submitReason: "timeout" });
+		const others = (await api("get", "/attempts", "an")).body.responseObject.map((h: { id: string }) => h.id);
+		expect(others).not.toContain(first);
 	});
 });

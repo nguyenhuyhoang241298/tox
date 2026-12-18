@@ -20,4 +20,8 @@ export const attemptController = {
 			res,
 			await attemptService.saveAnswers(userIdOf(res), param(req, "id"), SaveAnswersBodySchema.parse(req.body).answers),
 		),
+	submit: async (req, res) => send(res, await attemptService.submit(userIdOf(res), param(req, "id"))),
+	result: async (req, res) => send(res, await attemptService.result(userIdOf(res), param(req, "id"))),
+	review: async (req, res) => send(res, await attemptService.review(userIdOf(res), param(req, "id"))),
+	history: async (_req, res) => send(res, await attemptService.history(userIdOf(res))),
 } satisfies Record<string, RequestHandler>;

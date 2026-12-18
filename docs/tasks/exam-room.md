@@ -21,10 +21,11 @@ Ký hiệu phần: **BE** backend, **FE** web, **Docs** tài liệu.
   `toStudentExam`.
   - Xong khi: test chứng minh nội dung cho học viên không có đáp án, giải thích, kịch bản, extras; Part 1–2 không có
     chữ lựa chọn; sửa đề sau khi xuất bản không đổi bản chụp. ([#30](https://github.com/nguyenhuyhoang241298/tox/pull/30))
-- [ ] **ROOM-03** (BE) Bảng `attempt`, `attempt_answer`; `GET /exams`, `GET /exams/:id`, `POST /attempts`,
+- [x] **ROOM-03** (BE) Bảng `attempt`, `attempt_answer`; `GET /exams`, `GET /exams/:id`, `POST /attempts`,
   `GET /attempts/:id`, `PATCH /attempts/:id/answers`; seed đề mẫu.
   - Xong khi: test lưu đáp án gửi lại không lỗi, quá hạn bị chặn (409), lượt của người khác 404, chỉ một lượt dở mỗi đề.
-- [ ] **ROOM-04** (BE) Bảng quy đổi ước tính, `POST /attempts/:id/submit`, tự nộp khi quá hạn, `result`, `review`,
+    ([#31](https://github.com/nguyenhuyhoang241298/tox/pull/31))
+- [x] **ROOM-04** (BE) Bảng quy đổi ước tính, `POST /attempts/:id/submit`, tự nộp khi quá hạn, `result`, `review`,
   `GET /attempts`.
   - Xong khi: test chấm đúng, nộp hai lần không đổi kết quả, chưa nộp thì không xem được đáp án.
 - [ ] **ROOM-05** (FE) Kho đề `/tests`, trang giới thiệu đề, bắt đầu / làm tiếp.
