@@ -15,8 +15,9 @@ import { setUserRole } from "@/api/auth/userRole";
 import type { GroupForValidation } from "@/api/exams/examContentModel";
 import type { GroupBody } from "@/api/exams/examModel";
 import { examRepository } from "@/api/exams/examRepository";
+import { examService } from "@/api/exams/examService";
 import { mailer } from "@/common/mailer";
-import { examItem, questionGroup } from "@/db/schema";
+import { examItem, examVersion, questionGroup } from "@/db/schema";
 import { installCaptchaStub } from "@/test/captchaStub";
 import { validExam } from "./fixtures";
 
@@ -321,5 +322,71 @@ describe("kiểm tra và trạng thái", () => {
 
 		expect((await api("post", `/${id}/status`, "reviewer", { status: "draft" })).status).toBe(403);
 		expect((await api("post", `/${id}/status`, "admin", { status: "draft" })).status).toBe(200);
+	});
+});
+
+describe("bản chụp đề khi xuất bản (ROOM-02)", () => {
+	/** Tạo đề đủ 200 câu, đưa qua duyệt và xuất bản. */
+	async function publishFullExam(title: string): Promise<string> {
+		const id = await createExam(title);
+		const editorId = await userId("editor@exam.test");
+		await examRepository.transaction(async (tx) => {
+			for (const group of fixtureGroups()) await examRepository.addGroup(tx, id, bodyOf(group), editorId);
+		});
+		expect((await api("post", `/${id}/status`, "editor", { status: "review" })).status).toBe(200);
+		expect((await api("post", `/${id}/status`, "reviewer", { status: "published" })).status).toBe(200);
+		return id;
+	}
+
+	async function versionsOf(examId: string) {
+		const { db } = await import("@/db");
+		return db.select().from(examVersion).where(eq(examVersion.examId, examId)).orderBy(examVersion.version);
+	}
+
+	it("xuất bản ghi bản 1; xuất bản lại sau khi sửa ghi bản 2, bản 1 giữ nguyên", async () => {
+		const id = await publishFullExam("Đề chụp");
+		const [first] = await versionsOf(id);
+		expect(first).toMatchObject({ version: 1, title: "Đề chụp", questionCount: 200 });
+
+		expect((await api("post", `/${id}/status`, "admin", { status: "draft" })).status).toBe(200);
+		expect((await versionsOf(id)).length).toBe(1);
+		expect((await api("patch", `/${id}`, "editor", { title: "Đề chụp (sửa)" })).status).toBe(200);
+		await api("post", `/${id}/status`, "editor", { status: "review" });
+		expect((await api("post", `/${id}/status`, "reviewer", { status: "published" })).status).toBe(200);
+
+		const versions = await versionsOf(id);
+		expect(versions.map((v) => [v.version, v.title])).toEqual([
+			[1, "Đề chụp"],
+			[2, "Đề chụp (sửa)"],
+		]);
+		expect(versions[0]?.snapshot).toEqual(first?.snapshot);
+		expect((await examService.publishedVersion(id))?.version).toBe(2);
+	});
+
+	it("xuất bản bị chặn thì không ghi bản chụp; đề chưa xuất bản không có bản cho phòng thi", async () => {
+		const id = await createExam("Đề thiếu");
+		await api("post", `/${id}/status`, "editor", { status: "review" });
+		expect((await api("post", `/${id}/status`, "reviewer", { status: "published" })).status).toBe(422);
+		expect(await versionsOf(id)).toEqual([]);
+		expect(await examService.publishedVersion(id)).toBeUndefined();
+	});
+
+	it("xóa đề vẫn giữ bản chụp, chỉ bỏ liên kết", async () => {
+		const id = await publishFullExam("Đề sẽ xóa");
+		const [version] = await versionsOf(id);
+		expect((await api("delete", `/${id}`, "admin")).status).toBe(200);
+		const kept = await examRepository.findVersion(version?.id ?? "");
+		expect(kept).toMatchObject({ examId: null, title: "Đề sẽ xóa", version: 1 });
+	});
+
+	it("đề xuất bản trước khi có bản chụp: tạo bản 1 đúng một lần dù gọi cùng lúc", async () => {
+		const id = await publishFullExam("Đề cũ");
+		const { db } = await import("@/db");
+		await db.delete(examVersion).where(eq(examVersion.examId, id));
+		const results = await Promise.all([examService.publishedVersion(id), examService.publishedVersion(id)]);
+		expect(results.map((r) => r?.version)).toEqual([1, 1]);
+		expect(results[0]?.id).toBe(results[1]?.id);
+		expect((await versionsOf(id)).length).toBe(1);
+		expect(results[0]?.snapshot.groups.length).toBeGreaterThan(0);
 	});
 });

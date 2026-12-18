@@ -6,7 +6,14 @@ import { buildAudioScript } from "@/api/exams/audio/audioScript";
 import { partOfSetType } from "@/api/exams/blueprint";
 import { contentSchemaBySetType } from "@/api/exams/examContentModel";
 import type { ExamStatus, GroupBody } from "@/api/exams/examModel";
-import { type ExamWithGroups, examRepository, type NewGroup, type Tx } from "@/api/exams/examRepository";
+import {
+	type ExamVersionRow,
+	type ExamWithGroups,
+	examRepository,
+	type NewGroup,
+	type Tx,
+} from "@/api/exams/examRepository";
+import { buildSnapshot } from "@/api/exams/snapshot";
 import { hasBlockingErrors, numberQuestions, type ValidationIssue, validateExam } from "@/api/exams/validation";
 import { ServiceResponse } from "@/common/models/serviceResponse";
 
@@ -190,6 +197,25 @@ export const examService = {
 		return ServiceResponse.success("Kịch bản audio", buildAudioScript(exam));
 	},
 
+	/**
+	 * Bản chụp mới nhất của đề đang xuất bản (cho phòng thi). Đề xuất bản trước khi có exam_version thì tạo bản 1 từ
+	 * nội dung hiện tại (đề đã xuất bản chỉ đọc nên đúng là nội dung đã xuất bản). Đề không ở `published`: undefined.
+	 */
+	async publishedVersion(examId: string): Promise<ExamVersionRow | undefined> {
+		const existing = await examRepository.findById(examId);
+		if (existing?.status !== "published") return undefined;
+		const latest = await examRepository.latestVersion(examId);
+		if (latest) return latest;
+		return examRepository.transaction(async (tx) => {
+			const locked = await examRepository.lockById(tx, examId);
+			if (locked?.status !== "published") return undefined;
+			const again = await examRepository.latestVersion(examId, tx);
+			if (again) return again;
+			const exam = await examRepository.findWithGroups(examId, tx);
+			return exam ? examRepository.createVersion(tx, examId, buildSnapshot(exam)) : undefined;
+		});
+	},
+
 	/** Khóa đề, kiểm tra chuyển hợp lệ và quyền; xuất bản kiểm tra đúng nội dung đang khóa rồi mới ghi. */
 	async changeStatus(id: string, status: ExamStatus, actor: Actor) {
 		const failed = await examRepository.transaction(async (tx): Promise<Response | undefined> => {
@@ -202,13 +228,15 @@ export const examService = {
 			if (status === "published") {
 				const exam = await examRepository.findWithGroups(id, tx);
 				const issues = exam ? validateExam(exam) : [];
-				if (hasBlockingErrors(issues)) {
+				if (!exam || hasBlockingErrors(issues)) {
 					return ServiceResponse.failure(
 						"Đề còn lỗi, chưa xuất bản được",
 						report(issues),
 						StatusCodes.UNPROCESSABLE_ENTITY,
 					);
 				}
+				// Bản chụp đúng nội dung vừa kiểm tra (ROOM-02): lượt làm bài trỏ vào đây, sửa đề sau không đổi kết quả.
+				await examRepository.createVersion(tx, id, buildSnapshot(exam));
 			}
 			await examRepository.setStatus(tx, id, status);
 			return undefined;

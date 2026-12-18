@@ -1,12 +1,14 @@
 // Truy cập DB cho đề thi (EXAM-04). Không chứa quy tắc nghiệp vụ: quyền, trạng thái, kiểm tra nằm ở examService.
-import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import type { PartNumber, SetType } from "@/api/exams/blueprint";
 import type { GroupForValidation, QuestionInput } from "@/api/exams/examContentModel";
 import type { ExamStatus, QuestionBody } from "@/api/exams/examModel";
+import { type ExamSnapshot, snapshotQuestionCount } from "@/api/exams/snapshot";
 import { db } from "@/db";
-import { exam, examItem, question, questionGroup } from "@/db/schema";
+import { exam, examItem, examVersion, question, questionGroup } from "@/db/schema";
 
 export type ExamRow = typeof exam.$inferSelect;
+export type ExamVersionRow = Omit<typeof examVersion.$inferSelect, "snapshot"> & { snapshot: ExamSnapshot };
 export type ExamWithGroups = ExamRow & { groups: GroupForValidation[] };
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** Chạy câu lệnh bằng kết nối chung hoặc trong transaction đang mở. */
@@ -214,6 +216,41 @@ export const examRepository = {
 			await this.touch(tx, examId);
 			return true;
 		}
+	},
+
+	/** Ghi bản chụp mới (version = bản lớn nhất + 1). Gọi trong transaction đã khóa dòng đề. */
+	async createVersion(tx: Tx, examId: string, snapshot: ExamSnapshot): Promise<ExamVersionRow> {
+		const [max] = await tx
+			.select({ max: sql<number | null>`max(${examVersion.version})` })
+			.from(examVersion)
+			.where(eq(examVersion.examId, examId));
+		const [row] = await tx
+			.insert(examVersion)
+			.values({
+				examId,
+				title: snapshot.title,
+				version: (max?.max ?? 0) + 1,
+				snapshot,
+				questionCount: snapshotQuestionCount(snapshot),
+			})
+			.returning();
+		if (!row) throw new Error("Không ghi được bản chụp đề");
+		return row as ExamVersionRow;
+	},
+
+	async latestVersion(examId: string, exec: Exec = db): Promise<ExamVersionRow | undefined> {
+		const [row] = await exec
+			.select()
+			.from(examVersion)
+			.where(eq(examVersion.examId, examId))
+			.orderBy(desc(examVersion.version))
+			.limit(1);
+		return row as ExamVersionRow | undefined;
+	},
+
+	async findVersion(id: string, exec: Exec = db): Promise<ExamVersionRow | undefined> {
+		const [row] = await exec.select().from(examVersion).where(eq(examVersion.id, id));
+		return row as ExamVersionRow | undefined;
 	},
 
 	async setStatus(tx: Tx, id: string, status: ExamStatus) {
