@@ -5,6 +5,7 @@
 export const PARTS = [1, 2, 3, 4, 5, 6, 7] as const;
 export type PartNumber = (typeof PARTS)[number];
 export const LISTENING_PARTS = [1, 2, 3, 4] as const satisfies readonly PartNumber[];
+export const READING_PARTS = [5, 6, 7] as const satisfies readonly PartNumber[];
 
 export const SET_TYPES = [
 	"photo",

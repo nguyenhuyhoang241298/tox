@@ -11,6 +11,7 @@ import {
 	smallint,
 	text,
 	timestamp,
+	unique,
 	uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
@@ -92,4 +93,23 @@ export const question = pgTable(
 			sql`${table.difficulty} is null or ${table.difficulty} in ('easy', 'medium', 'hard')`,
 		),
 	],
+);
+
+/**
+ * Bản chụp đề lúc xuất bản (ROOM-02). Lượt làm bài trỏ vào bản chụp nên sửa đề sau đó không đổi kết quả cũ.
+ * Xóa đề không xóa lịch sử: `exam_id` thành null, tiêu đề vẫn còn trên bản chụp.
+ */
+export const examVersion = pgTable(
+	"exam_version",
+	{
+		id: uuid("id").default(sql`pg_catalog.gen_random_uuid()`).primaryKey(),
+		examId: uuid("exam_id").references(() => exam.id, { onDelete: "set null" }),
+		title: text("title").notNull(),
+		version: integer("version").notNull(),
+		/** ExamSnapshot (api/exams/snapshot.ts), có cả đáp án: chỉ server đọc. */
+		snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull(),
+		questionCount: integer("question_count").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [unique("exam_version_exam_id_version_unique").on(table.examId, table.version)],
 );
