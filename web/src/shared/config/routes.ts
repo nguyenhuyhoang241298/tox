@@ -10,6 +10,7 @@ export const ROUTES = {
   forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',
   tests: '/tests',
+  attempts: '/attempts',
   practice: '/practice',
   miniTest: '/mini-test',
   history: '/history',
@@ -26,5 +27,13 @@ export const ROUTES = {
 /** Trình sửa một đề: `/admin/exams/:examId`. */
 export const adminExamPath = (examId: string) =>
   `${ROUTES.adminExams}/${encodeURIComponent(examId)}`
+
+/** Trang giới thiệu một đề: `/tests/:examId`. */
+export const examIntroPath = (examId: string) =>
+  `${ROUTES.tests}/${encodeURIComponent(examId)}`
+
+/** Phòng thi của một lượt: `/attempts/:attemptId`. */
+export const attemptPath = (attemptId: string) =>
+  `${ROUTES.attempts}/${encodeURIComponent(attemptId)}`
 
 export type AppRoute = (typeof ROUTES)[keyof typeof ROUTES]

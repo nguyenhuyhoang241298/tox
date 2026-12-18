@@ -8,6 +8,7 @@ import { CONTENT_ROLES } from '@/entities/session'
 import { AdminExamEditorPage } from '@/pages/admin-exam-editor'
 import { AdminExamsPage } from '@/pages/admin-exams'
 import { ComingSoonPage } from '@/pages/coming-soon'
+import { ExamIntroPage } from '@/pages/exam-intro'
 import { ForgotPasswordPage } from '@/pages/forgot-password'
 import { LoginPage } from '@/pages/login'
 import { RegisterPage } from '@/pages/register'
@@ -15,6 +16,7 @@ import { ResetPasswordPage } from '@/pages/reset-password'
 import { SETTINGS_SECTIONS, SettingsLayout } from '@/pages/settings'
 import { AiSettingsPage } from '@/pages/settings-ai'
 import { SecuritySettingsPage } from '@/pages/settings-security'
+import { TestsPage } from '@/pages/tests'
 import { VerifyEmailPage } from '@/pages/verify-email'
 import { ROUTES } from '@/shared/config'
 import { AppLayout } from './app-layout'
@@ -32,12 +34,6 @@ const COMING_SOON: {
   title: string
   description: string
 }[] = [
-  {
-    path: ROUTES.tests,
-    title: 'Kho đề',
-    description:
-      'Danh sách đề full test, mini test và đề theo Part, lọc theo loại và trạng thái, đang được hoàn thiện.',
-  },
   {
     path: ROUTES.practice,
     title: 'Luyện theo Part',
@@ -90,6 +86,19 @@ export const routes: RouteObject[] = [
         element: <ComingSoonPage {...props} />,
       })),
       {
+        // Kho đề và trang giới thiệu đề (ROOM-05): API cần đăng nhập, khách đi qua /login rồi quay lại
+        path: ROUTES.tests,
+        element: (
+          <RequireAuth>
+            <Outlet />
+          </RequireAuth>
+        ),
+        children: [
+          { index: true, element: <TestsPage /> },
+          { path: ':examId', element: <ExamIntroPage /> },
+        ],
+      },
+      {
         // Mục mới: thêm vào SETTINGS_SECTIONS (src/pages/settings/config/sections.ts) và một route con ở đây
         path: ROUTES.settings,
         element: (
@@ -123,6 +132,18 @@ export const routes: RouteObject[] = [
         ],
       },
     ],
+  },
+  {
+    // Phòng thi toàn màn hình, không thanh bên. ROOM-06 thay trang tạm này bằng phòng thi thật.
+    path: `${ROUTES.attempts}/:attemptId`,
+    element: (
+      <RequireAuth>
+        <ComingSoonPage
+          title="Phòng thi"
+          description="Phòng thi phần Reading đang được hoàn thiện và sẽ có trong bản cập nhật tới."
+        />
+      </RequireAuth>
+    ),
   },
   {
     path: ROUTES.register,
