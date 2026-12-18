@@ -1,5 +1,12 @@
 import { apiRequest } from '@/shared/api'
-import type { AttemptSummary, CatalogExam, ExamMode } from '../model/types'
+import type {
+  AnswerInput,
+  AttemptDetail,
+  AttemptSummary,
+  CatalogExam,
+  ExamMode,
+  SaveAnswersResult,
+} from '../model/types'
 
 export const catalogApi = {
   list: () => apiRequest<CatalogExam[]>('GET', '/exams'),
@@ -7,8 +14,20 @@ export const catalogApi = {
     apiRequest<CatalogExam>('GET', `/exams/${encodeURIComponent(examId)}`),
 }
 
+const attempt = (id: string) => `/attempts/${encodeURIComponent(id)}`
+
 export const attemptApi = {
   /** Bắt đầu lượt mới, hoặc trả lượt đang làm dở của đề này (server không tạo lượt thứ hai). */
   start: (examId: string, mode: ExamMode) =>
     apiRequest<AttemptSummary>('POST', '/attempts', { examId, mode }),
+  get: (id: string) => apiRequest<AttemptDetail>('GET', attempt(id)),
+  /** `keepalive`: dùng khi trang đang đóng, request vẫn đi hết. */
+  saveAnswers: (id: string, answers: AnswerInput[], keepalive = false) =>
+    apiRequest<SaveAnswersResult>(
+      'PATCH',
+      `${attempt(id)}/answers`,
+      { answers },
+      { keepalive },
+    ),
+  submit: (id: string) => apiRequest<unknown>('POST', `${attempt(id)}/submit`),
 }

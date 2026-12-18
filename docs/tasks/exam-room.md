@@ -32,9 +32,11 @@ Ký hiệu phần: **BE** backend, **FE** web, **Docs** tài liệu.
 - [x] **ROOM-05** (FE) Kho đề `/tests`, trang giới thiệu đề, bắt đầu / làm tiếp.
   - Xong khi: bấm "Bắt đầu" hai lần chỉ tạo một lượt (test). Phòng thi `/attempts/:id` tạm là trang "sắp ra mắt"
     tới ROOM-06. ([#33](https://github.com/nguyenhuyhoang241298/tox/pull/33))
-- [ ] **ROOM-06** (FE) Phòng thi chế độ Reading: câu hỏi, chia đôi Part 6–7, điều hướng, đánh dấu, đồng hồ, tự lưu,
+- [x] **ROOM-06** (FE) Phòng thi chế độ Reading: câu hỏi, chia đôi Part 6–7, điều hướng, đánh dấu, đồng hồ, tự lưu,
   nộp và tự nộp, bàn phím, màn hình 360px.
-  - Xong khi: test tải lại trang giữ đáp án, mất mạng rồi có mạng gửi tiếp, hết giờ tự nộp.
+  - Xong khi: test tải lại trang giữ đáp án, mất mạng rồi có mạng gửi tiếp, hết giờ tự nộp. Trang kết quả
+    `/attempts/:id/result` tạm là trang "sắp ra mắt" tới ROOM-07.
+    ([#34](https://github.com/nguyenhuyhoang241298/tox/pull/34))
 - [ ] **ROOM-07** (FE) Trang kết quả, xem lại, lịch sử.
   - Xong khi: xem lại hiện đúng/sai không chỉ bằng màu (DESIGN.md), lịch sử mở được lượt cũ.
 - [ ] **ROOM-08** (BE + FE) Phần nghe, full test 200 câu, `AudioPlayer` chế độ thi.

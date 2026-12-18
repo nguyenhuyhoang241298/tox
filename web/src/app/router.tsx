@@ -9,6 +9,7 @@ import { AdminExamEditorPage } from '@/pages/admin-exam-editor'
 import { AdminExamsPage } from '@/pages/admin-exams'
 import { ComingSoonPage } from '@/pages/coming-soon'
 import { ExamIntroPage } from '@/pages/exam-intro'
+import { ExamRoomPage } from '@/pages/exam-room'
 import { ForgotPasswordPage } from '@/pages/forgot-password'
 import { LoginPage } from '@/pages/login'
 import { RegisterPage } from '@/pages/register'
@@ -134,16 +135,25 @@ export const routes: RouteObject[] = [
     ],
   },
   {
-    // Phòng thi toàn màn hình, không thanh bên. ROOM-06 thay trang tạm này bằng phòng thi thật.
-    path: `${ROUTES.attempts}/:attemptId`,
+    // Phòng thi toàn màn hình, không thanh bên (ROOM-06). Trang kết quả có ở ROOM-07, tới lúc đó là trang tạm.
+    path: ROUTES.attempts,
     element: (
       <RequireAuth>
-        <ComingSoonPage
-          title="Phòng thi"
-          description="Phòng thi phần Reading đang được hoàn thiện và sẽ có trong bản cập nhật tới."
-        />
+        <Outlet />
       </RequireAuth>
     ),
+    children: [
+      { path: ':attemptId', element: <ExamRoomPage /> },
+      {
+        path: ':attemptId/result',
+        element: (
+          <ComingSoonPage
+            title="Kết quả bài làm"
+            description="Bài của bạn đã được nộp và chấm. Trang xem điểm và xem lại đáp án sẽ có trong bản cập nhật tới."
+          />
+        ),
+      },
+    ],
   },
   {
     path: ROUTES.register,

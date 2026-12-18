@@ -38,6 +38,7 @@ export async function apiRequest<T>(
   method: Method,
   path: string,
   body?: unknown,
+  options: { keepalive?: boolean } = {},
 ): Promise<T> {
   let res: Response
   try {
@@ -47,6 +48,8 @@ export async function apiRequest<T>(
       headers:
         body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      // keepalive: request vẫn gửi xong khi trang đang đóng (lưu đáp án lúc rời phòng thi)
+      ...(options.keepalive ? { keepalive: true } : {}),
     })
   } catch {
     throw new ApiError(0, NETWORK_ERROR_MESSAGE)
