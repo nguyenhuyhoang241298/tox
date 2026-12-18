@@ -40,4 +40,8 @@ export const attemptPath = (attemptId: string) =>
 export const attemptResultPath = (attemptId: string) =>
   `${attemptPath(attemptId)}/result`
 
+/** Xem lại đáp án và giải thích của một lượt đã nộp: `/attempts/:attemptId/review`. */
+export const attemptReviewPath = (attemptId: string) =>
+  `${attemptPath(attemptId)}/review`
+
 export type AppRoute = (typeof ROUTES)[keyof typeof ROUTES]

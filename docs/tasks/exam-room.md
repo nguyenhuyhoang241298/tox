@@ -37,8 +37,9 @@ Ký hiệu phần: **BE** backend, **FE** web, **Docs** tài liệu.
   - Xong khi: test tải lại trang giữ đáp án, mất mạng rồi có mạng gửi tiếp, hết giờ tự nộp. Trang kết quả
     `/attempts/:id/result` tạm là trang "sắp ra mắt" tới ROOM-07.
     ([#34](https://github.com/nguyenhuyhoang241298/tox/pull/34))
-- [ ] **ROOM-07** (FE) Trang kết quả, xem lại, lịch sử.
+- [x] **ROOM-07** (FE) Trang kết quả, xem lại, lịch sử.
   - Xong khi: xem lại hiện đúng/sai không chỉ bằng màu (DESIGN.md), lịch sử mở được lượt cũ.
+    ([#35](https://github.com/nguyenhuyhoang241298/tox/pull/35))
 - [ ] **ROOM-08** (BE + FE) Phần nghe, full test 200 câu, `AudioPlayer` chế độ thi.
   - Phụ thuộc: audio thật (Azure AI Speech + object storage).
 
