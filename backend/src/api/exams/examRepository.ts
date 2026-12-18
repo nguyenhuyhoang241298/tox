@@ -65,6 +65,16 @@ export const examRepository = {
 		return row;
 	},
 
+	/** Id các đề đang xuất bản, mới xuất bản trước. */
+	async listPublishedIds(): Promise<string[]> {
+		const rows = await db
+			.select({ id: exam.id })
+			.from(exam)
+			.where(eq(exam.status, "published"))
+			.orderBy(sql`${exam.publishedAt} desc nulls last`, asc(exam.id));
+		return rows.map((r) => r.id);
+	},
+
 	async findById(id: string, exec: Exec = db): Promise<ExamRow | undefined> {
 		const [row] = await exec.select().from(exam).where(eq(exam.id, id));
 		return row;

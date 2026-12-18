@@ -15,12 +15,12 @@ Ký hiệu phần: **BE** backend, **FE** web, **Docs** tài liệu.
 
 ## Danh sách task
 
-- [ ] **ROOM-01** (Docs) Thiết kế, file task, scope `exam-room` trong quy ước Git.
-  - Xong khi: tài liệu nằm trên `main`.
-- [ ] **ROOM-02** (BE) Bảng `exam_version`, bản chụp khi xuất bản (và tạo ở lượt đầu cho đề xuất bản trước đó), hàm
+- [x] **ROOM-01** (Docs) Thiết kế, file task, scope `exam-room` trong quy ước Git.
+  - Xong khi: tài liệu nằm trên `main`. ([#29](https://github.com/nguyenhuyhoang241298/tox/pull/29))
+- [x] **ROOM-02** (BE) Bảng `exam_version`, bản chụp khi xuất bản (và tạo ở lượt đầu cho đề xuất bản trước đó), hàm
   `toStudentExam`.
   - Xong khi: test chứng minh nội dung cho học viên không có đáp án, giải thích, kịch bản, extras; Part 1–2 không có
-    chữ lựa chọn; sửa đề sau khi xuất bản không đổi bản chụp.
+    chữ lựa chọn; sửa đề sau khi xuất bản không đổi bản chụp. ([#30](https://github.com/nguyenhuyhoang241298/tox/pull/30))
 - [ ] **ROOM-03** (BE) Bảng `attempt`, `attempt_answer`; `GET /exams`, `GET /exams/:id`, `POST /attempts`,
   `GET /attempts/:id`, `PATCH /attempts/:id/answers`; seed đề mẫu.
   - Xong khi: test lưu đáp án gửi lại không lỗi, quá hạn bị chặn (409), lượt của người khác 404, chỉ một lượt dở mỗi đề.
@@ -42,3 +42,4 @@ Ký hiệu phần: **BE** backend, **FE** web, **Docs** tài liệu.
 | Ngày | Thay đổi |
 | --- | --- |
 | 18/12/2026 | Tạo file; người dùng chọn mở chế độ chỉ Reading trước |
+| 18/12/2026 | Người dùng đồng ý tự merge từng PR khi CI xanh |
