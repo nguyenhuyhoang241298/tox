@@ -31,7 +31,7 @@ Ký hiệu phần: **BE** backend, **FE** web, **Docs** tài liệu.
     ([#32](https://github.com/nguyenhuyhoang241298/tox/pull/32))
 - [x] **ROOM-05** (FE) Kho đề `/tests`, trang giới thiệu đề, bắt đầu / làm tiếp.
   - Xong khi: bấm "Bắt đầu" hai lần chỉ tạo một lượt (test). Phòng thi `/attempts/:id` tạm là trang "sắp ra mắt"
-    tới ROOM-06.
+    tới ROOM-06. ([#33](https://github.com/nguyenhuyhoang241298/tox/pull/33))
 - [ ] **ROOM-06** (FE) Phòng thi chế độ Reading: câu hỏi, chia đôi Part 6–7, điều hướng, đánh dấu, đồng hồ, tự lưu,
   nộp và tự nộp, bàn phím, màn hình 360px.
   - Xong khi: test tải lại trang giữ đáp án, mất mạng rồi có mạng gửi tiếp, hết giờ tự nộp.
